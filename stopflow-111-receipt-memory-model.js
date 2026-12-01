@@ -22,5 +22,32 @@ const temperature=v=>/^-?\d{1,3}(?:[.,]\d{1,2})?$/.test(String(v))?String(v).rep
 // bare digits ("2 00"), divide an integer by 100, or consume a currency amount.
 function quantityValue(raw){const s=String(raw??'').normalize('NFKC').trim().replace(/\s*([.,])\s*/g,'$1');return /^\d+(?:[.,]\d+)?$/.test(s)&&Number.isFinite(Number(s.replace(',','.')))?String(Number(s.replace(',','.'))):'';}
 function quantity(line){const value=quantityValue(line.quantity),e=line.quantity_evidence,corrected=line.corrected_fields?.includes('quantity'),whole=value!==''&&Number.isSafeInteger(Number(value));const moneyUnit=/^(?:€|eur|euros?)$/i.test(String(line.unit||'').trim());const review=Boolean(!whole||moneyUnit||!corrected&&(!e||['ambiguous','unavailable','legacy-unverified'].includes(e.status)||line.uncertain_fields?.includes('quantity')));return {value,review,raw:e?.row_raw??String(line.quantity??''),reason:moneyUnit?'Une somme en euros n’est pas un nombre de bacs.':!whole?'Le nombre de bacs doit être un entier : comparez avec la cellule imprimée.':!e&&!corrected?'Ancienne lecture sans vérification de la cellule.':e?.status==='ambiguous'?'Les deux lectures de la cellule diffèrent.':'Comparez avec la quantité imprimée.'};}
-return {number,ref,unit,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity};
+// Classify a returnable item, never a food merely sold "en bac".
+// This also repairs legacy reading/local-rescue arrays without rewriting the source.
+function isContainer(l){
+ if(l.source_section==='containers'||l.type==='deposit')return true;
+ const d=String(l.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
+ const vessel=/^(?:bacs?|caisses?|casiers?|palettes?|emballages?|eps)\b/.test(d);
+ const returnable=/\b(?:caution|consignes?|vidanges?|a rendre|retournables?|vides?)\b/.test(d);
+ const emptyType=/^(?:bacs?|caisses?)\s+(?:moyens?|grands?|petits?|entieres?|europe|isothermes?|gris|bleus?|verts?|rouges?|plastiques?)(?:\s|$)/.test(d);
+ return vessel&&returnable||emptyType;
+}
+function classify(data){
+ const d=structuredClone(data),products=[],containers=[],byId=new Map();
+ for(const source of [...(d.lines||[]),...(d.containers||[]).map(l=>({...l,source_section:'containers'}))]){
+  const l=structuredClone(source);
+  if(!isContainer(l)){products.push(l);continue;}
+  const moved=l.type!=='deposit'||l.source_section!=='containers';
+  l.type='deposit';l.source_section='containers';l.received_count??='';l.returned_count??='';
+  if(moved){l.classification_origin||='returnable_label_v1';l.quantity_evidence||={version:1,column:'quantity',row_raw:String(l.quantity??''),status:'legacy-unverified'};}
+  if(l.source_line_id&&byId.has(l.source_line_id)){
+   const old=byId.get(l.source_line_id);
+   // Only the same source identity may be coalesced, never a repeated reference.
+   for(const [k,v] of Object.entries(l))if(v!==''&&v!==null&&v!==undefined)old[k]=structuredClone(v);
+  }else{containers.push(l);if(l.source_line_id)byId.set(l.source_line_id,l);}
+ }
+ d.lines=products;d.containers=containers;
+ return d;
+}
+return {number,ref,unit,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity,isContainer,classify};
 });

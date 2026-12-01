@@ -84,3 +84,9 @@ body.sf101-harmony:has(#sf102Receipts:not(.hidden) .sf110-workspace) #sf101Conte
 @media(orientation:portrait),(max-width:700px){.sf112-container-edit{grid-template-columns:1fr}.sf112-container-details section{flex-wrap:wrap}.sf112-container-details section>.btn{max-width:100%}.sf112-containers th:first-child{width:35%}.sf112-containers th,.sf112-containers td{padding:6px 3px}.sf112-containers thead th{font-size:9px}.sf112-container-row th span{font-size:10px}.sf112-container-row td>.btn{min-width:40px}.sf111-memory-price{grid-template-columns:1fr 1fr}.sf112-price-delta{grid-template-columns:1fr}.sf111-memory-actions{gap:6px}}
 
 .sf101-harmony .sf112-containers th,.sf101-harmony .sf112-containers td{text-transform:none;letter-spacing:normal}.sf101-harmony .sf112-container-row th{font-weight:400}.sf101-harmony .sf112-container-row th strong{font-weight:700;color:#173c65}.sf112-container-observation summary{min-height:36px;display:flex;align-items:center;cursor:pointer}.sf112-container-observation label{display:block}
+
+/* Separate touch targets: resume cannot intercept the draft trash button. */
+#sf102Receipts .sf113-draft-row{display:flex;align-items:center;gap:8px;min-width:0}
+#sf102Receipts .sf113-draft-row .sf110-draft{flex:1;min-width:0}
+#sf102Receipts .sf113-draft-row>[data-receipt=guide-delete-draft]{flex:0 0 44px;width:44px;min-height:44px;padding:8px;color:#ac2037;border-color:#efc9d0;display:grid;place-items:center}
+@media(max-width:600px){#sf102Receipts .sf113-draft-row{align-items:stretch;gap:5px}}
