@@ -38,3 +38,7 @@ Original à gauche, fiche à droite, aucun débordement horizontal constaté sur
 L'ancien brouillon 808758 doit afficher ses bacs à la reprise et « À vérifier » pour la réf. 201, tant qu'aucune correction humaine ou lecture fiable n'a été enregistrée. Les tests de substitution ne prouvent pas que la photo réelle permet une lecture fiable de 2,00. Aucune valeur réelle n'a été changée pour la capture.
 
 Essai court : Cuisine → Réception marchandises → Reprendre le bon 808758 → Bacs et consignes → Voir et corriger la quantité si nécessaire. Pour la suppression, utiliser uniquement un brouillon jetable. OneDrive et import historique restent désactivés.
+
+## Contrôle de livraison
+
+Le premier build a reproduit une course du scénario après rechargement : le test touchait une carte derrière l’écran de démarrage. Il attend désormais le marqueur public `data-sf80-startup-ready=1` et la disparition de cet écran avant de naviguer. Aucun délai arbitraire ni contournement du clic n’est ajouté ; le code applicatif reste inchangé pour cette correction du test.
