@@ -1,0 +1,105 @@
+{
+  "base": "27c1263321346a2237d92e78c5438c7c0df31580",
+  "branch": "pilot/stopflow-v1-20261117",
+  "edition": "20261201-views1",
+  "project_ref": "mmrdpyhoawwoplbzqwag",
+  "reference": {
+    "reference_zip_sha256": "00f1fda1581f6d6fac8437093dab2c25c7f8566311a02d371f8f2031ebba985d",
+    "references": {
+      "02-bacs-compacts.png": "83ab823ce5fe73d39b304169707ee9b72caa9ba0d377a7ab085ce851ae2db7f1",
+      "07-carte-bleue.png": "41e047ffd26a3bf9ee53312af66193509ef66003a60cba56295ad5c6b03a94f9",
+      "05-carte-rouge.png": "9210c6e93bf6db580e14c24666b5a87e8ea0e892208455b537b68a0c186a42f9",
+      "03-quantite-a-verifier.png": "9fbbc6e4af7b94fe3545b5faf610cdcd2539c64c1155f94d3ac00b1f26e2992b"
+    }
+  },
+  "qualification": {
+    "unitaire_quantites": 39,
+    "modele_memoire": 36,
+    "lecteurs": [
+      16,
+      12
+    ],
+    "modele_guide": 43,
+    "paquet": 4,
+    "navigateurs": [
+      {
+        "nom": "Chromium 156.0.8078.4",
+        "groupes": 13
+      },
+      {
+        "nom": "WebKit 27.2",
+        "groupes": 13
+      }
+    ],
+    "regression_30_articles": {
+      "groupes_par_moteur": 18,
+      "lignes_completes_visibles": 6
+    },
+    "dimensions": [
+      [
+        1024,
+        768
+      ],
+      [
+        834,
+        1194
+      ]
+    ],
+    "trace": {
+      "trace": {
+        "stockage": "HTTP_SIMULE",
+        "trace": [
+          {
+            "imprime": "2,00",
+            "ocr_brut": "2,00",
+            "relecture_cellule": "2,00",
+            "enregistre": "2",
+            "apres_reouverture": "2",
+            "consigne_euros": "2,00"
+          },
+          {
+            "imprime": "12,00",
+            "ocr_brut": "12,00",
+            "relecture_cellule": "12,00",
+            "enregistre": "12",
+            "apres_reouverture": "12",
+            "consigne_euros": "2,00"
+          },
+          {
+            "imprime": "200",
+            "ocr_brut": "200",
+            "relecture_cellule": "200",
+            "enregistre": "200",
+            "apres_reouverture": "200",
+            "consigne_euros": "2,00"
+          }
+        ]
+      },
+      "ocr": {
+        "resultat": "PASS",
+        "produits": 1,
+        "bacs": 3,
+        "sous_total_exclu": true,
+        "moteur": "Tesseract.js 6.0.1 / fra"
+      }
+    },
+    "origine_images": "PNG_FICTIFS_REELLEMENT_LUS_PAR_TESSERACT",
+    "auth_stockage": "CONTRATS_HTTP_SIMULES",
+    "pdf": "GENERATEUR_REEL_ORIGINAL_EN_ANNEXE"
+  },
+  "modifications": {
+    "bacs": "TABLEAU_COMPACT_VIDE_DISTINCT_ZERO_DETAIL_REPLIABLE",
+    "quantites": "COLONNE_ET_BRUT_CONSERVES_RELECTURE_CELLULE_DESACCORD_A_VERIFIER_AUCUNE_DIVISION_PAR_100",
+    "anciens_brouillons": "200_NON_CONVERTI_AUTOMATIQUEMENT_CORRECTION_HUMAINE_ET_BRUT_CONSERVES",
+    "memoire": "TOGGLE_SANS_ECRITURE_LIGNE_VISIBLE_POINTAGE_LIGNE_ACTION_BLEUE_COMPARAISON_ET_ECART_PAR_UNITE"
+  },
+  "limites": {
+    "original_cordier": "INDISPONIBLE_IMG_2422_EST_PHOTO_ECRAN_NON_ORIGINAL",
+    "cause_historique_200": "NON_DETERMINEE_SANS_ORIGINAL_ET_TRACE_HISTORIQUE",
+    "serveur_stockage_reel": "NON_TESTE_AVEC_SESSION_PILOTE",
+    "ipad_physique": "NON_TESTE"
+  },
+  "migration": false,
+  "droits_modifies": false,
+  "donnees_pilote_modifiees": false
+}
