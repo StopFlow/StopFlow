@@ -36,7 +36,7 @@ def main():
   public=next(x['definition'] for x in defs if x['signature'].startswith('pilot_documents('))
   sql('SET SESSION AUTHORIZATION postgres;'+public+';REVOKE ALL ON FUNCTION public.pilot_documents(text,uuid,jsonb) FROM PUBLIC,anon;GRANT EXECUTE ON FUNCTION public.pilot_documents(text,uuid,jsonb) TO authenticated;')
   sql("CREATE SCHEMA extensions;CREATE EXTENSION pgcrypto WITH SCHEMA extensions;GRANT USAGE ON SCHEMA extensions TO postgres;GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA extensions TO postgres;SET SESSION AUTHORIZATION postgres;ALTER TABLE public.pilot_trade_documents ADD COLUMN discarded_at timestamptz;ALTER TABLE public.pilot_document_files ADD COLUMN sha256 text;ALTER TABLE public.pilot_document_files ADD PRIMARY KEY(id);CREATE FUNCTION private.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS(SELECT FROM public.profiles WHERE id=auth.uid() AND role='admin')$$;CREATE FUNCTION public.pilot_receipt_controls(p_action text,p_request uuid,p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$DECLARE item jsonb;BEGIN item=p_payload;RETURN jsonb_build_object('description',coalesce(item->>'description',''));END$$;")
-  stage='MIGRATION_AI';sql('SET SESSION AUTHORIZATION postgres;'+(ROOT/'supabase/pilot/receipt-ai-budget.sql').read_text())
+  stage='MIGRATION_AI';sql('SET SESSION AUTHORIZATION postgres;'+(ROOT/'supabase/pilot/receipt-ai-budget.sql').read_text());sql('SET SESSION AUTHORIZATION postgres;'+(ROOT/'supabase/pilot/receipt-ai-response-recovery.sql').read_text())
   secret='b'*64;sql("UPDATE private.pilot_ai_budget SET server_token_hash=extensions.digest("+q(secret)+",'sha256')")
   a,b,admin=[str(uuid.uuid4()) for _ in range(3)];sql(f"INSERT INTO public.profiles(id,role) VALUES('{a}','employe'),('{b}','employe'),('{admin}','admin');INSERT INTO private.perms VALUES('{a}','cuisine','inventory.use'),('{b}','salle','inventory.use'),('{admin}','cuisine','articles.manage');")
   def fixture_doc():
@@ -69,6 +69,19 @@ def main():
   sql("UPDATE private.pilot_ai_jobs SET state='completed' WHERE document_id="+q(p['id']))
   refused('budget_cinq_dollars',lambda:call('reserve',dict(p,force=True)),'54000');check('plafond_jamais_depasse',float(call('report',{},actor=admin,token=None)['committed_usd'])==4.8)
   check('lots_canonises',json.loads(sql("SELECT public.pilot_receipt_controls('x',NULL,'{\"description\":\"Fictif\",\"lots\":[\"276727\"]}')"))['lots']==['276727'])
+  stage='RECOVERY_ASSERTIONS';sql('DELETE FROM private.pilot_ai_jobs');p=fixture_doc();old=str(uuid.uuid4());call('reserve',p,old);call('uncertain',dict(p,scan_id=old,safe_code='AI_OUTPUT_INVALID'),old)
+  check('ancienne_tentative_sans_faux_tokens',call('status',p)['job']['input_tokens'] is None)
+  retry=dict(p,force=True,retry_of=old);refused('relance_non_confirmee',lambda:call('reserve',retry),'22023');retry['retry_confirmed']=True
+  ids=[str(uuid.uuid4()),str(uuid.uuid4())]
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:r=list(pool.map(lambda rid:call('reserve',retry,rid),ids))
+  check('double_relance_un_seul_appel',sum(x['claimed'] for x in r)==1);new=r[0]['job']['id'];check('meme_nouvelle_tentative',new==r[1]['job']['id']);check('budget_ancien_inconnu_conserve',call('report',{},actor=admin,token=None)['committed_usd']==.8)
+  check('ancien_etat_conserve',sql('SELECT state FROM private.pilot_ai_jobs WHERE id='+q(old))=='uncertain');check('lien_successeur',sql('SELECT superseded_by FROM private.pilot_ai_jobs WHERE id='+q(old))==new)
+  refused('pas_relance_en_cours',lambda:call('reserve',dict(p,force=True,retry_of=new,retry_confirmed=True)),'40001')
+  diag=dict(stage='ROW',row=2,field='quantity',reason='TYPE');call('usage',dict(retry,scan_id=new,usage=usage),new);call('uncertain',dict(retry,scan_id=new,safe_code='AI_OUTPUT_INVALID',diagnostic=diag),new)
+  failed=call('status',p)['job'];check('tokens_sans_fiche',failed['input_tokens']==3000 and failed['output_tokens']==2000 and failed['result'] is None);check('diagnostic_structurel',failed['diagnostic']==diag);check('budget_estime_plus_ancien_reserve',call('report',{},actor=admin,token=None)['committed_usd']==.41125)
+  refused('diagnostic_prive_refuse',lambda:call('uncertain',dict(retry,scan_id=new,diagnostic=dict(diag,private='SECRET')) ,new),'22023')
+  refused('tokens_contradictoires_refuses',lambda:call('usage',dict(retry,scan_id=new,usage=dict(input_tokens=42,output_tokens=42)),new),'22023')
+
  finally:
   if data.exists() and (data/'postmaster.pid').exists():cmd(['pg_ctl','-D',str(data),'-m','fast','-w','stop']);started=False
   if data.exists() and (data/'postmaster.pid').exists():raise RuntimeError('ARRET_NON_CONFIRME')
