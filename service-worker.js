@@ -1,5 +1,5 @@
 /* StopFlow 0.5.1 — service worker d’installation sans cache applicatif. */
-const STOPFLOW_SW_VERSION = "20261201-cordier1-installation";
+const STOPFLOW_SW_VERSION = "20261202-ai1-installation";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

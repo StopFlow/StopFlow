@@ -31,6 +31,9 @@ async function verify(){
   const containers=path.join(out,'receipt-containers');
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-container-ocr.cjs')],{...browserEnv,STOPFLOW_CONTAINER_OUTPUT:containers},90000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-container-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_CONTROL_BROWSER_OUTPUT:containers,STOPFLOW_CONTROL_ENGINES:'chromium',STOPFLOW_CONTAINER_OCR_FILE:path.join(containers,'extraction.json'),STOPFLOW_CONTAINER_IMAGE:path.join(containers,'bon-caution-20-lignes.png')},150000);
+  run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-model.cjs')],browserEnv,30000);
+  run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-api.cjs')],browserEnv,30000);
+  run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_CONTROL_BROWSER_OUTPUT:path.join(out,'receipt-ai'),STOPFLOW_CONTROL_ENGINES:'chromium'},150000);
   const service=JSON.parse(fs.readFileSync(path.join(serviceOutput,'resultat.json'),'utf8'));if(service.resultat!=='PASS')throw new Error('PILOT_SERVICE_SHELL_NOT_PASS');
   const serviceImages=fs.readdirSync(serviceOutput).filter(n=>n.endsWith('.png')).map(name=>{const buffer=fs.readFileSync(path.join(serviceOutput,name));return {name,sha256:crypto.createHash('sha256').update(buffer).digest('hex'),base64:buffer.toString('base64')};});fs.writeFileSync(path.join(serviceOutput,'captures.json'),JSON.stringify({donnees:'FICTIVES',images:serviceImages}));
   const report=JSON.parse(fs.readFileSync(path.join(out,'resultat.json'),'utf8'));if(report.resultat!=='PASS')throw new Error('PILOT_TOUCH_NOT_PASS');

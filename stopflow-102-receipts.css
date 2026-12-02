@@ -90,3 +90,5 @@ body.sf101-harmony:has(#sf102Receipts:not(.hidden) .sf110-workspace) #sf101Conte
 #sf102Receipts .sf113-draft-row .sf110-draft{flex:1;min-width:0}
 #sf102Receipts .sf113-draft-row>[data-receipt=guide-delete-draft]{flex:0 0 44px;width:44px;min-height:44px;padding:8px;color:#ac2037;border-color:#efc9d0;display:grid;place-items:center}
 @media(max-width:600px){#sf102Receipts .sf113-draft-row{align-items:stretch;gap:5px}}
+
+.sf113-lots{display:block;color:#365875;padding:1px 9px 5px;font-size:12px}.sf113-ai-admin{margin:16px 0;padding:12px;border:1px solid #bdd0ed;border-radius:10px}.sf113-ai-costs{display:grid;gap:7px}.sf113-ai-costs article{display:grid;gap:4px;padding:8px;background:#f1f6ff}.sf113-ai-admin button{min-height:44px}
