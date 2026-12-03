@@ -19,18 +19,18 @@ async function run(body,authorization,env,fetcher=fetch){
  const blocked=j=>({http:409,data:{safeCode:j.safe_code||'AI_RESULT_UNCERTAIN',scan_id:j.id,attempt:((({result,...safe})=>safe)(j)),draft_preserved:true,automatic_retry:false}});
  const prior=await rpc('lookup',payload,true);if(prior.job){if(prior.job.state==='completed')return {http:200,data:{...prior.job.result,cached:true,scan_id:prior.job.id}};return blocked(prior.job);}
  const r=await fetcher(TARGET+'/storage/v1/object/authenticated/pilot-receipts-private/'+file.path,{headers,redirect:'error',signal:AbortSignal.timeout(10000)});if(!r.ok)throw A.error('AI_ORIGINAL_UNAVAILABLE');const bytes=await bounded(r,15728640,true);if(bytes.length!==file.bytes||crypto.createHash('sha256').update(bytes).digest('hex')!==file.sha256)throw A.error('ORIGINAL_HASH_MISMATCH');
- let image;if(file.mime==='application/pdf'){if(rotation!==0)throw A.error('AI_PDF_ROTATION');const pdf=await (await import('unpdf')).getDocumentProxy(new Uint8Array(bytes));try{if(pdf.numPages>20)throw A.error('AI_PDF_PAGE_LIMIT');}finally{await pdf.destroy();}image={data:bytes,info:{pdf:true,width:0,height:0}};}else image=await require('sharp')(bytes,{limitInputPixels:50000000}).autoOrient().rotate(rotation).resize({width:2048,height:2048,fit:'inside',withoutEnlargement:true}).flatten({background:'#fff'}).jpeg({quality:92}).toBuffer({resolveWithObject:true});
+ let image;if(file.mime==='application/pdf'){if(rotation!==0)throw A.error('AI_PDF_ROTATION');const pdf=await (await import('unpdf')).getDocumentProxy(new Uint8Array(bytes));try{if(pdf.numPages>20)throw A.error('AI_PDF_PAGE_LIMIT');}finally{await pdf.destroy();}image={data:bytes,info:{pdf:true,width:0,height:0}};}else image=await require('../server/document-ai-image.cjs').prepare(bytes,rotation);
  const claim=await rpc('reserve',payload,true);if(!claim.claimed){const j=claim.job;return j.state==='completed'?{http:200,data:{...j.result,cached:true,scan_id:j.id}}:blocked(j);}
  // Exactly ONE provider POST. A timeout/rejection is never automatically retried.
  let measured,stage='PROVIDER_HTTP';
  try{
-  const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:'Bearer '+env.OPENAI_API_KEY,'content-type':'application/json','X-Client-Request-Id':claim.job.id},body:JSON.stringify(A.request(image.data,file.mime==='application/pdf'?'application/pdf':'image/jpeg')),redirect:'error',signal:AbortSignal.timeout(100000)});
+  const response=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{authorization:'Bearer '+env.OPENAI_API_KEY,'content-type':'application/json','X-Client-Request-Id':claim.job.id},body:JSON.stringify(A.request(image.data,file.mime==='application/pdf'?'application/pdf':'image/jpeg',image.details||[])),redirect:'error',signal:AbortSignal.timeout(100000)});
   if(!response.ok)throw A.error('AI_PROVIDER_HTTP_'+response.status,stage,null,'response','REFUSED');
   stage='PROVIDER_BODY';const raw=await bounded(response,600000);
   // Meter before validating extracted fields. A malformed box/article must not erase usage.
   stage='USAGE';measured=A.usage(raw.usage);
   stage='LEDGER_USAGE';await rpc('usage',{...payload,scan_id:claim.job.id,usage:measured},true);
-  stage='RESPONSE_ENVELOPE';const parsed=A.parseResponse(raw,{width:image.info.width,height:image.info.height,rotation,pdf:image.info.pdf});parsed.scan_id=claim.job.id;
+  stage='RESPONSE_ENVELOPE';const parsed=A.parseResponse(raw,{width:image.info.width,height:image.info.height,rotation,pdf:image.info.pdf});parsed.scan_id=claim.job.id;if(image.audit)parsed.image_preparation=image.audit;
   stage='LEDGER_COMPLETE';await rpc('complete',{...payload,scan_id:claim.job.id,result:parsed,usage:measured},true);return {http:200,data:parsed};
  }catch(e){
   const diag=e.diagnostic||A.diagnostic(stage,null,'response','TRANSPORT'),safe=e.safeCode||'AI_RESULT_UNCERTAIN';

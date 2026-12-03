@@ -32,11 +32,22 @@ function isContainer(l){
  const emptyType=/^(?:bacs?|caisses?)\s+(?:moyens?|grands?|petits?|entieres?|europe|isothermes?|gris|bleus?|verts?|rouges?|plastiques?)(?:\s|$)/.test(d);
  return vessel&&returnable||emptyType;
 }
+// Printed section/accounting labels are not articles, even when OCR prefixes '*'.
+const label=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^[^a-z0-9]+/,'').replace(/\s+/g,' ').trim();
+function rowRole(l){const d=label(l.description);
+ if(/^(?:sous[ -]?total|total(?:\s+(?:ht|ttc|tva|net|a payer))?|reports?|a reporter|recapitulatif\s+tva)\b/.test(d)||/^(?:tva|base imposable)\s*(?:\d|%|$)/.test(d))return 'accounting';
+ if(/^(?:articles?|produits?)\s+(?:manquants?|livres?)\s*[:.—-]?$/.test(d)||/^(?:reference|article)\s+description\b/.test(d))return 'heading';
+ if(isContainer(l))return 'container';
+ return l.source_section==='missing'||l.reported_missing===true?'missing':'product';
+}
 function classify(data){
- const d=structuredClone(data),products=[],containers=[],byId=new Map();
- for(const source of [...(d.lines||[]),...(d.containers||[]).map(l=>({...l,source_section:'containers'}))]){
-  const l=structuredClone(source);
-  if(!isContainer(l)){products.push(l);continue;}
+ const d=structuredClone(data),products=[],containers=[],byId=new Map(),missing=[],excluded=[...(d.excluded_lines||[])];
+ for(const source of [...(d.lines||[]),...(d.containers||[]).map(l=>({...l,source_section:'containers'})),...(d.missing_lines||[]).map(l=>({...l,source_section:'missing'}))]){
+  const l=structuredClone(source),role=rowRole(l);
+  if(l.lots?.length&&!l.corrected_fields?.includes('lots')){const suspect=l.lots.filter(v=>!/[0-9]/.test(v)||/\s/.test(String(v).replace(/^(?:n[°o]?\s*)?lot\s*[:#-]?\s*/i,'')));if(suspect.length){l.lots_review=[...new Set([...(l.lots_review||[]),...suspect])];l.lots=l.lots.filter(v=>!suspect.includes(v));l.uncertain_fields=[...new Set([...(l.uncertain_fields||[]),'lots'])];}}
+  if(['accounting','heading'].includes(role)){excluded.push({...l,classification_reason:role});continue;}
+  if(role==='missing'){if(!l.source_line_id||!missing.some(m=>m.source_line_id===l.source_line_id))missing.push(l);continue;}
+  if(role!=='container'){products.push(l);continue;}
   const moved=l.type!=='deposit'||l.source_section!=='containers';
   l.type='deposit';l.source_section='containers';l.received_count??='';l.returned_count??='';
   if(moved){l.classification_origin||='returnable_label_v1';l.quantity_evidence||={version:1,column:'quantity',row_raw:String(l.quantity??''),status:'legacy-unverified'};}
@@ -46,8 +57,9 @@ function classify(data){
    for(const [k,v] of Object.entries(l))if(v!==''&&v!==null&&v!==undefined)old[k]=structuredClone(v);
   }else{containers.push(l);if(l.source_line_id)byId.set(l.source_line_id,l);}
  }
- d.lines=products;d.containers=containers;
+ if(/^[A-Z]{2}\s*[\d.\s]{10,16}$/.test(String(d.number||''))){d.uncertain_header_fields=[...new Set([...(d.uncertain_header_fields||[]),'number'])];d.header_review={number:d.number,reason:'POSSIBLE_TAX_IDENTIFIER'};}
+ d.lines=products;d.containers=containers;d.missing_lines=missing;d.excluded_lines=excluded;
  return d;
 }
-return {number,ref,unit,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity,isContainer,classify};
+return {number,ref,unit,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity,isContainer,rowRole,classify};
 });

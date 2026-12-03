@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),P=require('../stopflow-111-receipt-memory-model.js'),A=require('../server/document-ai.cjs'),Q=require('../stopflow-107-receipt-review-model.js');
+let tests=0;const eq=(a,b)=>{assert.deepEqual(a,b);tests++;};
+// A different supplier/header, duplicate references and a non-food tail. No
+// recorded customer photo, real delivery contents or expected hardcoded parser.
+const row=(ref,description,extra={})=>({kind:'product',page:1,supplier_reference:ref,description,quantity:'1',unit:'pièce',unit_price:'',line_total:'',deposit:'',currency:'EUR',tax:'',basis:'',lots:[],uncertain_fields:[],row_bounds:null,...extra});
+const raw={supplier_candidate:'Fournisseur synthétique',number:'BON-TEST-9',date:'2026-12-03',uncertain_header_fields:[],rows:[
+ row('a','Produit A',{lots:['LOT : ABC123']}),row('','Produit frais sans référence',{uncertain_fields:['supplier_reference']}),row('a','Produit A répété'),row('b','Produit B'),row('c','Produit C'),row('d','Produit D'),row('e','Épice livrée à zéro',{quantity:'0'}),row('f','Papier hygiénique'),row('g','Sacs à déchets'),
+ row('h','Produit non livré',{kind:'missing'}),row('ca1','BAC ROUGE CAUTION',{kind:'container',quantity:'2,00'}),row('ca2','EPS VERT CAUTION',{kind:'container',quantity:'1,00'}),
+ row('','*Sous-Total alimentaire',{kind:'missing'}),row('','ARTICLES MANQUANTS',{kind:'missing'}),row('','TVA 6 %'),row('','— Total TTC') ]};
+const n=A.normalize(raw,{});eq(n.lines.length,9);eq(n.missing_lines.length,1);eq(n.containers.map(l=>l.quantity),['2','1']);eq(n.excluded_rows.length,4);eq(n.lines.map(l=>l.description),raw.rows.slice(0,9).map(l=>l.description));eq(n.lines[6].quantity,'0');eq(n.lines[1].supplier_reference,'');eq(n.lines.filter(l=>l.supplier_reference==='a').length,2);
+const saved={number:'BE0123456789',lines:[...n.lines.map((l,i)=>({...l,source_line_id:'p'+i,temperature:i===0?'3,5':'',observations:'Saisie humaine'})),...raw.rows.slice(12).map((l,i)=>({...l,source_line_id:'bad'+i,type:'product',source_section:'missing',reported_missing:true,observations:'Ancienne saisie conservée'}))],containers:n.containers,missing_lines:n.missing_lines};
+const before=JSON.stringify(saved),clean=P.classify(saved);eq(clean.lines.length,9);eq(clean.excluded_lines.length,4);eq(clean.lines[0].temperature,'3,5');eq(clean.excluded_lines.every(l=>l.observations==='Ancienne saisie conservée'),true);eq(JSON.stringify(saved),before);eq(P.classify(clean),clean);eq(clean.header_review.reason,'POSSIBLE_TAX_IDENTIFIER');
+const l={...n.lines[0],source_line_id:'lot',lots:['LOT : 123456','NOM AUTRE PRODUIT','N° LOT : 999999']};const lot=P.classify({lines:[l]}).lines[0];eq(lot.lots,['LOT : 123456','N° LOT : 999999']);eq(lot.lots_review,['NOM AUTRE PRODUIT']);eq(lot.uncertain_fields.includes('lots'),true);eq(P.classify({lines:[{...l,corrected_fields:['lots']}]}).lines[0].lots,l.lots);
+const human={...n.lines[0],source_line_id:'x',temperature:'-18',corrected_fields:['description','lots'],description:'Correction humaine',lots:['ABC12345']};const plan=Q.plan([human],[n.lines[0]]),merged=Q.merge([human],[n.lines[0]],plan.pairs)[0];eq(merged.temperature,'-18');eq(merged.lots,['ABC12345']);eq(merged.description,'Correction humaine');
+const vat=A.normalize({...raw,number:'BE0123456789'},{});eq(vat.number,'');eq(vat.uncertain_header_fields.includes('number'),true);
+console.log(JSON.stringify({resultat:'PASS',tests,donnees:'SYNTHETIQUES',openai_reel:false,regle:'9_PRODUITS_1_MANQUANT_2_CONSIGNES_SANS_VALEURS_FIGÉES'}));
