@@ -32,6 +32,8 @@ async function verify(){
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-container-ocr.cjs')],{...browserEnv,STOPFLOW_CONTAINER_OUTPUT:containers},90000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-container-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_CONTROL_BROWSER_OUTPUT:containers,STOPFLOW_CONTROL_ENGINES:'chromium',STOPFLOW_CONTAINER_OCR_FILE:path.join(containers,'extraction.json'),STOPFLOW_CONTAINER_IMAGE:path.join(containers,'bon-caution-20-lignes.png')},150000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-reuse-model.cjs')],browserEnv,30000);
+  run(process.execPath,[path.resolve(__dirname,'../tests/receipt-kitchen-model.cjs')],browserEnv,30000);
+  run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_CONTROL_BROWSER_OUTPUT:path.join(out,'receipt-kitchen'),STOPFLOW_CONTROL_ENGINES:'chromium',STOPFLOW_KITCHEN_ONLY:'1'},150000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-quality.cjs')],browserEnv,30000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-image.cjs')],browserEnv,30000);
   run(process.execPath,[path.resolve(__dirname,'../tests/receipt-ai-model.cjs')],browserEnv,30000);
