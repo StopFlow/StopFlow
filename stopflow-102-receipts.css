@@ -105,3 +105,21 @@ body.sf101-harmony:has(#sf102Receipts:not(.hidden) .sf110-workspace) #sf101Conte
 .sf114-original-image{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;background:#eaf1f8;touch-action:pan-x pan-y pinch-zoom}
 .sf114-original-image img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center}
 .sf114-original-image iframe{width:100%;height:100%;border:0}
+
+/* One vertical sheet scroll, all sections reachable even with a comparison open. */
+.sf110-sheet{overflow-y:auto!important;overscroll-behavior:contain;touch-action:pan-y;scroll-padding-top:62px;padding-bottom:24px!important}
+.sf110-products{flex:none!important;min-height:0!important;overflow:visible!important}
+.sf110-supplement{max-height:none!important;overflow:visible!important;flex:none}
+.sf115-sections{display:flex;flex-wrap:wrap;gap:4px;position:sticky;top:-8px;z-index:6;background:white;padding:5px 0;border-bottom:1px solid #d5e0ed}
+.sf115-sections .btn{min-height:44px;font-size:11px!important;padding:5px!important;flex:1;white-space:normal}
+.sf115-ref{display:block;font-size:9px;line-height:1.15;white-space:normal;margin-top:3px}
+.sf115-ref.known,[data-memory=known]{color:#187349!important}
+.sf115-ref.new{color:#b5212e}.sf115-ref.review{color:#805800}
+.sf110-sheet .sf108-rescan-review{flex:none;max-height:none;overflow:visible}
+.sf110-photo-actions .btn{min-height:44px}.sf110-footer{position:relative!important;bottom:auto;padding-bottom:env(safe-area-inset-bottom,0px);background:white;z-index:7}
+#receipt-products,#receipt-missing,#receipt-containers{scroll-margin-top:62px}
+
+.sf110-line-summary [data-memory=known]{background:#e8f7ed!important;border-color:#94c9a7!important}
+
+/* Keep the reference above its catalogue label instead of shrinking it beside it. */
+.sf110-line-summary>button[data-field=supplier_reference]{display:flex!important;flex-direction:column;justify-content:center;align-items:center;gap:3px}.sf115-reference-code{display:block;width:100%;text-align:center;overflow-wrap:anywhere}.sf115-ref{width:100%;box-sizing:border-box}
