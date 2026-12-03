@@ -45,7 +45,7 @@ La reprise et « Réutiliser la lecture enregistrée » ne réservent aucun nouv
 ## Vérification
 
 - Rejeu du résultat réel en lecture seule : 9 produits / 1 manquant / 2 consignes ; neuf références distinctes ; numéro corrigé dans la copie de test.
-- Modèle : 17 contrôles de rapprochement, lots, conservation des saisies, fournisseurs distincts ; 3 comparaisons d’unités/base fiscale ; 3 assertions sur les seuls menus de rapprochement à risque.
+- Modèle : 17 contrôles de rapprochement, lots, conservation des saisies, fournisseurs distincts ; 3 comparaisons d’unités/base fiscale ; 3 assertions sur les seuls menus de rapprochement à risque ; 4 cas de saisies absentes préservées, dont le zéro et le choix « bon uniquement ».
 - API locale : 15 groupes, OpenAI et stockage simulés, cache et dix reprises sans appel supplémentaire.
 - PostgreSQL **18.6 jetable** : 13 contrôles concurrence/budget/accès ; 10 contrôles références/prix, dont double appui, rescan, historique unique, fournisseurs distincts et refus employé sans droit Articles. Arrêt et suppression confirmés.
 - Page complète + SDK réel : Chromium 156 / WebKit 27.2, 19 groupes chacun sur 30 lignes fictives, dont enregistrement de référence, statut vert, sections, reprise, prix, PDF et absence d’appel IA implicite. Chromium : geste tactile CDP ; WebKit : touchers et défilement programmatique. Aucun iPad physique manipulé par Codex.
