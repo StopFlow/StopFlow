@@ -95,3 +95,64 @@ body.sf101-harmony.sf73-mobile-back-active #sf73MobileBack.sf73-top-back:not([hi
 .sf100-field-caption{display:block}.sf100-field-caption>.sf100-required{display:inline}
 @media(max-width:390px){.sf100-document-grid .sf100-actions{grid-template-columns:minmax(0,1fr)}}
 body.sf101-harmony #sf93Service .sf93-booking-left .sf93-status-badge,body.sf101-harmony #sf93Service .sf93-booking-left .sf93-presence{font-size:11px;line-height:1;padding:1px 4px}
+
+/* Comptoir bleu — shared components, all routes and permissions retained. */
+body.sf101-harmony{--blue:#1247c2;--navy:#172a46;--text:#172a46;--muted:#516782;--line:#d5dfed;background:#f4f7fc;color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body.sf101-harmony #app>.main{background:#f4f7fc}
+body.sf101-harmony #sfPilotToolbar{background:#1247c2;color:white;border:0;box-shadow:0 2px 8px #183f7615}
+body.sf101-harmony #sfPilotToolbar>strong{color:white;border-color:#ffffff55}
+body.sf101-harmony #sfPilotToolbar .sf101-header-title,body.sf101-harmony #sfPilotToolbar .sf101-sync{color:white}
+body.sf101-harmony #sfPilotToolbar .btn{background:#ffffff17;color:white;border:1px solid #ffffff44}
+body.sf101-harmony #sfPilotToolbar .btn:hover{background:#ffffff30}
+body.sf101-harmony .btn{border-radius:9px;min-height:44px;font-weight:650;gap:8px;line-height:1.25}
+body.sf101-harmony .btn.primary{background:#1247c2;color:#fff;border-color:#1247c2}
+body.sf101-harmony .btn.ghost{color:#193e79;border:1px solid #ccd9ec;background:white}
+body.sf101-harmony .sf70-action-card{background:white;border:1px solid #d5dfed;border-radius:12px;box-shadow:0 3px 8px #214c8910}
+body.sf101-harmony .sf70-action-card:hover{background:#edf4ff;border-color:#95b5ef}
+body.sf101-harmony .page h1{letter-spacing:-.035em;color:#172a46}
+body.sf101-harmony .sf70-card-title{color:#163d76}
+body.sf101-harmony .sf100-offer,body.sf101-harmony .sf101-general-group{border-radius:12px}
+.sf119-catalog-filters{display:grid;grid-template-columns: minmax(180px,2fr) repeat(3,minmax(115px,1fr));gap:10px;margin:12px 0}
+.sf119-catalog-filters label{display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
+.sf119-ledger{border:1px solid #d5dfed;border-radius:12px;background:white;overflow:hidden}
+.sf119-ledger table{width:100%;border-collapse:collapse;text-align:left}.sf119-ledger th{background:#eef3fa;font-size:12px;color:#516782;padding:12px}.sf119-ledger td{padding:7px 12px;border-top:1px solid #e6ecf5}.sf119-ledger small{display:block;color:#516782;font-size:12px}.sf119-ledger td:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}.sf119-ledger td:nth-child(2) .btn{padding:6px 0!important;justify-content:flex-start;background:none!important;border:0!important;text-align:left;font-weight:700}.sf119-ref{font-variant-numeric:tabular-nums;color:#4c627c}.sf119-chart{margin:18px 0;background:white;border:1px solid #d5dfed;border-radius:12px;padding:16px;max-width:780px}.sf119-chart small{display:block;color:#516782;margin-top:8px}.sf119-chart svg{width:100%;height:auto;max-height:300px;font-size:12px;fill:#516782}.sf119-article-detail,.sf119-supplier-detail{max-width:1000px}.sf119-supplier-detail dl{display:grid;grid-template-columns:140px 1fr;gap:10px;padding:20px;background:white;border:1px solid #d5dfed;border-radius:12px}.sf119-supplier-detail dd{margin:0;overflow-wrap:anywhere}
+/* The original stays in its private viewer; the working list uses the whole tablet width. */
+#sf102Receipts .sf119-wide-control{grid-template-columns:minmax(0,1fr)!important;gap:0}
+#sf102Receipts .sf119-wide-control>.sf110-original{display:none!important}
+#sf102Receipts .sf119-wide-control>.sf110-sheet{grid-column:1/-1;width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:8px 14px 20px}
+#sf102Receipts .sf119-wide-control .sf110-line-summary{grid-template-columns:minmax(200px,1fr) minmax(170px,.55fr) minmax(225px,.6fr);align-items:center;gap:8px}
+#sf102Receipts .sf119-wide-control .sf116-secondary{grid-column:1/-1;gap:10px;padding-top:1px}
+#sf102Receipts .sf119-wide-control .sf110-table-head{display:none}
+#sf102Receipts .sf119-wide-control .sf110-product-row{padding:10px 0}
+#sf102Receipts .sf119-wide-control .sf110-product strong{font-size:15px;line-height:1.25}
+#sf102Receipts .sf110-context{gap:8px;flex-wrap:wrap}
+#sf102Receipts .sf110-context h2{font-size:20px;margin:0}
+#sf102Receipts .sf119-options{position:relative;margin:0;min-width:0}
+#sf102Receipts .sf119-options summary{min-height:44px;display:flex;align-items:center;padding:8px 12px;border:1px solid #ccd9ec;border-radius:9px;background:white;color:#193e79}
+#sf102Receipts .sf119-options[open] .sf117-options-content{position:fixed;z-index:140;right:16px;top:125px;max-height:calc(100dvh - 150px);width:min(380px,calc(100vw - 32px));overflow:auto;padding:16px;background:white;border:1px solid #ccd9ec;box-shadow:0 8px 30px #152b4933;border-radius:12px;touch-action:pan-y}
+#sf102Receipts .sf119-options .sf117-options-content>*{width:100%;margin-bottom:8px}
+@media(max-width:740px){.sf119-catalog-filters{grid-template-columns:1fr 1fr}.sf119-catalog-filters label:first-child{grid-column:1/-1}.sf119-ledger td,.sf119-ledger th{padding:7px 6px;font-size:13px}.sf119-ledger td:nth-child(3){white-space:normal}.sf119-ledger .sf119-ref{overflow-wrap:anywhere;max-width:85px}.sf119-supplier-detail dl{grid-template-columns:1fr}.sf119-supplier-detail dt{font-weight:700}#sf102Receipts .sf119-wide-control .sf110-line-summary{grid-template-columns:minmax(0,1fr)}#sf102Receipts .sf119-wide-control .sf116-secondary{grid-column:1}#sf102Receipts .sf119-wide-control .sf116-measure{width:100%}#sf102Receipts .sf119-wide-control .sf116-packaging{justify-content:flex-start}}
+#sf102Receipts .sf119-options{width:auto!important;flex:0 0 auto;align-self:center}
+#sf102Receipts .sf119-wide-control .sf116-measure>.btn>span{font-size:12px;line-height:1.2;white-space:normal}
+#sf102Receipts .sf119-wide-control .sf116-measure>.btn strong{font-size:16px;line-height:1.3}
+#sf102Receipts .sf119-wide-control .sf116-packaging{font-size:12px}
+@media(max-width:740px){#sf102Receipts .sf119-wide-control .sf116-measure{grid-column:1;grid-row:auto}#sf102Receipts .sf119-wide-control .sf116-packaging{grid-column:1;grid-row:auto}#sf102Receipts .sf119-wide-control .sf116-secondary{grid-row:auto}#sf102Receipts .sf119-wide-control .sf117-observation{grid-column:1}}
+.sf114-original-image:has(.sf119-original-stage){display:block;touch-action:none}
+.sf119-original-stage{position:relative;margin:0 auto;min-width:0}
+.sf119-original-stage img{position:absolute;left:50%;top:50%;object-fit:fill}
+.sf119-original-point{position:absolute;border:3px solid #e38b14;background:#ffb52e38;pointer-events:none}
+body.sf101-harmony .sf114-original-viewer header{flex-wrap:wrap;gap:8px}body.sf101-harmony .sf114-original-viewer header>div{display:flex;flex-wrap:wrap;gap:6px}
+#sf102Receipts .sf119-wide-control .sf110-product-row{padding:1px 0}
+#sf102Receipts .sf119-wide-control .sf110-line-summary{row-gap:0;padding:0}
+#sf102Receipts .sf119-wide-control .sf116-secondary{margin:0;padding:0;min-height:44px}
+#sf102Receipts .sf119-wide-control .sf110-product strong{font-size:14px}
+#sf102Receipts .sf119-wide-control .sf115-sections{margin:0;padding:0 0 2px;gap:5px}
+#sf102Receipts .sf119-wide-control .sf110-sheet-top{margin:0;padding:0;min-height:44px}
+#sf102Receipts .sf119-wide-control .sf110-sheet-top h3{margin:0}
+#sf102Receipts .sf119-wide-control .sf110-products{gap:0;margin:0;padding:0}
+body.sf101-harmony #sfPilotToolbar [data-pilot-menu]{color:#172a46;background:white}
+body.sf101-harmony #sfPilotToolbar [data-pilot-menu] .btn{color:#193e79;background:white;border-color:#d5dfed}
+body.sf101-harmony #sfPilotToolbar [data-pilot-menu] .btn:hover{background:#edf4ff}
+#sf102Receipts .sf119-wide-control>.sf110-sheet{display:flex!important}
+/* The common header already carries the title, department and contextual return. */
+body.sf101-harmony #sf100Operations>.sf100-heading{height:0;min-height:0;margin:0;padding:0;overflow:hidden}
