@@ -7,7 +7,7 @@ Référence : `~/Downloads/StopFlow-Comptoir-bleu.html` (présentation seulement
 
 - Charte commune : bandeau bleu, surfaces claires, cibles tactiles, menus et droits existants conservés. Le plan Restaurant & Taverne et l’éditeur ne changent pas.
 - Contrôle sur toute la largeur. L’original privé s’ouvre en grand, avec zoom/rotation et pointage disponible, puis retour à la même ligne. Température et emballage restent directement accessibles ; un vide n’est pas zéro. Options secondaires regroupées.
-- Articles/Fournisseurs : mêmes fiches et tables centrales que Général. Recherche référence/nom, filtres fournisseur/unité, tris, fiche et graphique sans données fictives. Un point par bon, classé à la date du document. Les prix de bases fiscales inconnues sont indiqués comme tels, sans comparaison HT/TTC implicite.
+- Articles/Fournisseurs : mêmes fiches et tables centrales que Général. Recherche référence/nom, filtres fournisseur/unité, tris, fiche et graphique sans données fictives ; accès aux articles inactifs conservé. Un point par bon, classé à la date du document. Les prix de bases fiscales inconnues sont indiqués comme tels, sans comparaison HT/TTC implicite.
 - Les prix lus restent dans le brouillon. La publication serveur ne se produit qu’après finalisation confirmée du contrôle/PDF, avec les habilitations existantes. Un opérateur sans droit Articles peut terminer son contrôle ; le responsable peut reprendre séparément la publication. Aucun élargissement de droits.
 - Même fournisseur pour toutes les pages. Correspondance unique exacte, ou création avec le droit Fournisseurs ; ambiguïtés laissées à confirmer. Les références conservent leurs lettres et zéros initiaux. Aucun rapprochement fondé sur la seule désignation.
 
@@ -25,6 +25,6 @@ Empreintes identiques avant/après publication : lecture, brouillon de contrôle
 
 ## Qualification
 
-Tests isolés : PostgreSQL 18.6 jetable, Auth simulée, rôle d’installation non superutilisateur ; 19 contrôles dont finalisation, permissions, concurrence, ordre des dates et absence de doublons. Nettoyage confirmé. Modèle catalogue : 8 contrôles ; réconciliation : 17 contrôles.
+Tests isolés : PostgreSQL 18.6 jetable, Auth simulée, rôle d’installation non superutilisateur ; 19 contrôles dont finalisation, permissions, concurrence, ordre des dates et absence de doublons. Nettoyage confirmé. Modèle catalogue : 9 contrôles ; réconciliation : 17 contrôles.
 
 Navigateur complet : Chromium 156 et WebKit 27.2, données et HTTP Auth/REST/Storage simulés, SDK réel. Les essais physiques iPad restent distincts et ne sont pas annoncés comme réalisés. Les contrôles pilote de rattachement/catalogue et de conservation des données sont réels via SQL sous l’identité applicative existante, sans nouvelle connexion ni scan.
