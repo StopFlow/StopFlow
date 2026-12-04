@@ -1,0 +1,12 @@
+/* Period menus: legacy text remains readable; no illustrated dishes are inserted. */
+(function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.stopflowMenuModel=api;})(globalThis,()=>{
+ 'use strict';const sections={weekly_lunch:[['entries','Entrées',1],['main1','Plat 1',1],['main2','Plat 2',1],['desserts','Desserts',1]],monthly_suggestion:[['entries','Entrées',3],['mains','Plats',3],['desserts','Desserts',3]]};
+ const empty=kind=>Object.fromEntries(sections[kind].map(([key,,n])=>[key,Array(n).fill('')]));
+ function parse(kind,content){let x;try{x=JSON.parse(content);}catch{}if(x?.format==='stopflow-menu-v1'&&x.sections){const out=empty(kind);for(const [k,,n] of sections[kind])out[k]=Array.from({length:n},(_,i)=>String(x.sections[k]?.[i]||''));return {fields:out,legacy:String(x.legacy||'')};}const out=empty(kind),rest=[];let current=null;for(const line of String(content||'').split('\n')){const m=/^(Entr[ée]es?|Plats?\s*[12]?|Desserts?)\s*:\s*(.*)$/i.exec(line.trim());if(m){const label=m[1].toLowerCase();current=label.startsWith('entr')?'entries':label.startsWith('dess')?'desserts':kind==='weekly_lunch'?(/2/.test(label)?'main2':'main1'):'mains';out[current][0]+=(out[current][0]?'\n':'')+m[2];}else if(line.trim()){if(current)out[current][0]+=(out[current][0]?'\n':'')+line;else rest.push(line);}}return {fields:out,legacy:rest.join('\n')};}
+ const serialize=(fields,legacy='')=>JSON.stringify({format:'stopflow-menu-v1',sections:fields,legacy});
+ const date=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ function period(kind,value){const d=new Date(value+'T12:00:00');if(kind==='weekly_lunch'){d.setDate(d.getDate()-((d.getDay()+6)%7));const end=new Date(d);end.setDate(end.getDate()+6);return {start:date(d),end:date(end),label:`${d.toLocaleDateString('fr-BE')} – ${end.toLocaleDateString('fr-BE')}`};}d.setDate(1);return {start:date(d),end:date(new Date(d.getFullYear(),d.getMonth()+1,0)),label:d.toLocaleDateString('fr-BE',{month:'long',year:'numeric'})};}
+ function shift(kind,value,step){const d=new Date(value+'T12:00:00');if(kind==='weekly_lunch')d.setDate(d.getDate()+7*step);else{d.setDate(1);d.setMonth(d.getMonth()+step);}return period(kind,date(d));}
+ const filled=fields=>Object.values(fields).some(v=>v.some(s=>s.trim()));
+ return {sections,empty,parse,serialize,period,shift,date,filled};
+});
