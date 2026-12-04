@@ -145,7 +145,8 @@
   }
 
   function cardHtml(card,meta=""){
-    return `<button type="button" class="sf70-action-card sf70-tone-${esc(card.tone||"blue")}" data-sf70-card="${esc(card.id||card.key||card.target||"")}">
+    return `<button type="button" class="sf70-action-card sf70-tone-${esc(card.tone||"blue")}" data-sf70-card="${esc(card.id||card.key||card.target||"")}" ${card.id==='zone:nettoyage'?'disabled aria-label="Entretien & hygiène — En travaux"':''}>
+      ${card.id==='zone:nettoyage'?'<span class="sf120-work-ribbon">En travaux</span>':''}
       <span class="sf70-card-icon">${esc(card.icon||"•")}</span>
       <span class="sf70-card-title">${esc(card.title)}</span>
       <span class="sf70-card-description">${esc(card.description||"")}</span>
@@ -315,6 +316,7 @@
   }
 
   function openZone(zone){
+    if(zone==='nettoyage')return;
     if(zone==='reservations')return window.stopflowReservations?.open();
     if(zone!=="general"&&!zoneVisible(zone))return openHome();
     runtime.currentZone=zone;

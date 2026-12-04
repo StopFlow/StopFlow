@@ -1,5 +1,6 @@
 /* StopFlow 0.8.0 — Suggestions du mois : saisie directe + validation responsable. */
 (function(){
+  if(window.stopflowKitchenMenus){window.stopflow080MonthlySuggestionsFlow={active:true,render:window.stopflowKitchenMenus.refresh,refresh:window.stopflowKitchenMenus.refresh};return;}
   if(window.stopflow080MonthlySuggestionsFlow?.active)return;
 
   const S=window.SF54;

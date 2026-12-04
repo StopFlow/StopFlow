@@ -114,7 +114,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-080-kitchen-planning="0.8.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-080-kitchen-planning.js?v=0801';
+  script.src='stopflow-080-kitchen-planning.js?v=20261204-comptoir2';
   script.async=false;
   script.dataset.stopflow080KitchenPlanning='0.8.0';
   document.head.appendChild(script);
@@ -124,7 +124,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-080-monthly-suggestions-flow="0.8.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-080-monthly-suggestions-flow.js?v=0800';
+  script.src='stopflow-080-monthly-suggestions-flow.js?v=20261204-comptoir2';
   script.async=false;
   script.dataset.stopflow080MonthlySuggestionsFlow='0.8.0';
   document.head.appendChild(script);

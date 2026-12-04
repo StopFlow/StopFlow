@@ -97,6 +97,9 @@
     },
     "api/document-ai.js": {
       "maxDuration": 180
+    },
+    "api/menu-titles.js": {
+      "maxDuration": 60
     }
   }
 }
