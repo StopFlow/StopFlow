@@ -6,7 +6,9 @@ Pilote uniquement : `pilot/stopflow-v1-20261117`, Supabase `mmrdpyhoawwoplbzqwag
 
 Lecture seule du Cordier 808758 : brouillon révision 12, original présent dans le stockage, aucun contrôle ni PDF enregistré. Les sauvegardes de lecture sont présentes. Le message exact et les reçus locaux de la session iPad ne sont pas accessibles ; les anciens logs runtime sont hors rétention. Aucun échec PDF précis n’est inventé.
 
-Deux défauts reproduits sur copie : une intention fournisseur incertaine dans le journal partagé empêche la sauvegarde suivante ; une réponse perdue après sauvegarde ou génération attendait une reprise manuelle, avec cumul de plusieurs bandeaux. Un ancien reçu de génération pouvait aussi être présenté sur un autre document.
+Une incohérence serveur est démontrée : `pilot_documents(receipt)` filtre `document_%`, alors que les sauvegardes de lecture sont enregistrées sous `reading_%`. La recherche ne pouvait donc pas reconnaître ces sauvegardes. Une action de lecture dédiée dans `pilot_document_reading` filtre maintenant utilisateur, département et document, sans écriture.
+
+Deux défauts supplémentaires reproduits sur copie : une intention fournisseur incertaine dans le journal partagé empêche la sauvegarde suivante ; une réponse perdue après sauvegarde ou génération attendait une reprise manuelle, avec cumul de plusieurs bandeaux. Un ancien reçu de génération pouvait aussi être présenté sur un autre document.
 
 Le rejeu local de la copie des données Cordier conserve les neuf produits, sept températures et neuf emballages. Aucune saisie, validation, photo ni analyse IA du vrai document n’est modifiée.
 
@@ -27,4 +29,4 @@ Le rejeu local de la copie des données Cordier conserve les neuf produits, sept
 - Page complète, SDK réel, Chromium et WebKit : fournisseur incertain séparé, perte de réponse suivie de confirmation automatique sans second appui, échec persistant avec message unique et liste défilable, reprise du même identifiant et un seul contrôle.
 - Régressions directement liées : Cuisine, bon de 30 lignes, mémoire et parcours IA simulé dans la qualification Preview.
 
-Aucune migration, modification de droits, opération sur Zenchef ou analyse OpenAI payante. Les essais navigateur émulent une tablette ; l’iPad physique n’est pas déclaré testé.
+Migration ciblée du seul accès au reçu de lecture, validée par 12 contrôles sur PostgreSQL 18.6 jetable. Son exécution en READ ONLY sur le pilote retrouve le reçu existant (révision 12), sous une identité applicative simulée et sans session Auth créée. Propriétaire, ACL et search_path inchangés. Aucune modification de données, de droits, opération sur Zenchef ou analyse OpenAI payante. Les essais navigateur émulent une tablette ; l’iPad physique n’est pas déclaré testé.

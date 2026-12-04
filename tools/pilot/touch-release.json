@@ -1,5 +1,5 @@
 {
-  "edition": "20261204-reprise1",
+  "edition": "20261204-reprise2",
   "r3_reference": "e160453537460c5b05e501d68d2376724b030317",
   "assets": {
     "stopflow-054-final.js": "997cb9b5507208047ec2ea4be61da7a1c9d4a710e5823698482aac30a2aa9921",
@@ -25,7 +25,7 @@
     "stopflow-110-receipt-guide.js": "7eaa0dda103c943a30bbf4efd8e59829b6ffb9c883964bd4b2ece939254e1535",
     "stopflow-111-receipt-memory-model.js": "ee9bf683c9cc847a036688e4e7c4f10454eb6b357890f224cf05b4f889494f95",
     "stopflow-104-photo-quality.js": "a5f3d8d9545e2d61bb33a3c76ca36f9d47ced1de754db222efac27e4130e7f7e",
-    "stopflow-104-receipt-reading.js": "027110a6fcb3683ac504095c703e1efad27c13ec5f4b167b66281c54d7c6534d",
+    "stopflow-104-receipt-reading.js": "91f305a89a8f7f77a2010e1cb84866d31c0c7e65c80a642c80707186961251a2",
     "stopflow-103-receipt-control.js": "8374544df7565928728006051d93c02e0c4f888f2696b768f3d8757f57c953f2",
     "stopflow-080-startup-smooth.js": "cf03335e613f830c0b26ff9024f7efc6c1dd0805890619f7613396624fd971ff",
     "stopflow-102-receipts-model.js": "272f531fcc84eec9b74a53b76385062140dbbb605645d3c53e636916a821e0c0",
@@ -42,10 +42,10 @@
     "stopflow-073-salle-inventory.js": "72fdf78b452b76e9010c232400683af5490a29e1036affca114e05fa01cc6334",
     "stopflow-060-ideas-wording.js": "1506dd21b2f5e9fee161debd2288bce1ebcf74765105d791481d52a4bf56206e",
     "stopflow-pilot.js": "1915e29d30367279721226ee0e6569ce16b29789331614c03aed2dd0e6502f94",
-    "service-worker.js": "85619ae0b7312d70d69f36e62bdd355263ce23e42503f95bee17ab3628ecb8d2",
+    "service-worker.js": "1bd04bdb86391825a1caedd46a872849b4341400a4e1592f3ed30fcca4efeab3",
     "stopflow-097-dialogs.js": "0a845790c514a8715bbe0ef45eeea9a132e506cbe9476a8b22f6a298f5ce9a7e",
     "stopflow-092-bookings.js": "aa0b54320d9079f0a2bb6cbc4ae74a09f8a7f97d4c3763b329590dfc2147eda3",
-    "index.html": "1418b4b5610b33ae9c966451414d1a1005fe0af2c9b575a48851ed8932660886",
+    "index.html": "42de45a6774fa8ef12d2c8beda11cf380e831764450935cf239a0838fc3cc0b3",
     "stopflow-091-reservations.js": "fc02943242ba57801708657fcc5272186b07581d19220547cf3a275ae44e3dc1",
     "stopflow-093-service.js": "4b16fc6f976cc279482a7c7fb5bde13a3ad1999cf55fa992b43c46c4f25a06d5",
     "stopflow-093-service.css": "ea9d776b6c464e27c3e932c66afd03cf29c71f068d97ba7aca370a20dd90244b",
