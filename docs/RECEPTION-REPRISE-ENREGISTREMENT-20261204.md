@@ -24,7 +24,7 @@ Le rejeu local de la copie des données Cordier conserve les neuf produits, sept
 
 ## Vérifications
 
-- Tests locaux de réconciliation : 15 cas synthétiques ; 17 avec la copie Cordier. Aucun réseau ni écriture dans le vrai brouillon.
+- Tests locaux de réconciliation : 17 cas synthétiques ; 19 avec la copie Cordier. Aucun réseau ni écriture dans le vrai brouillon.
 - API HTTP simulée + générateur PDF réel : statut terminé, absence de reçu, reprise idempotente et refus sans Auth/hors pilote.
 - Page complète, SDK réel, Chromium et WebKit : fournisseur incertain séparé, perte de réponse suivie de confirmation automatique sans second appui, échec persistant avec message unique et liste défilable, reprise du même identifiant et un seul contrôle.
 - Régressions directement liées : Cuisine, bon de 30 lignes, mémoire et parcours IA simulé dans la qualification Preview.
