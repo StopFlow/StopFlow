@@ -14,7 +14,7 @@ Le rejeu local de la copie des données Cordier conserve les neuf produits, sept
 
 ## Correction
 
-- Journal fournisseur distinct, conservant son identifiant et son payload initial. Migration locale des anciens reçus sans les effacer ; aucune création fournisseur déclenchée par la fin du contrôle. Accès facultatif via le bouton Fournisseur.
+- Journal fournisseur distinct, conservant son identifiant et son payload initial. Migration locale des anciens reçus sans les effacer ; aucune création fournisseur déclenchée par la fin du contrôle. Accès facultatif via le bouton Fournisseur. Un reçu devenu inapplicable est conservé dans son historique après preuve de version ; après clôture, le rattachement passe par la correction versionnée existante, sans remplacer le PDF précédent.
 - Journaux PDF distincts par document, avec reprise des anciens reçus.
 - `Terminer la réception` recherche les sauvegardes déjà acquittées, reprend la même intention si nécessaire, vérifie la version et conserve les saisies récentes. Une version différente n’est acceptée automatiquement que si les contenus compatibles permettent de prouver l’absence de conflit ; les modifications concurrentes divergentes restent refusées.
 - Après réponse PDF perdue, vérification automatique en lecture seule : reçu, version terminée, PDF privé et empreinte. Retour à l’accueil seulement après confirmation. Si la liste d’historique seule ne se rafraîchit pas, une validation déjà prouvée n’est plus annoncée en échec.
@@ -24,7 +24,7 @@ Le rejeu local de la copie des données Cordier conserve les neuf produits, sept
 
 ## Vérifications
 
-- Tests locaux de réconciliation : 14 cas synthétiques ; 16 avec la copie Cordier. Aucun réseau ni écriture dans le vrai brouillon.
+- Tests locaux de réconciliation : 15 cas synthétiques ; 17 avec la copie Cordier. Aucun réseau ni écriture dans le vrai brouillon.
 - API HTTP simulée + générateur PDF réel : statut terminé, absence de reçu, reprise idempotente et refus sans Auth/hors pilote.
 - Page complète, SDK réel, Chromium et WebKit : fournisseur incertain séparé, perte de réponse suivie de confirmation automatique sans second appui, échec persistant avec message unique et liste défilable, reprise du même identifiant et un seul contrôle.
 - Régressions directement liées : Cuisine, bon de 30 lignes, mémoire et parcours IA simulé dans la qualification Preview.
