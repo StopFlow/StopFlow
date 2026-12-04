@@ -1,0 +1,283 @@
+{
+  "columns": [
+    {
+      "schema": "private",
+      "relname": "pilot_operation_intents",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "actor",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "relname": "pilot_document_files",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "bytes",
+          "type": "integer",
+          "default": null
+        },
+        {
+          "name": "mime",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "default": "'original'::text"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "relname": "pilot_receipt_control_versions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "default": null
+        },
+        {
+          "name": "source_revision",
+          "type": "bigint",
+          "default": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'pending'::text"
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "originals",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()"
+        },
+        {
+          "name": "pdf_file_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "default": null
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "relname": "pilot_trade_documents",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "departments",
+          "type": "text[]",
+          "default": null
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "default": "1"
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "default": "'draft'::text"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "default": null
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "document_number",
+          "type": "text",
+          "default": "''::text"
+        },
+        {
+          "name": "document_date",
+          "type": "date",
+          "default": null
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "archive_state",
+          "type": "text",
+          "default": "'NOT_CONFIGURED'::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()"
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "default": null
+        },
+        {
+          "name": "received_by",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "default": null
+        },
+        {
+          "name": "receipt_state",
+          "type": "text",
+          "default": "'awaiting_control'::text"
+        },
+        {
+          "name": "receipt_draft",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "completed_control_id",
+          "type": "uuid",
+          "default": null
+        },
+        {
+          "name": "reading",
+          "type": "jsonb",
+          "default": null
+        },
+        {
+          "name": "discarded_at",
+          "type": "timestamp with time zone",
+          "default": null
+        },
+        {
+          "name": "discarded_by",
+          "type": "uuid",
+          "default": null
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "review": "CREATE OR REPLACE FUNCTION private.pilot_receipt_review_valid(item jsonb)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(item->'physical_reviewed'='true'::jsonb,false) AND jsonb_typeof(item->'physical_snapshot')='object' AND NOT EXISTS (\n SELECT FROM unnest(ARRAY['description','supplier_reference','quantity','unit','packaging_intact','quantity_diff','received_quantity','received_unit','temperature_relevant','temperature','observations','incident_kind']) key WHERE (item->'physical_snapshot'->>key) IS DISTINCT FROM coalesce(item->>key,''))\n$function$\n",
+    "missing": "CREATE OR REPLACE FUNCTION private.pilot_receipt_missing(item jsonb)\n RETURNS boolean\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n SELECT coalesce(item->>'incident_kind'='missing' AND item->>'quantity_diff'='true' AND coalesce(item->>'received_quantity','')~'^0([.,]0+)?$',false)\n$function$\n"
+  },
+  "control": "CREATE OR REPLACE FUNCTION public.pilot_receipt_controls(p_action text, p_request uuid, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE v_actor uuid=auth.uid();dep text=p_payload->>'department';did uuid=(p_payload->>'id')::uuid;v_doc public.pilot_trade_documents;v_file public.pilot_document_files;v_job public.pilot_receipt_control_versions;intent private.pilot_operation_intents;result jsonb;\n v_data jsonb;v_lines jsonb='[]';item jsonb;v_orig jsonb;v_operator text;v_scope text;v_fileid uuid;v_revision bigint=(p_payload->>'version')::bigint;v_uuid uuid;action_key text='receipt_control_'||p_action;\nBEGIN\n IF v_actor IS NULL OR NOT private.is_active_user() OR dep IS NULL OR dep NOT IN ('cuisine','salle') OR NOT private.can_read_catalog_department(dep) OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR octet_length(p_payload::text)>500000 THEN RAISE EXCEPTION 'RECEIPT_ACCESS' USING ERRCODE='42501';END IF;\n IF p_action='receipt' THEN\n SELECT * INTO intent FROM private.pilot_operation_intents i WHERE i.id=p_request AND i.actor=v_actor AND i.department=dep AND i.action LIKE 'receipt_control_%';\n IF intent.id IS NOT NULL THEN\n did=coalesce((intent.result->>'document_id')::uuid,(intent.result->>'id')::uuid);\n IF NOT private.pilot_document_access(did) THEN RAISE EXCEPTION 'RECEIPT_ACCESS' USING ERRCODE='42501';END IF;\n END IF;RETURN jsonb_build_object('found',intent.id IS NOT NULL,'result',intent.result);\n END IF;\n IF p_action<>'capture' THEN\n SELECT * INTO v_doc FROM public.pilot_trade_documents d WHERE d.id=did FOR UPDATE;\n IF v_doc.id IS NULL OR NOT dep=ANY(v_doc.departments) OR NOT private.pilot_document_access(did,p_action NOT IN ('read','job','pdf_info')) THEN RAISE EXCEPTION 'RECEIPT_ACCESS' USING ERRCODE='42501';END IF;\n IF p_action='read' THEN RETURN private.pilot_receipt_view(did);END IF;\n FOREACH v_scope IN ARRAY v_doc.departments LOOP IF NOT private.has_permission('inventory.use',v_scope) THEN RAISE EXCEPTION 'CONTROL_INVENTORY_PERMISSION' USING ERRCODE='42501';END IF;END LOOP;\n IF p_action IN ('job','pdf_info') THEN\n SELECT * INTO v_job FROM public.pilot_receipt_control_versions v WHERE v.id=(p_payload->>'control_id')::uuid AND v.document_id=did;\n IF v_job.id IS NULL THEN RAISE EXCEPTION 'CONTROL_NOT_FOUND' USING ERRCODE='42501';END IF;IF p_action='pdf_info' THEN SELECT * INTO v_file FROM public.pilot_document_files f WHERE f.id=v_job.pdf_file_id AND f.document_id=did AND f.purpose='control_pdf';IF v_file.id IS NULL THEN RAISE EXCEPTION 'CONTROL_PDF_NOT_FOUND' USING ERRCODE='23514';END IF;RETURN to_jsonb(v_file);END IF;RETURN to_jsonb(v_job);\n END IF;\n ELSE\n IF NOT private.has_permission('inventory.use',dep) THEN RAISE EXCEPTION 'CAPTURE_PERMISSION' USING ERRCODE='42501';END IF;\n END IF;\n IF p_request IS NULL OR p_action NOT IN ('capture','append','start','save','prepare','register_pdf','finalize','correct') THEN RAISE EXCEPTION 'CONTROL_ACTION' USING ERRCODE='22023';END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended(p_request::text,0));\n SELECT * INTO intent FROM private.pilot_operation_intents i WHERE i.id=p_request;\n IF intent.id IS NOT NULL THEN\n IF intent.actor<>v_actor OR intent.action<>action_key OR intent.payload<>p_payload THEN RAISE EXCEPTION 'CONTROL_INTENTION_CHANGED' USING ERRCODE='40001';END IF;\n IF p_action='capture' THEN\n did=(intent.result->>'document_id')::uuid;\n IF NOT private.pilot_document_access(did,true) THEN RAISE EXCEPTION 'RECEIPT_ACCESS' USING ERRCODE='42501';END IF;\n RETURN intent.result||jsonb_build_object('document',private.pilot_receipt_view(did));\n ELSIF p_action IN ('prepare','register_pdf','finalize') THEN\n SELECT * INTO v_job FROM public.pilot_receipt_control_versions WHERE pilot_receipt_control_versions.id=(intent.result->>'id')::uuid;\n RETURN to_jsonb(v_job)||jsonb_build_object('request_actor',v_actor);\n ELSE RETURN intent.result;END IF;\n END IF;\n IF p_action IN ('capture','append') THEN\n v_fileid=(p_payload->>'file_id')::uuid;\n IF p_payload->>'sha256' !~ '^[a-f0-9]{64}$' OR p_payload->>'sha256' IS NULL OR (p_payload->>'bytes')::bigint NOT BETWEEN 1 AND 15728640 OR p_payload->>'mime' NOT IN ('application/pdf','image/jpeg','image/png','image/webp') OR length(coalesce(p_payload->>'name','')) NOT BETWEEN 1 AND 180 THEN RAISE EXCEPTION 'CAPTURE_FILE' USING ERRCODE='22023';END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended(p_payload->>'sha256',27));\n SELECT * INTO v_file FROM public.pilot_document_files f WHERE f.sha256=p_payload->>'sha256';\n IF v_file.id IS NOT NULL THEN\n IF v_file.purpose<>'original' OR NOT private.pilot_document_access(v_file.document_id,true) OR (p_action='append' AND v_file.document_id<>did) THEN RAISE EXCEPTION 'ORIGINAL_ALREADY_REGISTERED' USING ERRCODE='23505';END IF;\n did=v_file.document_id;SELECT * INTO v_doc FROM public.pilot_trade_documents d WHERE d.id=did FOR UPDATE;\n IF NOT dep=ANY(v_doc.departments) THEN RAISE EXCEPTION 'CAPTURE_SCOPE' USING ERRCODE='42501';END IF;\n ELSE\n IF p_action='capture' THEN\n INSERT INTO public.pilot_trade_documents(id,departments,author_id,kind) VALUES(did,ARRAY[dep],v_actor,coalesce(p_payload->>'kind','delivery')) RETURNING * INTO v_doc;\n ELSE\n IF v_doc.revision IS DISTINCT FROM v_revision OR v_doc.receipt_state NOT IN ('awaiting_control','draft') OR v_doc.phase IN ('reviewed','applied') THEN RAISE EXCEPTION 'APPEND_REQUIRES_CURRENT_DRAFT' USING ERRCODE='40001';END IF;\n IF (SELECT count(*) FROM public.pilot_document_files WHERE document_id=did AND purpose='original')>=20 THEN RAISE EXCEPTION 'ORIGINAL_COUNT_LIMIT' USING ERRCODE='23514';END IF;\n UPDATE public.pilot_trade_documents SET revision=revision+1,updated_at=now() WHERE id=did RETURNING * INTO v_doc;\n END IF;\n INSERT INTO public.pilot_document_files(id,document_id,path,sha256,bytes,mime,name,purpose) VALUES(v_fileid,did,did||'/'||v_fileid,p_payload->>'sha256',(p_payload->>'bytes')::integer,p_payload->>'mime',p_payload->>'name','original') RETURNING * INTO v_file;\n END IF;\n result=jsonb_build_object('document_id',did,'document',private.pilot_receipt_view(did),'file',to_jsonb(v_file));\n ELSIF p_action IN ('start','correct') THEN\n IF v_doc.revision IS DISTINCT FROM v_revision THEN RAISE EXCEPTION 'CONTROL_VERSION' USING ERRCODE='40001';END IF;\n IF p_action='correct' AND v_doc.receipt_state NOT IN ('complete','legacy_received') THEN RAISE EXCEPTION 'CONTROL_CORRECTION_STATE' USING ERRCODE='23514';END IF;\n IF p_action='start' AND v_doc.receipt_state IN ('complete','pdf_pending') THEN RAISE EXCEPTION 'CONTROL_ALREADY_STARTED' USING ERRCODE='40001';END IF;\n IF NOT EXISTS(SELECT FROM public.pilot_document_files f JOIN storage.objects o ON o.bucket_id='pilot-receipts-private' AND o.name=f.path WHERE f.document_id=did AND f.purpose='original') THEN RAISE EXCEPTION 'ORIGINAL_NOT_UPLOADED' USING ERRCODE='23514';END IF;\n v_data=coalesce(v_doc.receipt_draft,v_doc.reading,v_doc.payload)||jsonb_build_object('kind',v_doc.kind,'supplier_id',coalesce(v_doc.supplier_id::text,''),'number',v_doc.document_number,'date',coalesce(v_doc.document_date::text,''),'received_at',coalesce(v_doc.receipt_draft->>'received_at',v_doc.received_at::text,v_doc.created_at::text));\n IF p_action='start' AND v_doc.receipt_draft IS NULL THEN v_data=jsonb_set(v_data,'{lines}',coalesce((SELECT jsonb_agg(x||jsonb_build_object('temperature','','conformity','','temperature_relevant',false)) FROM jsonb_array_elements(coalesce(v_data->'lines','[]')) x),'[]'));END IF;\n UPDATE public.pilot_trade_documents SET receipt_draft=v_data,receipt_state='draft',revision=revision+1,updated_at=now() WHERE id=did RETURNING * INTO v_doc;result=to_jsonb(v_doc);\n ELSIF p_action='save' THEN\n IF v_doc.revision IS DISTINCT FROM v_revision OR v_doc.receipt_state NOT IN ('draft','pdf_pending') THEN RAISE EXCEPTION 'CONTROL_VERSION' USING ERRCODE='40001';END IF;\n v_data=p_payload->'control';\n IF jsonb_typeof(coalesce(v_data->'containers','[]')) IS DISTINCT FROM 'array' OR jsonb_array_length(coalesce(v_data->'containers','[]'))>100 THEN RAISE EXCEPTION 'CONTAINER_FORMAT' USING ERRCODE='22023';END IF;\n FOR item IN SELECT value FROM jsonb_array_elements(coalesce(v_data->'containers','[]')) LOOP\n  IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR length(coalesce(item->>'description',''))>300 OR length(coalesce(item->>'supplier_reference',''))>100 OR coalesce(item->>'received_count','') !~ '^([0-9]{1,4})?$' OR coalesce(item->>'returned_count','') !~ '^([0-9]{1,4})?$' OR length(coalesce(item->>'observations',''))>1000 THEN RAISE EXCEPTION 'CONTAINER_COUNTS' USING ERRCODE='22023';END IF;\n END LOOP;\n \n IF jsonb_typeof(coalesce(v_data->'missing_lines','[]')) IS DISTINCT FROM 'array' OR jsonb_array_length(coalesce(v_data->'missing_lines','[]'))>300 THEN RAISE EXCEPTION 'MISSING_LINES_FORMAT' USING ERRCODE='22023';END IF;\n FOR item IN SELECT value FROM jsonb_array_elements(coalesce(v_data->'missing_lines','[]')) LOOP\n  IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR length(coalesce(item->>'description',''))>300 OR length(coalesce(item->>'supplier_reference',''))>100 THEN RAISE EXCEPTION 'MISSING_LINE_VALUES' USING ERRCODE='22023';END IF;\n END LOOP;\n \n IF jsonb_typeof(v_data) IS DISTINCT FROM 'object' OR jsonb_typeof(v_data->'lines') IS DISTINCT FROM 'array' OR jsonb_array_length(v_data->'lines')>300 THEN RAISE EXCEPTION 'CONTROL_LINES' USING ERRCODE='22023';END IF;\n IF nullif(v_data->>'supplier_id','') IS NOT NULL AND NOT EXISTS(SELECT FROM public.suppliers s WHERE s.id=(v_data->>'supplier_id')::uuid AND s.active AND NOT EXISTS(SELECT FROM unnest(v_doc.departments) d WHERE NOT private.pilot_supplier_in_department(s.id,d))) THEN RAISE EXCEPTION 'CONTROL_SUPPLIER_SCOPE' USING ERRCODE='42501';END IF;\n IF v_doc.phase IN ('reviewed','applied') AND (nullif(v_data->>'supplier_id','')::uuid IS DISTINCT FROM v_doc.supplier_id OR coalesce(v_data->>'number','')<>v_doc.document_number) THEN RAISE EXCEPTION 'INVOICE_IDENTITY_IMMUTABLE' USING ERRCODE='23514';END IF;\n FOR item IN SELECT value FROM jsonb_array_elements(v_data->'lines') LOOP\n IF item->>'incident_kind'='missing' AND (NOT private.pilot_receipt_missing(item) OR item->>'temperature_relevant'='true' OR coalesce(item->>'temperature','')<>'' OR item->>'conformity' IS DISTINCT FROM 'no' OR item->>'quantity_confirmed_same'='true') THEN RAISE EXCEPTION 'MISSING_CONTROL_VALUES' USING ERRCODE='23514';END IF;\n IF coalesce(item->>'packaging_intact','') NOT IN ('','yes','no') OR (item ? 'quantity_diff' AND jsonb_typeof(item->'quantity_diff') IS DISTINCT FROM 'boolean') OR (item ? 'quantity_confirmed_same' AND jsonb_typeof(item->'quantity_confirmed_same') IS DISTINCT FROM 'boolean') THEN RAISE EXCEPTION 'DELIVERY_CHECK_VALUES' USING ERRCODE='22023';END IF;\n \n IF NOT coalesce(item->>'department','')=ANY(v_doc.departments) OR item->>'type' NOT IN ('product','freight','deposit','other') OR item->>'type' IS NULL OR length(coalesce(item->>'description',''))>300 OR length(coalesce(item->>'received_unit',''))>32 OR coalesce(item->>'conformity','') NOT IN ('','yes','no') OR coalesce(item->>'received_quantity','') !~ '^([0-9]{1,7}([.,][0-9]{1,3})?)?$' OR coalesce(item->>'temperature','') !~ '^(-?[0-9]{1,3}([.,][0-9]{1,2})?)?$' THEN RAISE EXCEPTION 'CONTROL_LINE_VALUES' USING ERRCODE='22023';END IF;\n v_lines=v_lines||jsonb_build_array(jsonb_build_object('department',item->>'department','type',item->>'type','description',coalesce(item->>'description',''),'lots',private.pilot_receipt_lots(item),'received_quantity',coalesce(item->>'received_quantity',''),'received_unit',coalesce(item->>'received_unit',''),'temperature',coalesce(item->>'temperature',''),'temperature_relevant',coalesce((item->>'temperature_relevant')::boolean,false),'conformity',coalesce(item->>'conformity',''),'observations',left(coalesce(item->>'observations',''),1000),'supplier_reference',left(coalesce(item->>'supplier_reference',''),100),'incident_kind',left(coalesce(item->>'incident_kind',''),30),'physical_reviewed',private.pilot_receipt_review_valid(item),'physical_snapshot',coalesce(item->'physical_snapshot','{}'),'physical_checked_by',CASE WHEN private.pilot_receipt_review_valid(item) THEN coalesce((SELECT l->>'physical_checked_by' FROM jsonb_array_elements(coalesce(v_doc.receipt_draft->'lines','[]')) l WHERE l->>'source_line_id'=item->>'source_line_id' AND l->'physical_snapshot'=item->'physical_snapshot' LIMIT 1),v_actor::text) ELSE '' END,'physical_checked_at',CASE WHEN private.pilot_receipt_review_valid(item) THEN coalesce((SELECT l->>'physical_checked_at' FROM jsonb_array_elements(coalesce(v_doc.receipt_draft->'lines','[]')) l WHERE l->>'source_line_id'=item->>'source_line_id' AND l->'physical_snapshot'=item->'physical_snapshot' LIMIT 1),now()::text) ELSE '' END,'unit_price',left(coalesce(item->>'unit_price',''),50),'pack_unit',left(coalesce(item->>'pack_unit',item->>'unit',''),32),'pack_quantity',left(coalesce(item->>'pack_quantity',''),30),'price_derivation',CASE WHEN jsonb_typeof(item->'price_derivation')='object' AND octet_length((item->'price_derivation')::text)<1500 THEN item->'price_derivation' ELSE NULL END,'line_total',left(coalesce(item->>'line_total',''),50),'deposit',left(coalesce(item->>'deposit',''),50),'tax',left(coalesce(item->>'tax',''),50),'basis',left(coalesce(item->>'basis',''),10),'currency',left(coalesce(item->>'currency',''),10),'packaging_intact',coalesce(item->>'packaging_intact',''),'quantity_diff',coalesce((item->>'quantity_diff')::boolean,false),'quantity_confirmed_same',coalesce((item->>'quantity_confirmed_same')::boolean,false),'source_line_id',item->>'source_line_id','quantity',coalesce(item->>'quantity',''),'unit',coalesce(item->>'unit',''),'source_page',item->'source_page','uncertain_fields',coalesce(item->'uncertain_fields','[]'::jsonb)));\n END LOOP;\n v_data=jsonb_build_object('workflow_version',coalesce(v_data->>'workflow_version',''),'kind',v_doc.kind,'supplier_id',coalesce(v_data->>'supplier_id',''),'number',left(coalesce(v_data->>'number',''),120),'date',coalesce(v_data->>'date',''),'received_at',coalesce(v_data->>'received_at',''),'observations',left(coalesce(v_data->>'observations',''),4000),'containers',coalesce(v_data->'containers','[]'),'missing_lines',coalesce(v_data->'missing_lines','[]'),'lines',v_lines);\n UPDATE public.pilot_receipt_control_versions SET status='obsolete' WHERE document_id=did AND status='pending';\n UPDATE public.pilot_trade_documents SET receipt_draft=v_data,receipt_state='draft',supplier_id=CASE WHEN phase IN ('reviewed','applied') THEN supplier_id ELSE nullif(v_data->>'supplier_id','')::uuid END,document_number=CASE WHEN phase IN ('reviewed','applied') THEN document_number ELSE v_data->>'number' END,document_date=CASE WHEN phase IN ('reviewed','applied') THEN document_date ELSE nullif(v_data->>'date','')::date END,revision=revision+1,updated_at=now() WHERE id=did RETURNING * INTO v_doc;result=to_jsonb(v_doc);\n ELSIF p_action='prepare' THEN\n IF v_doc.revision IS DISTINCT FROM v_revision OR v_doc.receipt_state NOT IN ('draft','pdf_pending') THEN RAISE EXCEPTION 'CONTROL_VERSION' USING ERRCODE='40001';END IF;\n SELECT * INTO v_job FROM public.pilot_receipt_control_versions WHERE document_id=did AND source_revision=v_doc.revision;\n IF v_job.id IS NULL THEN\n v_data=v_doc.receipt_draft;\n IF v_data->>'workflow_version'='guided1' AND EXISTS(SELECT FROM jsonb_array_elements(v_data->'lines') l WHERE l->>'type'='product' AND NOT coalesce(private.pilot_receipt_review_valid(l),false)) THEN RAISE EXCEPTION 'PHYSICAL_REVIEW_REQUIRED' USING ERRCODE='23514';END IF;\n \n IF EXISTS(SELECT FROM jsonb_object_keys(coalesce(v_doc.reading->'pending_rescans','{}'))) THEN RAISE EXCEPTION 'RESCAN_REVIEW_REQUIRED' USING ERRCODE='23514';END IF;\n \n IF v_data IS NULL OR nullif(v_data->>'supplier_id','') IS NULL OR length(btrim(coalesce(v_data->>'number','')))=0 OR nullif(v_data->>'received_at','')::timestamptz IS NULL OR (jsonb_array_length(v_data->'lines')=0 AND jsonb_array_length(coalesce(v_data->'containers','[]'))=0) THEN RAISE EXCEPTION 'CONTROL_HUMAN_FIELDS_REQUIRED' USING ERRCODE='23514';END IF;\n FOR item IN SELECT value FROM jsonb_array_elements(v_data->'lines') LOOP\n IF item->>'incident_kind'='missing' AND (NOT private.pilot_receipt_missing(item) OR item->>'temperature_relevant'='true' OR coalesce(item->>'temperature','')<>'' OR item->>'conformity' IS DISTINCT FROM 'no' OR item->>'quantity_confirmed_same'='true') THEN RAISE EXCEPTION 'MISSING_CONTROL_VALUES' USING ERRCODE='23514';END IF;\n IF coalesce(item->>'packaging_intact','') NOT IN ('','yes','no') OR (item ? 'quantity_diff' AND jsonb_typeof(item->'quantity_diff') IS DISTINCT FROM 'boolean') OR (item ? 'quantity_confirmed_same' AND jsonb_typeof(item->'quantity_confirmed_same') IS DISTINCT FROM 'boolean') THEN RAISE EXCEPTION 'DELIVERY_CHECK_VALUES' USING ERRCODE='22023';END IF;\n \n IF item->>'type'='product' AND (length(btrim(coalesce(item->>'description','')))=0 OR coalesce(item->>'received_quantity','')='' OR coalesce(item->>'conformity','') NOT IN ('yes','no') OR (item->>'temperature_relevant'='true' AND coalesce(item->>'temperature','')='')) THEN RAISE EXCEPTION 'CONTROL_HUMAN_FIELDS_REQUIRED' USING ERRCODE='23514';END IF;END LOOP;\n \n FOR item IN SELECT value FROM jsonb_array_elements(v_data->'lines') LOOP\n IF item->>'type'='product' THEN\n IF coalesce(item->'uncertain_fields','[]') ? 'reread_unmatched' THEN RAISE EXCEPTION 'READING_ROW_REVIEW_REQUIRED' USING ERRCODE='23514';END IF;\n  IF NOT private.pilot_receipt_missing(item) AND coalesce(item->>'packaging_intact','') NOT IN ('yes','no') THEN RAISE EXCEPTION 'PACKAGING_HUMAN_REQUIRED' USING ERRCODE='23514';END IF;\n  IF item->>'packaging_intact'='no' AND (length(btrim(coalesce(item->>'observations','')))=0 OR item->>'conformity' IS DISTINCT FROM 'no') THEN RAISE EXCEPTION 'DAMAGED_PACKAGING_OBSERVATION' USING ERRCODE='23514';END IF;\n  IF item->>'quantity_confirmed_same'='true' THEN\n   IF item->>'quantity_diff'='true' OR coalesce(item->>'quantity','') !~ '^[0-9]{1,7}([.,][0-9]{1,3})?$' THEN RAISE EXCEPTION 'QUANTITY_HUMAN_CONFIRMATION' USING ERRCODE='23514';END IF;\n   IF replace(item->>'quantity',',','.')::numeric IS DISTINCT FROM replace(item->>'received_quantity',',','.')::numeric THEN RAISE EXCEPTION 'QUANTITY_SAME_MISMATCH' USING ERRCODE='23514';END IF;\n  END IF;\n END IF;\n END LOOP;\n SELECT jsonb_agg(to_jsonb(f) ORDER BY f.created_at,f.id) INTO v_orig FROM public.pilot_document_files f WHERE f.document_id=did AND f.purpose='original';\n IF v_orig IS NULL OR EXISTS(SELECT FROM public.pilot_document_files f WHERE f.document_id=did AND f.purpose='original' AND NOT EXISTS(SELECT FROM storage.objects o WHERE o.bucket_id='pilot-receipts-private' AND o.name=f.path)) THEN RAISE EXCEPTION 'ALL_ORIGINALS_REQUIRED' USING ERRCODE='23514';END IF;\n SELECT concat_ws(' ',p.prenom,p.nom) INTO v_operator FROM public.profiles p WHERE p.id=v_actor;\n INSERT INTO public.pilot_receipt_control_versions(document_id,version,source_revision,snapshot,originals,operator_id) SELECT did,coalesce(max(v.version),0)+1,v_doc.revision,jsonb_build_object('control',v_data,'supplier_name',(SELECT name FROM public.suppliers WHERE id=(v_data->>'supplier_id')::uuid),'operator_label',v_operator,'operator_id',v_actor,'validated_at',now(),'departments',v_doc.departments),v_orig,v_actor FROM public.pilot_receipt_control_versions v WHERE v.document_id=did RETURNING * INTO v_job;\n UPDATE public.pilot_trade_documents SET receipt_state='pdf_pending' WHERE id=did;\n END IF;result=to_jsonb(v_job)||jsonb_build_object('request_actor',v_actor);\n ELSIF p_action IN ('register_pdf','finalize') THEN\n SELECT * INTO v_job FROM public.pilot_receipt_control_versions v WHERE v.id=(p_payload->>'control_id')::uuid AND v.document_id=did FOR UPDATE;\n IF v_job.id IS NULL THEN RAISE EXCEPTION 'CONTROL_ACCESS' USING ERRCODE='42501';END IF;\n IF v_job.status='completed' THEN result=to_jsonb(v_job);\n ELSE\n IF v_job.status<>'pending' OR v_doc.revision<>v_job.source_revision THEN RAISE EXCEPTION 'CONTROL_SOURCE_CHANGED' USING ERRCODE='40001';END IF;\n IF p_action='register_pdf' THEN\n IF p_payload->>'sha256' !~ '^[a-f0-9]{64}$' OR p_payload->>'sha256' IS NULL OR (p_payload->>'bytes')::bigint NOT BETWEEN 1 AND 15728640 THEN RAISE EXCEPTION 'CONTROL_PDF_METADATA' USING ERRCODE='22023';END IF;\n SELECT * INTO v_file FROM public.pilot_document_files f WHERE f.id=v_job.id;\n IF v_file.id IS NOT NULL AND (v_file.sha256<>p_payload->>'sha256' OR v_file.bytes<>(p_payload->>'bytes')::integer OR v_file.purpose<>'control_pdf' OR v_file.document_id<>did) THEN RAISE EXCEPTION 'CONTROL_PDF_DIFFERENT' USING ERRCODE='40001';END IF;\n IF v_file.id IS NULL THEN INSERT INTO public.pilot_document_files(id,document_id,path,sha256,bytes,mime,name,purpose) VALUES(v_job.id,did,did||'/'||v_job.id,p_payload->>'sha256',(p_payload->>'bytes')::integer,'application/pdf',private.pilot_receipt_file_name(v_job.snapshot,v_job.version),'control_pdf') RETURNING * INTO v_file;END IF;\n UPDATE public.pilot_receipt_control_versions SET pdf_file_id=v_file.id WHERE id=v_job.id RETURNING * INTO v_job;\n ELSE\n IF v_job.pdf_file_id IS NULL OR NOT EXISTS(SELECT FROM public.pilot_document_files f JOIN storage.objects o ON o.bucket_id='pilot-receipts-private' AND o.name=f.path WHERE f.id=v_job.pdf_file_id AND f.document_id=did AND f.purpose='control_pdf') THEN RAISE EXCEPTION 'CONTROL_PDF_NOT_UPLOADED' USING ERRCODE='23514';END IF;\n UPDATE public.pilot_receipt_control_versions SET status='completed',completed_at=now() WHERE id=v_job.id RETURNING * INTO v_job;\n UPDATE public.pilot_trade_documents SET receipt_state='complete',completed_control_id=v_job.id,received_by=v_job.operator_id,received_at=(v_job.snapshot->'control'->>'received_at')::timestamptz,revision=revision+1,updated_at=now() WHERE id=did;\n END IF;result=to_jsonb(v_job);END IF;\n END IF;\n INSERT INTO private.pilot_operation_intents(id,actor,action,department,payload,result) VALUES(p_request,v_actor,action_key,dep,p_payload,result);\n INSERT INTO private.pilot_document_audit(document_id,actor,action,revision,details) VALUES(did,v_actor,action_key,coalesce(v_doc.revision,1),jsonb_build_object('control_id',v_job.id,'result',result));\n RETURN result;\nEND$function$\n"
+}

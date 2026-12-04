@@ -1,14 +1,28 @@
 /* Human progress is independent from OCR uncertainty, selection and catalogue memory. */
-(function(root,factory){const m=factory();if(typeof module==='object')module.exports=m;else root.stopflowReceiptGuideModel=m;})(globalThis,()=>{
+(function(root,factory){const m=factory(typeof module==='object'?require('./stopflow-105-receipt-state.js'):root.stopflowReceiptState,typeof module==='object'?require('./stopflow-107-receipt-review-model.js'):root.stopflowReceiptReview);if(typeof module==='object')module.exports=m;else root.stopflowReceiptGuideModel=m;})(globalThis,(D,Q)=>{
 'use strict';
 const fields=['description','supplier_reference','quantity','unit','packaging_intact','quantity_diff','received_quantity','received_unit','temperature_relevant','temperature','observations','incident_kind'];
 const snapshot=l=>Object.fromEntries(fields.map(k=>[k,String(l[k]??'')]));
-const equal=(a,b)=>fields.every(k=>a?.[k]===b?.[k]);
-const checked=l=>l.physical_reviewed===true&&equal(l.physical_snapshot,snapshot(l));
+// Readiness is derived from human inputs, including old drafts without per-row stamps.
+const numeric=v=>/^-?\d+(?:[.,]\d+)?$/.test(String(v??''));
+function problem(l,context,supplier){
+ if(l.type!=='product')return null;
+ const absent=l.incident_kind==='missing'&&l.quantity_diff&&String(l.received_quantity)==='0';
+ if(absent)return null;
+ if(!String(l.description||'').trim())return {field:'description',label:'désignation à renseigner'};
+ if(l.uncertain_fields?.includes('reread_unmatched'))return {field:'description',label:'correspondance du rescan à vérifier'};
+ if(!['yes','no'].includes(l.packaging_intact))return {field:'packaging_intact',label:'emballage à renseigner'};
+ if(l.packaging_intact==='no'&&!String(l.observations||'').trim())return {field:'observations',label:'remarque sur l’emballage à renseigner'};
+ if(l.quantity_diff?(!numeric(l.received_quantity)||Number(String(l.received_quantity).replace(',','.'))<0):(!numeric(l.quantity)||Number(String(l.quantity).replace(',','.'))<0))return {field:l.quantity_diff?'received_quantity':'quantity',label:l.quantity_diff?'quantité reçue à renseigner':'quantité du bon à vérifier'};
+ if((l.temperature_relevant||context&&Q.temperature(l,context,supplier)==='cold')&&!numeric(l.temperature))return {field:'temperature',label:'température mesurée à renseigner'};
+ return null;
+}
+const checked=(l,context,supplier)=>!problem(l,context,supplier);
 const uncertain=l=>(l.uncertain_fields||[]).length>0;
-function counts(lines){const products=lines.filter(l=>l.type==='product');return {total:products.length,checked:products.filter(checked).length,remaining:products.filter(l=>!checked(l)).length,reading:products.filter(uncertain).length};}
-function confirm(line,finish){const l=finish({lines:[structuredClone(line)]}).lines[0];l.physical_reviewed=true;l.physical_snapshot=snapshot(l);return l;}
-function first(lines){return lines.findIndex(l=>l.type==='product'&&!checked(l));}
+function counts(lines,context,supplier){const products=lines.filter(l=>l.type==='product');return {total:products.length,checked:products.filter(l=>checked(l,context,supplier)).length,remaining:products.filter(l=>!checked(l,context,supplier)).length,reading:products.filter(uncertain).length};}
+function problems(lines,context,supplier){return lines.flatMap((l,index)=>{const p=problem(l,context,supplier);return p?[{...p,index,id:l.source_line_id,name:l.description||'Produit '+(index+1)}]:[]});}
+function confirm(line,finish=D.finish,context,supplier){const staged=structuredClone(line);if(context&&Q.temperature(staged,context,supplier)==='cold')staged.temperature_relevant=true;const l=finish({lines:[staged]}).lines[0];l.physical_reviewed=true;l.physical_snapshot=snapshot(l);return l;}
+function first(lines,context,supplier){return lines.findIndex(l=>l.type==='product'&&!checked(l,context,supplier));}
 function rectAt(l,key,rotation,file){const g=l.source_geometry;if(!g||g.version!==1||g.space!=='ocr-oriented'||l.source_file_id!==file?.id||l.source_sha256!==file?.sha256||![0,90,180,270].includes(g.rotation))return null;const r=g.cells?.[key]||g.row;if(!r||!['x0','x1','y0','y1'].every(k=>Number.isFinite(r[k])&&r[k]>=0&&r[k]<=1)||r.x1<=r.x0||r.y1<=r.y0)return null;const angle=(rotation-g.rotation+360)%360,points=[[r.x0,r.y0],[r.x1,r.y0],[r.x0,r.y1],[r.x1,r.y1]].map(([x,y])=>angle===90?[1-y,x]:angle===180?[1-x,1-y]:angle===270?[y,1-x]:[x,y]);return {x0:Math.min(...points.map(p=>p[0])),x1:Math.max(...points.map(p=>p[0])),y0:Math.min(...points.map(p=>p[1])),y1:Math.max(...points.map(p=>p[1]))};}
 const num=x=>/^\d+([.,]\d+)?$/.test(String(x??''))?Number(String(x).replace(',','.')):null;
 // Display only the price information actually read; never infer HT/TTC or a stock unit.
@@ -34,5 +48,5 @@ function compare(line,offer,history,document){
  const previous=compatible[0];if(previous&&previous.price_date===document.date)return {ok:false,reason:'Prix du même jour : ordre des confirmations non disponible pour établir un prix antérieur.'};if(previous&&new Set(compatible.filter(h=>h.price_date===previous.price_date).map(h=>h.comparable)).size>1)return {ok:false,reason:'Plusieurs prix confirmés différents à la même date : comparaison ambiguë.'};
  return previous?{ok:true,current,previous:Math.round(previous.comparable*10000)/10000,difference:Math.round((current-previous.comparable)*10000)/10000,date:previous.price_date,unit,pack,basis:line.basis,currency:'EUR'}:{ok:false,reason:'Aucun prix antérieur confirmé avec une unité, un conditionnement et une base HT/TTC compatibles.'};
 }
-return {fields,snapshot,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,displayDate};
+return {fields,snapshot,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,displayDate};
 });
