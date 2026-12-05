@@ -1,5 +1,5 @@
 {
-  "edition": "20261204-comptoir2",
+  "edition": "20261205-comptoir3",
   "r3_reference": "e160453537460c5b05e501d68d2376724b030317",
   "assets": {
     "stopflow-054-final.js": "997cb9b5507208047ec2ea4be61da7a1c9d4a710e5823698482aac30a2aa9921",
@@ -22,7 +22,7 @@
     "stopflow-107-receipt-review-model.js": "5936e3949a3867f610c50b98a1a66444a860fa86c424121397448dab0d743f37",
     "stopflow-108-receipt-sheet.js": "7cc4b45a7e6fbb053aabf889179c344121635b88437f98d5a404578cbd0e9f06",
     "stopflow-109-receipt-guide-model.js": "bdee4b09ed244f73eb9edbfe4154afbd13bdfaa0968f0c2f167b448930aaa41b",
-    "stopflow-110-receipt-guide.js": "7929c5b14166e779a11a149799f4969a60b25bcd06e9b40a427f2a3f25ab8d4b",
+    "stopflow-110-receipt-guide.js": "37706fc96e4d26f7eece4f0b3e2ad2f15b9b425cad986a81ee9382fcf38bb407",
     "stopflow-111-receipt-memory-model.js": "ee9bf683c9cc847a036688e4e7c4f10454eb6b357890f224cf05b4f889494f95",
     "stopflow-104-photo-quality.js": "a5f3d8d9545e2d61bb33a3c76ca36f9d47ced1de754db222efac27e4130e7f7e",
     "stopflow-104-receipt-reading.js": "214ce0bef9bc9eea93b4d21288cb313305c8d87c23ec7519c4401c79a83b474a",
@@ -38,15 +38,15 @@
     "stopflow-100-operations.js": "7f4f2f976d543051de94ab9db5c2d79914538e83aab6f645a29269a3950bd85d",
     "stopflow-119-central-catalogue.js": "afbd2cf6622b6f48466f9c602226bf21dd7785d71ea2346a6773d6349683c7d1",
     "stopflow-101-harmony.js": "3928b1aef93aeffbd758b16298b3c21ceae9fb165639fb33eabd3cb0046b4385",
-    "stopflow-101-harmony.css": "a2443e5e32954a8d8b1a1824011b8d1b8fd7925d9904c7f553ae1783a3fe4feb",
+    "stopflow-101-harmony.css": "925e714d42ec212003e0a67a754c718f175161c2459062f0275257f102e0f4b4",
     "stopflow-070-card-navigation.js": "a0b1e1d5a044235972913ae2270ced8e74a84d2585f1ad1af10811e0d3b639a0",
     "stopflow-073-salle-inventory.js": "72fdf78b452b76e9010c232400683af5490a29e1036affca114e05fa01cc6334",
     "stopflow-060-ideas-wording.js": "1506dd21b2f5e9fee161debd2288bce1ebcf74765105d791481d52a4bf56206e",
     "stopflow-pilot.js": "1915e29d30367279721226ee0e6569ce16b29789331614c03aed2dd0e6502f94",
-    "service-worker.js": "4dab6cb38005e943eb75ff7d4dbbc3905b08e6e24e0746ab18f4e86c7003a980",
+    "service-worker.js": "18d4c9ce7b489936f723e6ac49c7e14849c424c734677bd4f842314a15404ea2",
     "stopflow-097-dialogs.js": "0a845790c514a8715bbe0ef45eeea9a132e506cbe9476a8b22f6a298f5ce9a7e",
     "stopflow-092-bookings.js": "aa0b54320d9079f0a2bb6cbc4ae74a09f8a7f97d4c3763b329590dfc2147eda3",
-    "index.html": "0c1956d1b870b00d7fcbd5fbe36a97ba9f9f1f3f47548c1dce37a2eaa6634e0e",
+    "index.html": "a3c882a34e49f195ae3bf8789e51601bd30c9015d44375a373cde64b69a4874a",
     "stopflow-091-reservations.js": "fc02943242ba57801708657fcc5272186b07581d19220547cf3a275ae44e3dc1",
     "stopflow-093-service.js": "4b16fc6f976cc279482a7c7fb5bde13a3ad1999cf55fa992b43c46c4f25a06d5",
     "stopflow-093-service.css": "ea9d776b6c464e27c3e932c66afd03cf29c71f068d97ba7aca370a20dd90244b",
@@ -57,10 +57,10 @@
     "stopflow-094-plan-editor.css": "ad65c950392ef05096999b37883a467211331dbae68c86496076530259998f7f",
     "stopflow-pilot-password.js": "fed05d2eae87853a5676eb0ee14592a9053b1a99c8e89f9296ea3d1bd4c99d0b",
     "stopflow-pilot-team.js": "a1a4a2c9df7f996266737562c571d9d030cb4c83fc3ed28055f99c62722385c3",
-    "stopflow-120-menu-model.js": "e8cacdb190f8d8571bed86324f4451bbf9f31cc7da084e6d9e973fd56ba43cd7",
-    "stopflow-120-quick-access.js": "0cd032257b6cf561e3488f91a3c761e5863764d2acd788f7e87a26d564880d21",
-    "stopflow-080-kitchen-planning.js": "b25c340ceef7612af925ccaa5f836f7fac74690248bc03ba3e4b7c6e989b5f9a",
+    "stopflow-120-menu-model.js": "7fd533c08a20b1c13cc5c792a87176f2a22b42069507436cdfbfadd856168d84",
+    "stopflow-120-quick-access.js": "46f9e381c5cac4f82eec3b84e7f0ee868c40f365b2e4712e9edeb12841a423fe",
+    "stopflow-080-kitchen-planning.js": "330b6f9b985485121d89a0e0f212c2810b853ac73f940b0545c5cc575769a03b",
     "stopflow-080-monthly-suggestions-flow.js": "8724384720741d2ba9c29bd6ee797b47b453422e4a0ebce4022b91eb1533012f",
-    "stopflow-080-zone-ux.js": "15112ec4f6bf8e7ccea13ae319d6aa2560978a9b5707530a9248935dbf839aaf"
+    "stopflow-080-zone-ux.js": "288732b59fb8f46350f258c175d5f1a7c926255e46e1db1635a60903350abedb"
   }
 }

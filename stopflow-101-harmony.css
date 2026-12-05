@@ -165,3 +165,36 @@ body.sf101-harmony #sf100Operations>.sf100-heading{height:0;min-height:0;margin:
 
 .sf100-scroll .sf120-count-table th:first-child{width:32%}.sf100-scroll .sf120-count-table th:nth-child(2){width:28%}.sf100-scroll .sf120-count-table th:nth-child(3){width:28%}.sf100-scroll .sf120-count-table th:nth-child(4){width:12%}.sf120-count-table .sf100-stepper input{min-width:0;box-sizing:border-box}.sf120-count-table .sf100-stepper{min-width:150px}.sf120-count-table input{box-sizing:border-box}
 @media(max-width:740px){.sf100-scroll .sf120-count-table tr{grid-template-columns:1fr}.sf100-scroll .sf120-count-table td:nth-child(3):before{content:'Commentaire'}.sf100-scroll .sf120-count-table td:nth-child(4):before{content:none}.sf120-count-table .sf100-stepper{max-width:320px}}
+/* Four slots inside one frame, including empty slots; equal touch surfaces. */
+body.sf101-harmony #sf70Home .sf101-quick{padding:16px;border:1px solid #c6d9eb;border-radius:16px;background:#edf5fc;box-sizing:border-box}
+body.sf101-harmony #sf70Home .sf101-quick>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px}
+body.sf101-harmony #sf70Home .sf101-quick h2{margin:0;font-size:19px}
+body.sf101-harmony #sf70Home .sf120-shortcuts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:80px;gap:12px}
+body.sf101-harmony #sf70Home .sf120-shortcuts .btn{width:100%;height:100%;min-width:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;white-space:normal;margin:0;padding:10px 14px!important;font-size:16px}
+body.sf101-harmony #sf70Home .sf120-shortcuts .btn strong{text-align:center}
+body.sf101-harmony #sf70Home .sf120-shortcuts .sf120-empty-slot{border:2px dashed #91afc9;background:#f8fbff;color:#335f85;font-weight:650}
+.sf120-destinations{display:grid;grid-template-columns:1fr;gap:9px}.sf120-destinations .btn{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:54px;white-space:normal}.sf120-destinations .btn small{display:block;color:#546d82;font-weight:400}.sf120-slot-choice{flex:1;min-width:0;justify-content:space-between;white-space:normal}.sf120-move-spacer{width:44px;flex-shrink:0}.sf120-quick-choice{flex-wrap:nowrap}.sf120-quick-choice>.btn{min-height:44px}.sf120-dialog [data-remove-slot],.sf120-dialog [data-move-slot]{flex-shrink:0}
+/* New lunch: fixed starter/dessert, only two dishes to enter. Historical text is kept. */
+#sf54Lunchs .sf120-menu.sf120-weekly{max-width:760px;padding:2px 0 16px}
+#sf54Lunchs .sf120-weekly .sf120-period{min-height:48px;gap:12px}
+#sf54Lunchs .sf120-weekly .sf120-period strong{font-size:16px;line-height:1.35;text-transform:none}
+#sf54Lunchs .sf120-weekly .sf120-feedback{min-height:0;margin:6px 0;font-size:14px;line-height:1.35}
+#sf54Lunchs .sf120-weekly .sf120-feedback:empty{display:none}
+#sf54Lunchs .sf120-weekly .sf120-restaurant{padding:12px 22px;margin-top:8px}
+#sf54Lunchs .sf120-weekly .sf120-restaurant header{padding-bottom:8px}
+#sf54Lunchs .sf120-weekly .sf120-restaurant h2{font-size:22px;margin:2px 0}
+#sf54Lunchs .sf120-weekly .sf120-restaurant fieldset{margin:10px 0}
+#sf54Lunchs .sf120-weekly .sf120-restaurant legend{font-size:17px}
+#sf54Lunchs .sf120-weekly .sf120-menu-field{margin:4px 0}
+#sf54Lunchs .sf120-weekly .sf120-menu-field>span{display:none}
+#sf54Lunchs .sf120-weekly textarea[data-menu-field]{min-height:54px;height:60px;padding:9px 12px;font-size:17px;line-height:1.3}
+#sf54Lunchs .sf120-weekly .sf120-dishes{margin:10px 0}
+#sf54Lunchs .sf120-weekly .sf120-dishes h3{margin:0 0 4px;font-size:17px}
+#sf54Lunchs .sf120-weekly .sf120-dishes p{margin:0;font-size:17px;line-height:1.35}
+#sf54Lunchs .sf120-weekly .sf120-fixed-dish h3{font-size:15px}
+#sf54Lunchs .sf120-weekly .sf120-fixed-dish p{font-size:16px}
+#sf54Lunchs .sf120-weekly .sf120-actions{margin:10px 0;gap:8px}
+#sf54Lunchs .sf120-weekly .sf120-actions .btn{min-height:46px}
+@media(max-width:600px){body.sf101-harmony #sf70Home .sf101-quick{padding:12px}body.sf101-harmony #sf70Home .sf120-shortcuts{gap:9px;grid-auto-rows:86px}body.sf101-harmony #sf70Home .sf120-shortcuts .btn{font-size:14px;padding:8px!important;gap:6px;flex-direction:column}#sf54Lunchs .sf120-weekly .sf120-restaurant{padding:12px 14px}.sf120-quick-choice{gap:6px}.sf120-dialog{padding:16px}.sf120-dialog [data-remove-slot]{padding:6px 8px!important}}
+body.sf101-harmony #sf70Home .sf120-shortcuts .btn{justify-content:center!important;text-align:center!important}
+body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;padding:8px 12px!important;font-size:14px}
