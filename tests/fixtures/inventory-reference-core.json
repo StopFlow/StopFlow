@@ -1,0 +1,2070 @@
+{
+  "enums": [
+    {
+      "name": "stopflow_order_status",
+      "values": [
+        "Brouillon",
+        "À valider",
+        "Validé",
+        "Commandé",
+        "Annulé"
+      ]
+    }
+  ],
+  "schema": [
+    {
+      "name": "pilot_products",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "legacy_article_id",
+          "type": "bigint",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "target",
+          "type": "numeric(14,3)",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "preferred_offer_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_preferred_belongs_to_product",
+          "type": "f",
+          "target": "pilot_product_offers",
+          "definition": "FOREIGN KEY (id, preferred_offer_id) REFERENCES pilot_product_offers(product_id, id)"
+        },
+        {
+          "name": "pilot_products_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['cuisine'::text, 'salle'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "pilot_products_legacy_article_id_fkey",
+          "type": "f",
+          "target": "articles",
+          "definition": "FOREIGN KEY (legacy_article_id) REFERENCES articles(id)"
+        },
+        {
+          "name": "pilot_products_legacy_article_id_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (legacy_article_id)"
+        },
+        {
+          "name": "pilot_products_name_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 160)))"
+        },
+        {
+          "name": "pilot_products_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "pilot_products_target_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((target >= (0)::numeric) AND (target <= (1000000)::numeric)))"
+        },
+        {
+          "name": "pilot_products_unit_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((length(unit) >= 1) AND (length(unit) <= 32)))"
+        },
+        {
+          "name": "pilot_products_updated_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (updated_by) REFERENCES profiles(id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_product_offers",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "pack_quantity",
+          "type": "numeric(14,3)",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "pack_unit",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "pack_price",
+          "type": "numeric(14,4)",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "price_basis",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": "'EUR'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "supplier_reference",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "characteristics",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "price_date",
+          "type": "date",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "price_source",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_product_offers_characteristics_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((jsonb_typeof(characteristics) = 'object'::text))"
+        },
+        {
+          "name": "pilot_product_offers_currency_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((currency = 'EUR'::text))"
+        },
+        {
+          "name": "pilot_product_offers_pack_price_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((pack_price >= (0)::numeric) AND (pack_price <= (100000000)::numeric)))"
+        },
+        {
+          "name": "pilot_product_offers_pack_quantity_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((pack_quantity > (0)::numeric) AND (pack_quantity <= (1000000)::numeric)))"
+        },
+        {
+          "name": "pilot_product_offers_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "pilot_product_offers_price_basis_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((price_basis = ANY (ARRAY['HT'::text, 'TTC'::text])))"
+        },
+        {
+          "name": "pilot_product_offers_product_id_fkey",
+          "type": "f",
+          "target": "pilot_products",
+          "definition": "FOREIGN KEY (product_id) REFERENCES pilot_products(id)"
+        },
+        {
+          "name": "pilot_product_offers_product_id_id_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (product_id, id)"
+        },
+        {
+          "name": "pilot_product_offers_supplier_id_fkey",
+          "type": "f",
+          "target": "suppliers",
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        },
+        {
+          "name": "pilot_product_offers_supplier_reference_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((length(supplier_reference) <= 100))"
+        },
+        {
+          "name": "pilot_product_offers_updated_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (updated_by) REFERENCES profiles(id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_inventory_runs",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "default": "'draft'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "order_ids",
+          "type": "uuid[]",
+          "default": "'{}'::uuid[]",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_inventory_runs_author_id_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (author_id) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_inventory_runs_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['cuisine'::text, 'salle'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "pilot_inventory_runs_phase_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((phase = ANY (ARRAY['draft'::text, 'prepared'::text])))"
+        },
+        {
+          "name": "pilot_inventory_runs_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_order_documents",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "inventory_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_order_documents_inventory_id_fkey",
+          "type": "f",
+          "target": "pilot_inventory_runs",
+          "definition": "FOREIGN KEY (inventory_id) REFERENCES pilot_inventory_runs(id)"
+        },
+        {
+          "name": "pilot_order_documents_order_id_fkey",
+          "type": "f",
+          "target": "orders",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "pilot_order_documents_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (order_id)"
+        },
+        {
+          "name": "pilot_order_documents_supplier_id_fkey",
+          "type": "f",
+          "target": "suppliers",
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_operation_intents",
+      "schema": "private",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "actor",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_operation_intents_actor_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (actor) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_operation_intents_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_supplier_departments",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_supplier_departments_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['cuisine'::text, 'salle'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "pilot_supplier_departments_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (supplier_id, department)"
+        },
+        {
+          "name": "pilot_supplier_departments_supplier_id_fkey",
+          "type": "f",
+          "target": "suppliers",
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_trade_documents",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "departments",
+          "type": "text[]",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "default": "'draft'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "document_number",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "document_date",
+          "type": "date",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "archive_state",
+          "type": "text",
+          "default": "'NOT_CONFIGURED'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "received_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "receipt_state",
+          "type": "text",
+          "default": "'awaiting_control'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "receipt_draft",
+          "type": "jsonb",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "completed_control_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "reading",
+          "type": "jsonb",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "discarded_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "discarded_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_completed_control_fk",
+          "type": "f",
+          "target": "pilot_receipt_control_versions",
+          "definition": "FOREIGN KEY (completed_control_id) REFERENCES pilot_receipt_control_versions(id)"
+        },
+        {
+          "name": "pilot_discard_pair",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((discarded_at IS NULL) = (discarded_by IS NULL)))"
+        },
+        {
+          "name": "pilot_trade_documents_archive_state_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((archive_state = 'NOT_CONFIGURED'::text))"
+        },
+        {
+          "name": "pilot_trade_documents_author_id_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (author_id) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_trade_documents_departments_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((((cardinality(departments) >= 1) AND (cardinality(departments) <= 3)) AND (departments <@ ARRAY['cuisine'::text, 'salle'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "pilot_trade_documents_discarded_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (discarded_by) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_trade_documents_kind_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((kind = ANY (ARRAY['delivery'::text, 'invoice'::text, 'credit'::text])))"
+        },
+        {
+          "name": "pilot_trade_documents_payload_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((jsonb_typeof(payload) = 'object'::text))"
+        },
+        {
+          "name": "pilot_trade_documents_phase_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((phase = ANY (ARRAY['draft'::text, 'received'::text, 'reviewed'::text, 'applied'::text])))"
+        },
+        {
+          "name": "pilot_trade_documents_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "pilot_trade_documents_receipt_state_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((receipt_state = ANY (ARRAY['awaiting_control'::text, 'draft'::text, 'pdf_pending'::text, 'complete'::text, 'legacy_received'::text])))"
+        },
+        {
+          "name": "pilot_trade_documents_received_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (received_by) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_trade_documents_reviewed_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (reviewed_by) REFERENCES profiles(id)"
+        },
+        {
+          "name": "pilot_trade_documents_supplier_id_fkey",
+          "type": "f",
+          "target": "suppliers",
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        }
+      ]
+    },
+    {
+      "name": "pilot_price_history",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "offer_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "line_number",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "price_date",
+          "type": "date",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "pack_quantity",
+          "type": "numeric",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "pack_unit",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "pack_price",
+          "type": "numeric",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "basis",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "discount",
+          "type": "numeric",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "source_line_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "pilot_price_history_basis_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((basis = ANY (ARRAY['HT'::text, 'TTC'::text])))"
+        },
+        {
+          "name": "pilot_price_history_discount_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((discount >= (0)::numeric) AND (discount <= (100)::numeric)))"
+        },
+        {
+          "name": "pilot_price_history_document_id_fkey",
+          "type": "f",
+          "target": "pilot_trade_documents",
+          "definition": "FOREIGN KEY (document_id) REFERENCES pilot_trade_documents(id)"
+        },
+        {
+          "name": "pilot_price_history_document_id_line_number_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (document_id, line_number)"
+        },
+        {
+          "name": "pilot_price_history_line_number_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((line_number >= 0))"
+        },
+        {
+          "name": "pilot_price_history_offer_id_fkey",
+          "type": "f",
+          "target": "pilot_product_offers",
+          "definition": "FOREIGN KEY (offer_id) REFERENCES pilot_product_offers(id)"
+        },
+        {
+          "name": "pilot_price_history_pack_price_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((pack_price >= (0)::numeric))"
+        },
+        {
+          "name": "pilot_price_history_pack_quantity_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((pack_quantity > (0)::numeric))"
+        },
+        {
+          "name": "pilot_price_history_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "pilot_price_history_quantity_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((quantity > (0)::numeric))"
+        }
+      ]
+    },
+    {
+      "name": "orders",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "number",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "supplier",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "status",
+          "type": "stopflow_order_status",
+          "default": "'Brouillon'::stopflow_order_status",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "author_name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "validator_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "validator_name",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "stocks",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "adjustments",
+          "type": "jsonb",
+          "default": "'{}'::jsonb",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "inventory_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "validated_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "last_edited_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "last_edited_name",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "supplier_email",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "estimated_total",
+          "type": "numeric",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "sent_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "sent_by_name",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "delivery_note",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": "'salle'::text",
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "orders_adjustments_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((jsonb_typeof(adjustments) = 'object'::text))"
+        },
+        {
+          "name": "orders_author_id_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (author_id) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "orders_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text, 'bureau'::text])))"
+        },
+        {
+          "name": "orders_department_operational_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "orders_last_edited_by_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (last_edited_by) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "orders_number_format",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((number IS NULL) OR (number ~ '^BC-[0-9]{6,}$'::text)))"
+        },
+        {
+          "name": "orders_number_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (number)"
+        },
+        {
+          "name": "orders_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "orders_revision_positive",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((revision >= 1))"
+        },
+        {
+          "name": "orders_sent_by_fkey",
+          "type": "f",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (sent_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "orders_stocks_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((jsonb_typeof(stocks) = 'object'::text))"
+        },
+        {
+          "name": "orders_supplier_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((btrim(supplier) <> ''::text))"
+        },
+        {
+          "name": "orders_validation_consistency",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((((status = ANY (ARRAY['Brouillon'::stopflow_order_status, 'À valider'::stopflow_order_status])) AND (validated_at IS NULL)) OR (status = ANY (ARRAY['Validé'::stopflow_order_status, 'Commandé'::stopflow_order_status, 'Annulé'::stopflow_order_status]))))"
+        },
+        {
+          "name": "orders_validator_id_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (validator_id) REFERENCES profiles(id) ON DELETE SET NULL"
+        }
+      ]
+    },
+    {
+      "name": "profiles",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "prenom",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "nom",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "default": "'employe'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "actif",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "departement",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "profiles_departement_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((departement IS NULL) OR (departement = ANY (ARRAY['nettoyage'::text, 'salle'::text, 'cuisine'::text, 'bureau'::text]))))"
+        },
+        {
+          "name": "profiles_department_known_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((departement IS NULL) OR (departement = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text, 'bureau'::text]))))"
+        },
+        {
+          "name": "profiles_email_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (email)"
+        },
+        {
+          "name": "profiles_id_fkey",
+          "type": "f",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "profiles_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "profiles_role_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((role = ANY (ARRAY['admin'::text, 'responsable'::text, 'employe'::text])))"
+        }
+      ]
+    },
+    {
+      "name": "articles",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "identity": "d"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "supplier",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "target",
+          "type": "integer",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "sort_order",
+          "type": "integer",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "purchase_price",
+          "type": "numeric(12,2)",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": "'salle'::text",
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "articles_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text, 'bureau'::text])))"
+        },
+        {
+          "name": "articles_department_operational_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "articles_name_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((btrim(name) <> ''::text))"
+        },
+        {
+          "name": "articles_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "articles_purchase_price_non_negative",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK (((purchase_price IS NULL) OR (purchase_price >= (0)::numeric)))"
+        },
+        {
+          "name": "articles_supplier_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((btrim(supplier) <> ''::text))"
+        },
+        {
+          "name": "articles_supplier_id_fkey",
+          "type": "f",
+          "target": "suppliers",
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+        },
+        {
+          "name": "articles_supplier_name_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (supplier, name)"
+        },
+        {
+          "name": "articles_target_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((target >= 0))"
+        },
+        {
+          "name": "articles_updated_by_fkey",
+          "type": "f",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        }
+      ]
+    },
+    {
+      "name": "order_lines",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "identity": "a"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "line_position",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "article_id",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "article_name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "target",
+          "type": "numeric",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "stock",
+          "type": "numeric",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "proposed",
+          "type": "numeric",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "quantity",
+          "type": "numeric",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "purchase_price",
+          "type": "numeric",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "line_total",
+          "type": "numeric",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "order_lines_line_position_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((line_position >= 0))"
+        },
+        {
+          "name": "order_lines_order_id_fkey",
+          "type": "f",
+          "target": "orders",
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "order_lines_order_id_line_position_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (order_id, line_position)"
+        },
+        {
+          "name": "order_lines_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "order_lines_proposed_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((proposed >= (0)::numeric))"
+        },
+        {
+          "name": "order_lines_quantity_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((quantity >= (0)::numeric))"
+        },
+        {
+          "name": "order_lines_stock_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((stock >= (0)::numeric))"
+        },
+        {
+          "name": "order_lines_target_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((target >= (0)::numeric))"
+        }
+      ]
+    },
+    {
+      "name": "profile_permissions",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "permission_key",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "scope",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "profile_permissions_created_by_fkey",
+          "type": "f",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "profile_permissions_key_scope_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((((permission_key = ANY (ARRAY['ideas.share'::text, 'banners.manage'::text, 'settings.manage'::text])) AND (scope = 'global'::text)) OR ((permission_key = ANY (ARRAY['temperatures.use'::text, 'temperatures.readings.use'::text, 'temperatures.equipment.manage'::text, 'lunchs.view'::text, 'lunchs.manage'::text, 'monthly_suggestions.view'::text, 'monthly_suggestions.manage'::text])) AND (scope = 'cuisine'::text)) OR ((permission_key = ANY (ARRAY['inventory.use'::text, 'history.view'::text, 'checklists.run'::text, 'orders.manage'::text, 'checklists.review'::text, 'checklists.templates.manage'::text, 'alerts.view'::text, 'suppliers.manage'::text, 'articles.manage'::text])) AND (scope = ANY (ARRAY['cuisine'::text, 'salle'::text, 'nettoyage'::text])))))"
+        },
+        {
+          "name": "profile_permissions_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (profile_id, permission_key, scope)"
+        },
+        {
+          "name": "profile_permissions_profile_id_fkey",
+          "type": "f",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "profile_permissions_scope_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((scope = ANY (ARRAY['global'::text, 'cuisine'::text, 'salle'::text, 'nettoyage'::text])))"
+        }
+      ]
+    },
+    {
+      "name": "suppliers",
+      "schema": "public",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "contact_name",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "vat_number",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "delivery_notes",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "logo_path",
+          "type": "text",
+          "default": "''::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "sort_order",
+          "type": "integer",
+          "default": "0",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "order_day",
+          "type": "smallint",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "order_deadline_time",
+          "type": "time without time zone",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "delivery_day",
+          "type": "smallint",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "minimum_order",
+          "type": "numeric",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "order_email",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "order_rules",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "identity": ""
+        },
+        {
+          "name": "department",
+          "type": "text",
+          "default": "'salle'::text",
+          "notnull": true,
+          "identity": ""
+        },
+        {
+          "name": "pilot_version",
+          "type": "bigint",
+          "default": "1",
+          "notnull": true,
+          "identity": ""
+        }
+      ],
+      "constraints": [
+        {
+          "name": "suppliers_code_format",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((code ~ '^[a-z0-9][a-z0-9-]*$'::text))"
+        },
+        {
+          "name": "suppliers_code_key",
+          "type": "u",
+          "target": "-",
+          "definition": "UNIQUE (code)"
+        },
+        {
+          "name": "suppliers_code_lowercase",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((code = lower(code)))"
+        },
+        {
+          "name": "suppliers_code_not_blank",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((btrim(code) <> ''::text))"
+        },
+        {
+          "name": "suppliers_department_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text, 'bureau'::text])))"
+        },
+        {
+          "name": "suppliers_department_operational_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((department = ANY (ARRAY['salle'::text, 'cuisine'::text, 'nettoyage'::text])))"
+        },
+        {
+          "name": "suppliers_name_not_blank",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((btrim(name) <> ''::text))"
+        },
+        {
+          "name": "suppliers_pkey",
+          "type": "p",
+          "target": "-",
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "suppliers_sort_order_check",
+          "type": "c",
+          "target": "-",
+          "definition": "CHECK ((sort_order >= 0))"
+        },
+        {
+          "name": "suppliers_updated_by_fkey",
+          "type": "f",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "signature": "private.can_read_catalog_department(text)",
+      "definition": "CREATE OR REPLACE FUNCTION private.can_read_catalog_department(p_department text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select private.has_permission('inventory.use',p_department)\n      or private.has_permission('suppliers.manage',p_department)\n      or private.has_permission('articles.manage',p_department)\n      or private.has_permission('orders.manage',p_department);\n$function$\n"
+    },
+    {
+      "signature": "pilot_operations(text,uuid,jsonb)",
+      "definition": "CREATE OR REPLACE FUNCTION public.pilot_operations(p_action text, p_request uuid, p_payload jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE dep text=p_payload->>'department';actor uuid=auth.uid();key text;result jsonb;old_intent private.pilot_operation_intents;\n prod public.pilot_products;offer public.pilot_product_offers;vendor public.suppliers;run public.pilot_inventory_runs;doc public.orders;\n item jsonb;lines jsonb='[]';prepared jsonb='[]';ids uuid[]='{}';v_id uuid;oid uuid;sid uuid;v_version bigint;\n stock numeric;target numeric;need numeric;factor numeric;pack numeric;packs numeric;note text;can_edit boolean;\nBEGIN\n IF actor IS NULL OR NOT private.is_active_user() OR dep NOT IN ('cuisine','salle','nettoyage') OR dep IS NULL\n OR jsonb_typeof(p_payload)<>'object' OR octet_length(p_payload::text)>500000 THEN RAISE EXCEPTION 'OPERATIONS_ACCESS' USING ERRCODE='42501';END IF;\n IF p_action IN ('context','inventory_read','documents') THEN\n  IF NOT private.can_read_catalog_department(dep) AND NOT private.has_permission('history.view',dep) THEN RAISE EXCEPTION 'OPERATIONS_ACCESS' USING ERRCODE='42501';END IF;\n ELSIF p_action IN ('inventory_save','prepare') THEN key='inventory.use';\n ELSIF p_action IN ('product','offer','preference') THEN key='articles.manage';\n ELSIF p_action='supplier' THEN key='suppliers.manage';\n ELSIF p_action='transition' THEN key=NULL;\n ELSIF p_action='receipt' THEN\n  SELECT i.* INTO old_intent FROM private.pilot_operation_intents i WHERE i.id=p_request AND i.actor=auth.uid() AND i.department=dep;\n  IF NOT private.can_read_catalog_department(dep) THEN RAISE EXCEPTION 'OPERATIONS_ACCESS' USING ERRCODE='42501';END IF;\n  RETURN jsonb_build_object('found',old_intent.id IS NOT NULL,'result',old_intent.result);\n ELSE RAISE EXCEPTION 'OPERATIONS_ACTION' USING ERRCODE='22023';END IF;\n IF key IS NOT NULL AND NOT private.has_permission(key,dep) THEN RAISE EXCEPTION 'OPERATIONS_PERMISSION' USING ERRCODE='42501';END IF;\n IF p_action='context' THEN\n  IF NOT private.can_read_catalog_department(dep) THEN RAISE EXCEPTION 'CATALOGUE_PERMISSION' USING ERRCODE='42501';END IF;\n  RETURN jsonb_build_object('products',coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.name,p.id) FROM public.pilot_products p WHERE p.department=dep),'[]'),\n   'offers',coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM public.pilot_product_offers o JOIN public.pilot_products p ON p.id=o.product_id WHERE p.department=dep),'[]'),\n   'suppliers',coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.id,'name',s.name,'active',s.active,'order_email',coalesce(nullif(s.order_email,''),s.email),'email',s.email,'phone',s.phone,'address',s.address,'vat_number',s.vat_number,'contact_name',s.contact_name,'version',s.pilot_version,'departments',(SELECT jsonb_agg(d.department ORDER BY d.department) FROM public.pilot_supplier_departments d WHERE d.supplier_id=s.id))) FROM public.suppliers s WHERE private.pilot_supplier_in_department(s.id,dep)),'[]'),\n   'runs',coalesce((SELECT jsonb_agg(jsonb_build_object('id',r.id,'revision',r.revision,'phase',r.phase,'updated_at',r.updated_at)) FROM public.pilot_inventory_runs r WHERE r.department=dep AND (r.author_id=actor OR private.has_permission('orders.manage',dep))),'[]'));\n END IF;\n IF p_action='documents' THEN\n  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('order',to_jsonb(o),'snapshot',d.snapshot) ORDER BY o.created_at DESC) FROM public.orders o JOIN public.pilot_order_documents d ON d.order_id=o.id WHERE o.department=dep AND private.can_access_order(o.id)),'[]');\n END IF;\n IF p_action='inventory_read' THEN\n  SELECT * INTO run FROM public.pilot_inventory_runs r WHERE r.id=(p_payload->>'id')::uuid AND r.department=dep AND (r.author_id=actor OR private.has_permission('orders.manage',dep));\n  IF run.id IS NULL THEN RAISE EXCEPTION 'INVENTORY_NOT_ACCESSIBLE' USING ERRCODE='42501';END IF;RETURN to_jsonb(run);\n END IF;\n IF p_request IS NULL THEN RAISE EXCEPTION 'REQUEST_REQUIRED' USING ERRCODE='22023';END IF;\n PERFORM pg_advisory_xact_lock(hashtextextended(p_request::text,0));\n SELECT i.* INTO old_intent FROM private.pilot_operation_intents i WHERE i.id=p_request;\n IF old_intent.id IS NOT NULL THEN\n  IF old_intent.actor IS DISTINCT FROM actor OR old_intent.action<>p_action OR old_intent.payload<>p_payload THEN RAISE EXCEPTION 'INTENTION_DIFFERENT' USING ERRCODE='40001';END IF;\n  -- Access was checked above; transition replay also needs current access.\n  IF p_action='transition' AND NOT private.can_access_order((p_payload->>'id')::uuid) THEN RAISE EXCEPTION 'OPERATIONS_PERMISSION' USING ERRCODE='42501';END IF;\n  RETURN old_intent.result;\n END IF;\n v_id=(p_payload->>'id')::uuid;v_version=(p_payload->>'version')::bigint;\n IF p_action='supplier' THEN\n  PERFORM private.pilot_check_supplier_scopes(v_id,dep,p_payload->'departments');\n  PERFORM pg_advisory_xact_lock(hashtextextended(lower(btrim(p_payload->>'name')),1));\n  IF EXISTS(SELECT FROM public.suppliers s WHERE lower(btrim(s.name))=lower(btrim(p_payload->>'name')) AND s.id<>v_id) THEN RAISE EXCEPTION 'SUPPLIER_NAME_ALREADY_USED_REVIEW' USING ERRCODE='23514';END IF;\n  SELECT * INTO vendor FROM public.suppliers WHERE id=v_id FOR UPDATE;\n  IF FOUND THEN IF NOT private.pilot_supplier_in_department(vendor.id,dep) OR vendor.pilot_version IS DISTINCT FROM v_version THEN RAISE EXCEPTION 'SUPPLIER_CONFLICT' USING ERRCODE='40001';END IF;\n   UPDATE public.suppliers SET name=btrim(p_payload->>'name'),order_email=btrim(p_payload->>'order_email') WHERE id=v_id RETURNING * INTO vendor;\n  ELSE\n   IF v_version IS NOT NULL THEN RAISE EXCEPTION 'SUPPLIER_CONFLICT' USING ERRCODE='40001';END IF;\n   INSERT INTO public.suppliers(id,code,name,order_email,department) VALUES(v_id,'p-'||v_id,btrim(p_payload->>'name'),btrim(p_payload->>'order_email'),dep) RETURNING * INTO vendor;\n  END IF;\n  IF length(vendor.name) NOT BETWEEN 1 AND 160 OR (coalesce(vendor.order_email,'')<>'' AND vendor.order_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') THEN RAISE EXCEPTION 'SUPPLIER_FIELDS' USING ERRCODE='22023';END IF;\n  \n IF p_payload ? 'contact_details' THEN\n  IF jsonb_typeof(p_payload->'contact_details') IS DISTINCT FROM 'object' OR octet_length((p_payload->'contact_details')::text)>3000 OR EXISTS(SELECT FROM jsonb_each_text(p_payload->'contact_details') e WHERE e.key NOT IN ('email','phone','address','vat_number','contact_name') OR length(e.value)>500) OR (coalesce(p_payload#>>'{contact_details,email}','')<>'' AND p_payload#>>'{contact_details,email}' !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$') THEN RAISE EXCEPTION 'SUPPLIER_CONTACT_FIELDS' USING ERRCODE='22023';END IF;\n  UPDATE public.suppliers SET email=CASE WHEN p_payload->'contact_details'?'email' THEN btrim(p_payload#>>'{contact_details,email}') ELSE email END,phone=CASE WHEN p_payload->'contact_details'?'phone' THEN btrim(p_payload#>>'{contact_details,phone}') ELSE phone END,address=CASE WHEN p_payload->'contact_details'?'address' THEN btrim(p_payload#>>'{contact_details,address}') ELSE address END,vat_number=CASE WHEN p_payload->'contact_details'?'vat_number' THEN btrim(p_payload#>>'{contact_details,vat_number}') ELSE vat_number END,contact_name=CASE WHEN p_payload->'contact_details'?'contact_name' THEN btrim(p_payload#>>'{contact_details,contact_name}') ELSE contact_name END WHERE id=vendor.id RETURNING * INTO vendor;\n END IF;\n PERFORM private.pilot_set_supplier_scopes(vendor.id,dep,p_payload->'departments');\n  result=jsonb_build_object('id',vendor.id,'version',vendor.pilot_version);\n ELSIF p_action='product' THEN\n  SELECT * INTO prod FROM public.pilot_products WHERE id=v_id FOR UPDATE;\n  IF FOUND THEN IF prod.department<>dep OR prod.version IS DISTINCT FROM v_version THEN RAISE EXCEPTION 'PRODUCT_CONFLICT' USING ERRCODE='40001';END IF;\n   UPDATE public.pilot_products SET name=btrim(p_payload->>'name'),category=btrim(p_payload->>'category'),unit=btrim(p_payload->>'unit'),target=(p_payload->>'target')::numeric,version=version+1,updated_at=now(),updated_by=actor WHERE id=v_id RETURNING * INTO prod;\n  ELSE\n   IF v_version IS NOT NULL THEN RAISE EXCEPTION 'PRODUCT_CONFLICT' USING ERRCODE='40001';END IF;\n   INSERT INTO public.pilot_products(id,department,name,category,unit,target,updated_by) VALUES(v_id,dep,btrim(p_payload->>'name'),coalesce(btrim(p_payload->>'category'),''),btrim(p_payload->>'unit'),(p_payload->>'target')::numeric,actor) RETURNING * INTO prod;\n  END IF; result=to_jsonb(prod);\n ELSIF p_action IN ('offer','preference') THEN\n  SELECT * INTO prod FROM public.pilot_products WHERE id=(p_payload->>'product_id')::uuid FOR UPDATE;\n  IF prod.id IS NULL OR prod.department<>dep OR NOT prod.active THEN RAISE EXCEPTION 'PRODUCT_ACCESS' USING ERRCODE='42501';END IF;\n  IF p_action='preference' THEN\n   IF prod.version IS DISTINCT FROM v_version THEN RAISE EXCEPTION 'PRODUCT_CONFLICT' USING ERRCODE='40001';END IF;\n   IF NOT EXISTS(SELECT FROM public.pilot_product_offers o JOIN public.suppliers s ON s.id=o.supplier_id WHERE o.id=v_id AND o.product_id=prod.id AND o.active AND s.active AND private.pilot_supplier_in_department(s.id,dep)) THEN RAISE EXCEPTION 'OFFER_ACCESS' USING ERRCODE='23514';END IF;\n   UPDATE public.pilot_products SET preferred_offer_id=v_id,version=version+1,updated_at=now(),updated_by=actor WHERE id=prod.id;result=jsonb_build_object('id',prod.id);\n  ELSE\n   SELECT * INTO vendor FROM public.suppliers WHERE id=(p_payload->>'supplier_id')::uuid FOR SHARE;\n   IF vendor.id IS NULL OR NOT private.pilot_supplier_in_department(vendor.id,dep) OR NOT vendor.active THEN RAISE EXCEPTION 'SUPPLIER_ACCESS' USING ERRCODE='42501';END IF;\n   SELECT * INTO offer FROM public.pilot_product_offers WHERE id=v_id FOR UPDATE;\n   IF FOUND AND (offer.product_id<>prod.id OR offer.version IS DISTINCT FROM v_version) THEN RAISE EXCEPTION 'OFFER_CONFLICT' USING ERRCODE='40001';END IF;\n   IF offer.id IS NULL AND v_version IS NOT NULL THEN RAISE EXCEPTION 'OFFER_CONFLICT' USING ERRCODE='40001';END IF;\n   INSERT INTO public.pilot_product_offers(id,product_id,supplier_id,pack_quantity,pack_unit,pack_price,price_basis,updated_by)\n   VALUES(v_id,prod.id,vendor.id,(p_payload->>'pack_quantity')::numeric,btrim(p_payload->>'pack_unit'),(p_payload->>'pack_price')::numeric,p_payload->>'price_basis',actor)\n   ON CONFLICT(id) DO UPDATE SET supplier_id=EXCLUDED.supplier_id,pack_quantity=EXCLUDED.pack_quantity,pack_unit=EXCLUDED.pack_unit,pack_price=EXCLUDED.pack_price,price_basis=EXCLUDED.price_basis,updated_by=actor,updated_at=now(),version=public.pilot_product_offers.version+1 RETURNING * INTO offer;\n   IF private.pilot_unit_factor(offer.pack_unit,prod.unit) IS NULL THEN RAISE EXCEPTION 'UNITS_INCOMPATIBLE' USING ERRCODE='22023';END IF;\n   UPDATE public.pilot_product_offers SET price_date=NULL,price_source=NULL,supplier_reference=CASE WHEN p_payload ? 'supplier_reference' THEN btrim(p_payload->>'supplier_reference') ELSE supplier_reference END,characteristics=CASE WHEN p_payload ? 'characteristics' THEN p_payload->'characteristics' ELSE characteristics END WHERE id=offer.id RETURNING * INTO offer;\n   result=to_jsonb(offer);\n  END IF;\n ELSIF p_action IN ('inventory_save','prepare') THEN\n  SELECT * INTO run FROM public.pilot_inventory_runs WHERE id=v_id FOR UPDATE;\n  IF run.id IS NOT NULL AND (run.department<>dep OR (run.author_id<>actor AND NOT private.has_permission('orders.manage',dep))) THEN RAISE EXCEPTION 'INVENTORY_ACCESS' USING ERRCODE='42501';END IF;\n  IF run.id IS NOT NULL AND (run.revision IS DISTINCT FROM v_version OR run.phase<>'draft') THEN RAISE EXCEPTION 'INVENTORY_CONFLICT_RELOAD' USING ERRCODE='40001';END IF;\n  IF run.id IS NULL AND (v_version IS NOT NULL OR p_action='prepare') THEN RAISE EXCEPTION 'INVENTORY_SAVE_FIRST' USING ERRCODE='40001';END IF;\n  IF jsonb_typeof(p_payload->'lines')<>'array' OR jsonb_array_length(p_payload->'lines')>1000 THEN RAISE EXCEPTION 'INVENTORY_LINES' USING ERRCODE='22023';END IF;\n  FOR item IN SELECT value FROM jsonb_array_elements(p_payload->'lines') LOOP\n   SELECT * INTO prod FROM public.pilot_products WHERE id=(item->>'product_id')::uuid FOR SHARE;\n   IF prod.id IS NULL OR prod.department<>dep OR prod.id=ANY(ids) THEN RAISE EXCEPTION 'PRODUCT_ACCESS_OR_DUPLICATE' USING ERRCODE='42501';END IF;ids=array_append(ids,prod.id);\n   IF (p_payload->'notes' IS NOT NULL AND jsonb_typeof(p_payload->'notes')<>'object') THEN RAISE EXCEPTION 'NOTES_OBJECT_REQUIRED' USING ERRCODE='22023';END IF;\n   IF NOT coalesce(item->>'stock','') ~ '^([0-9]{1,7}([.,][0-9]{1,3})?)?$' OR NOT coalesce(item->>'target','') ~ '^([0-9]{1,7}([.,][0-9]{1,3})?)?$' THEN RAISE EXCEPTION 'COUNT_NUMBER_INVALID' USING ERRCODE='22023';END IF;\n   stock=nullif(replace(item->>'stock',',','.'),'')::numeric;target=nullif(replace(item->>'target',',','.'),'')::numeric;\n   IF coalesce(stock,0)>1000000 OR coalesce(target,0)>1000000 THEN RAISE EXCEPTION 'COUNT_RANGE' USING ERRCODE='22023';END IF;\n   item=jsonb_build_object('product_id',prod.id,'stock',coalesce(item->>'stock',''),'target',coalesce(item->>'target',''),'offer_id',nullif(item->>'offer_id',''),'note',left(coalesce(item->>'note',''),400));\n   lines=lines||jsonb_build_array(item);\n   IF p_action='prepare' THEN\n    IF stock IS NULL OR target IS NULL OR NOT prod.active THEN RAISE EXCEPTION 'COUNT_INCOMPLETE_OR_ARCHIVED' USING ERRCODE='23514';END IF;\n    need=greatest(0,target-stock);\n    IF need>0 THEN\n     SELECT * INTO offer FROM public.pilot_product_offers WHERE id=(item->>'offer_id')::uuid FOR SHARE;\n     SELECT * INTO vendor FROM public.suppliers WHERE id=offer.supplier_id FOR SHARE;\n     factor=private.pilot_unit_factor(offer.pack_unit,prod.unit);pack=offer.pack_quantity*factor;\n     IF offer.id IS NULL OR offer.product_id<>prod.id OR NOT offer.active OR vendor.id IS NULL OR NOT vendor.active OR NOT private.pilot_supplier_in_department(vendor.id,dep) OR pack IS NULL OR pack<=0 OR offer.pack_price IS NULL OR offer.price_basis IS NULL OR coalesce(nullif(vendor.order_email,''),vendor.email,'')='' THEN RAISE EXCEPTION 'OFFER_OR_RECIPIENT_INCOMPLETE' USING ERRCODE='23514';END IF;\n     -- Catalogue changes cannot silently alter a reviewed supplier/pack choice.\n     IF (p_payload->'versions'->>offer.id::text)::bigint IS DISTINCT FROM offer.version OR (p_payload->'versions'->>vendor.id::text)::bigint IS DISTINCT FROM vendor.pilot_version OR (p_payload->'versions'->>prod.id::text)::bigint IS DISTINCT FROM prod.version THEN RAISE EXCEPTION 'CATALOGUE_CHANGED_REVIEW' USING ERRCODE='40001';END IF;\n     packs=ceil(need/pack);\n     prepared=prepared||jsonb_build_array(jsonb_build_object('product_id',prod.id,'legacy_article_id',prod.legacy_article_id,'name',prod.name,'category',prod.category,'unit',prod.unit,'stock',stock,'target',target,'need',need,'supplier_id',vendor.id,'supplier_name',vendor.name,'email',coalesce(nullif(vendor.order_email,''),vendor.email),'packs',packs,'pack_quantity',offer.pack_quantity,'pack_unit',offer.pack_unit,'ordered',packs*pack,'price',offer.pack_price,'basis',offer.price_basis,'total',round(packs*offer.pack_price,2),'note',item->>'note'));\n    END IF;\n   END IF;\n  END LOOP;\n  IF jsonb_array_length(lines)=0 THEN RAISE EXCEPTION 'COUNT_EMPTY' USING ERRCODE='23514';END IF;\n  IF p_action='inventory_save' THEN\n   IF run.id IS NULL THEN INSERT INTO public.pilot_inventory_runs(id,department,author_id,payload) VALUES(v_id,dep,actor,jsonb_build_object('lines',lines,'notes',coalesce(p_payload->'notes','{}'))) RETURNING * INTO run;\n   ELSE UPDATE public.pilot_inventory_runs SET payload=jsonb_build_object('lines',lines,'notes',coalesce(p_payload->'notes','{}')),revision=revision+1,updated_at=now() WHERE id=v_id RETURNING * INTO run;END IF;\n  ELSE\n   ids='{}';\n   FOR sid IN SELECT DISTINCT (x->>'supplier_id')::uuid FROM jsonb_array_elements(prepared) x LOOP\n    oid=gen_random_uuid();note=left(coalesce(p_payload->'notes'->>sid::text,''),2000);\n    INSERT INTO public.orders(id,supplier,author_id,author_name,department,note) SELECT oid,s.name,actor,concat_ws(' ',p.prenom,p.nom),dep,note FROM public.suppliers s JOIN public.profiles p ON p.id=actor WHERE s.id=sid;\n    INSERT INTO public.order_lines(order_id,line_position,article_id,article_name,category,unit,stock,target,proposed,quantity,purchase_price,line_total)\n    SELECT oid,row_number() OVER (),x->>'legacy_article_id',x->>'name',x->>'category',x->>'unit',(x->>'stock')::numeric,(x->>'target')::numeric,(x->>'need')::numeric,(x->>'ordered')::numeric,(x->>'price')::numeric/((x->>'ordered')::numeric/(x->>'packs')::numeric),(x->>'total')::numeric FROM jsonb_array_elements(prepared) x WHERE (x->>'supplier_id')::uuid=sid;\n    INSERT INTO public.pilot_order_documents VALUES(oid,v_id,sid,jsonb_build_object('lines',(SELECT jsonb_agg(x) FROM jsonb_array_elements(prepared) x WHERE (x->>'supplier_id')::uuid=sid),'note',note));ids=array_append(ids,oid);\n   END LOOP;\n   UPDATE public.pilot_inventory_runs SET payload=jsonb_build_object('lines',lines,'notes',coalesce(p_payload->'notes','{}')),phase='prepared',order_ids=ids,revision=revision+1,updated_at=now() WHERE id=v_id RETURNING * INTO run;\n  END IF;result=to_jsonb(run);\n ELSIF p_action='transition' THEN\n  SELECT * INTO doc FROM public.orders WHERE id=v_id FOR UPDATE;\n  IF doc.id IS NULL OR doc.department<>dep OR NOT private.can_access_order(doc.id) THEN RAISE EXCEPTION 'ORDER_ACCESS' USING ERRCODE='42501';END IF;\n  IF doc.revision IS DISTINCT FROM v_version THEN RAISE EXCEPTION 'ORDER_CONFLICT' USING ERRCODE='40001';END IF;\n  CASE p_payload->>'transition'\n   WHEN 'submit' THEN PERFORM public.submit_order(v_id);\n   WHEN 'validate' THEN PERFORM public.validate_order(v_id);\n   WHEN 'ordered' THEN PERFORM public.mark_ordered(v_id);\n   WHEN 'cancel' THEN PERFORM public.cancel_order(v_id);\n   ELSE RAISE EXCEPTION 'ORDER_ACTION_INVALID' USING ERRCODE='22023';END CASE;\n  UPDATE public.orders SET revision=revision+1 WHERE id=v_id RETURNING * INTO doc;result=to_jsonb(doc);\n END IF;\n INSERT INTO private.pilot_operation_intents(id,actor,action,department,payload,result) VALUES(p_request,actor,p_action,dep,p_payload,result);\n RETURN result;\nEND$function$\n"
+    },
+    {
+      "signature": "private.pilot_unit_factor(text,text)",
+      "definition": "CREATE OR REPLACE FUNCTION private.pilot_unit_factor(p_from text, p_to text)\n RETURNS numeric\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n SELECT CASE WHEN p_from=p_to THEN 1::numeric\n WHEN p_from IN ('kg','g') AND p_to IN ('kg','g') THEN (CASE p_from WHEN 'kg' THEN 1000::numeric ELSE 1 END)/(CASE p_to WHEN 'kg' THEN 1000::numeric ELSE 1 END)\n WHEN p_from IN ('l','cl','ml') AND p_to IN ('l','cl','ml') THEN (CASE p_from WHEN 'l' THEN 1000::numeric WHEN 'cl' THEN 10 ELSE 1 END)/(CASE p_to WHEN 'l' THEN 1000::numeric WHEN 'cl' THEN 10 ELSE 1 END) END\n$function$\n"
+    },
+    {
+      "signature": "private.pilot_supplier_in_department(uuid,text)",
+      "definition": "CREATE OR REPLACE FUNCTION private.pilot_supplier_in_department(sid uuid, dep text)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$SELECT EXISTS(SELECT FROM public.pilot_supplier_departments WHERE supplier_id=sid AND department=dep)$function$\n"
+    },
+    {
+      "signature": "private.set_updated_at()",
+      "definition": "CREATE OR REPLACE FUNCTION private.set_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  new.updated_at := now();\n  return new;\nend;\n$function$\n"
+    },
+    {
+      "signature": "private.stopflow_060_apply_order_department()",
+      "definition": "CREATE OR REPLACE FUNCTION private.stopflow_060_apply_order_department()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$DECLARE s public.suppliers;BEGIN\n SELECT * INTO s FROM public.suppliers WHERE lower(name)=lower(btrim(NEW.supplier)) ORDER BY id LIMIT 1;\n IF s.id IS NULL OR NOT private.pilot_supplier_in_department(s.id,NEW.department) OR (TG_OP='INSERT' AND NOT s.active) THEN RAISE EXCEPTION 'ORDER_SUPPLIER_SCOPE' USING ERRCODE='23514';END IF;\n IF TG_OP='UPDATE' AND NEW.department IS DISTINCT FROM OLD.department THEN RAISE EXCEPTION 'ORDER_SCOPE_IMMUTABLE' USING ERRCODE='23514';END IF;\n NEW.supplier=s.name;RETURN NEW;END$function$\n"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "orders_set_updated_at",
+      "table": "orders",
+      "definition": "CREATE TRIGGER orders_set_updated_at BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()"
+    },
+    {
+      "name": "stopflow_060_order_department",
+      "table": "orders",
+      "definition": "CREATE TRIGGER stopflow_060_order_department BEFORE INSERT OR UPDATE OF supplier, department ON public.orders FOR EACH ROW EXECUTE FUNCTION private.stopflow_060_apply_order_department()"
+    },
+    {
+      "name": "order_lines_set_updated_at",
+      "table": "order_lines",
+      "definition": "CREATE TRIGGER order_lines_set_updated_at BEFORE UPDATE ON public.order_lines FOR EACH ROW EXECUTE FUNCTION private.set_updated_at()"
+    }
+  ]
+}
