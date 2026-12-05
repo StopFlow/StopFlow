@@ -5,5 +5,5 @@ const files=["stopflow-054-final.js","stopflow-070-profile-permissions-reload-fi
 files.push('stopflow-120-menu-model.js','stopflow-120-quick-access.js','stopflow-080-kitchen-planning.js','stopflow-080-monthly-suggestions-flow.js','stopflow-080-zone-ux.js');
 files.push('stopflow-121-inventory-model.js','stopflow-121-inventory.js','stopflow-121-inventory.css');
 const assets=Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
-fs.writeFileSync(path.join(root,'tools/pilot/touch-release.json'),JSON.stringify({edition:'20261205-inventaire1',r3_reference:'e160453537460c5b05e501d68d2376724b030317',assets},null,2)+'\n');
+fs.writeFileSync(path.join(root,'tools/pilot/touch-release.json'),JSON.stringify({edition:'20261205-inventaire2',r3_reference:'e160453537460c5b05e501d68d2376724b030317',assets},null,2)+'\n');
 console.log('EMPREINTES_SOURCE_EDITION_TACTILE_ACTUALISEES');

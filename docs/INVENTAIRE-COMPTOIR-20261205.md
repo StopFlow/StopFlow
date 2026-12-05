@@ -29,3 +29,7 @@ Migration additive `supabase/pilot/inventory-reference-workflow.sql`, appliquée
 L’essai physique iPad et un nouveau comptage via une vraie session utilisateur ne sont pas déclarés validés. Les prix Cordier dont la base HT/TTC n’est pas renseignée restent non comparés ; les colis vendus doivent être confirmés par une personne disposant du droit Articles. Aucun rapprochement IA ni scan payant n’a été déclenché. Aucun e-mail fournisseur, accès Zenchef, production ou fusion main.
 
 Les brouillons locaux sont séparés par utilisateur/département ; une sauvegarde serveur explicite permet de les retrouver sur un autre appareil. Les listes/jumelages en préparation ont aussi un secours local. Les reçus incertains doivent être réconciliés avant une nouvelle intention.
+
+Contrôle complémentaire : module réel dans VM Node, changement de profil A → B pendant un brouillon de commande ; B ne voit pas le brouillon de A, le secours local de A est conservé. PASS.
+
+[Captures navigateur de l’inventaire et des besoins (données fictives)](captures/inventaire-comptoir-20261205.jpg).
