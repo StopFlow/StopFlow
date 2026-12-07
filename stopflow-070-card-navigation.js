@@ -36,7 +36,7 @@
   };
 
   const GENERAL_DIRECT=[
-    {key:"ideas.share",scope:"global",title:"Partager une idée",description:"Proposer une amélioration à l’équipe",icon:"◇",tone:"violet",type:"page",target:"suggestions"},
+    {key:"ideas.share",scope:"global",title:"Bugs & idées",description:"Signaler un problème et suivre les améliorations",icon:"◇",tone:"violet",type:"page",target:"suggestions"},
     {key:"banners.manage",scope:"global",title:"Messages d’équipe",description:"Publier les messages affichés sur l’accueil",icon:"✦",tone:"blue",type:"sf54",target:"banners"},
     {key:"settings.manage",scope:"global",title:"Paramètres",description:"Configuration générale de StopFlow",icon:"⚙",tone:"slate",type:"page",target:"settings"}
   ];
@@ -197,7 +197,7 @@
   }
 
   function generalCards(){
-    const direct=GENERAL_DIRECT.filter(card=>has(card.key,card.scope)).map(card=>({...card,id:`direct:${card.key}`}));
+    const direct=GENERAL_DIRECT.filter(card=>has(card.key,card.scope)||(card.key==='ideas.share'&&window.stopflowFeedback?.canRead())).map(card=>({...card,id:`direct:${card.key}`}));
     const scoped=GENERAL_SCOPED.map(card=>({...card,scopes:scopesFor(card.key)})).filter(card=>card.scopes.length).map(card=>({...card,id:`scoped:${card.key}`}));
     const universal=[{id:"installation",title:"Installation de StopFlow",description:"Installer l’application sur un appareil",icon:"⇩",tone:"slate",type:"page",target:"installation"}];
     const admin=isAdminUser()?[{id:"users",title:"Équipe",description:"Demandes d’inscription et accès au pilote",icon:"♙",tone:"blue",type:"page",target:"users"}]:[];

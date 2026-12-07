@@ -11,12 +11,12 @@
     document.querySelectorAll('[data-sf54="page:suggestions"]').forEach(button=>{
       const desktopLabel=button.querySelector('.sf53-label');
       const mobileLabel=button.querySelector('span:nth-child(2)');
-      if(desktopLabel)setText(desktopLabel,"Partager une idée");
-      else if(mobileLabel)setText(mobileLabel,"Partager une idée");
-      else setText(button,"Partager une idée");
+      if(desktopLabel)setText(desktopLabel,"Bugs & idées");
+      else if(mobileLabel)setText(mobileLabel,"Bugs & idées");
+      else setText(button,"Bugs & idées");
     });
     document.querySelectorAll('[data-page="suggestions"]').forEach(button=>{
-      setText(button,button.closest('.mobilebar')?"Idées":"Partager une idée");
+      setText(button,button.closest('.mobilebar')?"Idées":"Bugs & idées");
     });
   }
 
@@ -24,11 +24,11 @@
     const section=document.getElementById('suggestions');
     if(!section)return;
     const cards=section.querySelectorAll(':scope > .card');
-    setText(cards[0]?.querySelector('h2'),"Partager une idée");
+    setText(cards[0]?.querySelector('h2'),"Bugs & idées");
     setText(cards[0]?.querySelector('p.muted'),"Une idée, un problème ou une amélioration pour simplifier le travail au restaurant ou améliorer StopFlow.");
     setText(section.querySelector('#suggestionForm button[type="submit"]'),"Partager l’idée");
     setText(cards[1]?.querySelector('h2'),"Idées partagées");
-    if(!section.classList.contains('hidden'))setText(document.getElementById('pageTitle'),"Partager une idée");
+    if(!section.classList.contains('hidden'))setText(document.getElementById('pageTitle'),"Bugs & idées");
   }
 
   function applyWording(){

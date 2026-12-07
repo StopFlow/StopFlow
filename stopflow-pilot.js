@@ -27,6 +27,7 @@
   async function submit(event) {
     const form = event.target;
     if (form.id !== 'suggestionForm') return;
+    if(window.stopflowFeedback?.active)return window.stopflowFeedback.submitIdea(event);
     event.preventDefault(); event.stopImmediatePropagation();
     if (busy) return;
     const actor = identity();

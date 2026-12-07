@@ -8,7 +8,7 @@
     ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.use','Températures'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
     ['Salle', 'salle', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Entretien & hygiène', 'nettoyage', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
-    ['Général', 'global', [['ideas.share','Partager une idée'],['banners.manage','Messages d’équipe'],['settings.manage','Paramètres']]],
+    ['Général', 'global', [['ideas.share','Proposer des idées'],['banners.manage','Messages d’équipe'],['settings.manage','Paramètres']]],
     ...['cuisine','salle','nettoyage'].map(scope => ['Gestion — ' + ({cuisine:'Cuisine',salle:'Salle',nettoyage:'Entretien & hygiène'})[scope], scope,
       [['orders.manage','Commandes et validation'],['checklists.review','Contrôler les checklists'],['checklists.templates.manage','Modèles de checklists'],['alerts.view','Anomalies et suivi'],['suppliers.manage','Fournisseurs'],['articles.manage','Articles']]]),
   ];
