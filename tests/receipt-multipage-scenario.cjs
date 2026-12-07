@@ -2,6 +2,9 @@
 // Full application + real AI endpoint/validation/image preparation, synthetic provider and storage.
 const a=require('node:assert/strict'),crypto=require('node:crypto'),sharp=require('sharp');
 module.exports=async({page,http,idle,shot,checks,actor,aiCount,outputs})=>{
+ // Enter only after the actual module has finished loading its catalogue.
+ await page.locator('.sf110-lobby').waitFor({state:'visible'});
+ await page.waitForFunction(()=>Boolean(stopflowReceipts.state.context?.suppliers)&&!stopflowReceipts.state.busy);
  const uid=()=>crypto.randomUUID(),id=uid(),files=[],map=new Map(),fixture=require('./receipt-ai-model.cjs'),products=structuredClone(fixture.raw);
  products.supplier_candidate='Fournisseur multipage — FICTIF';products.number='MULTIPAGE-TEST';products.rows=[fixture.row('Z03','Yaourt fictif'),fixture.row('A01','Fromage fictif'),fixture.row('M02','Lait fictif')];
  const totals=structuredClone(products);totals.rows=[{...fixture.row('','Total HT'),kind:'excluded',quantity:'',unit:'',unit_price:'',line_total:'48,00'}];
