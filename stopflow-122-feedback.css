@@ -3,3 +3,5 @@
 @media(max-width:600px){.sf122-dialog{padding:16px}.sf122-dialog footer>*{flex:1}.sf122-open{grid-template-columns:45px minmax(0,1fr) 90px}.sf122-open>b{grid-column:1/-1}.sf122-context{grid-template-columns:1fr}.sf122-context dd{margin-bottom:6px}body.sf101-harmony #sfPilotToolbar>strong{font-size:13px!important}body.sf101-harmony #sfPilotToolbar .sf101-header-title{min-width:0;font-size:13px}body.sf101-harmony #sfPilotToolbar{gap:4px;padding-left:6px;padding-right:6px}body.sf101-harmony #sfPilotToolbar .sf101-sync{display:none}}
 
 body.sf101-harmony #sfPilotToolbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:500}
+
+html body #sf93Service .sf94-toolbar{padding-right:76px}html body #sf93Service .sf94-editor .sf122-bug{padding:9px!important;min-height:44px!important}
