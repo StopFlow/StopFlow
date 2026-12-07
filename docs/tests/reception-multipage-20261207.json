@@ -1,0 +1,38 @@
+[
+  {
+    "browser": "chromium",
+    "version": "156.0.8078.4",
+    "resultat": "PASS",
+    "checks": [
+      "PAGE_TOTAUX_AFFICHEE_DEUX_PAGES_ANALYSEES_UNE_RECEPTION_ORDRE_CONSERVE",
+      "REPRISE_LECTURES_TEMPERATURE_EMBALLAGE_IDENTITES_SANS_NOUVEL_APPEL",
+      "REPRISE_TOTAUX_DEJA_LUS_PRODUITS_RECUPERES_DU_RESULTAT_SERVEUR_SANS_DEPENSE",
+      "DEUX_TOTAUX_MESSAGE_SIMPLE_ORIGINAUX_CONSERVES_AUCUNE_FICHE_VIDE_AUCUNE_RELANCE"
+    ],
+    "errors": [],
+    "openai_reel": false,
+    "defilement": "TOUCHERS_EMULES_SANS_QUALIFICATION_DU_DEFILEMENT",
+    "api_handler": "REEL_LOCAL",
+    "auth_storage": "HTTP_SIMULE",
+    "pdf": "NON_REJOUE",
+    "appareil_physique": false
+  },
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "resultat": "PASS",
+    "checks": [
+      "PAGE_TOTAUX_AFFICHEE_DEUX_PAGES_ANALYSEES_UNE_RECEPTION_ORDRE_CONSERVE",
+      "REPRISE_LECTURES_TEMPERATURE_EMBALLAGE_IDENTITES_SANS_NOUVEL_APPEL",
+      "REPRISE_TOTAUX_DEJA_LUS_PRODUITS_RECUPERES_DU_RESULTAT_SERVEUR_SANS_DEPENSE",
+      "DEUX_TOTAUX_MESSAGE_SIMPLE_ORIGINAUX_CONSERVES_AUCUNE_FICHE_VIDE_AUCUNE_RELANCE"
+    ],
+    "errors": [],
+    "openai_reel": false,
+    "defilement": "TOUCHERS_EMULES_SANS_QUALIFICATION_DU_DEFILEMENT",
+    "api_handler": "REEL_LOCAL",
+    "auth_storage": "HTTP_SIMULE",
+    "pdf": "NON_REJOUE",
+    "appareil_physique": false
+  }
+]
