@@ -1,0 +1,20 @@
+[
+  {
+    "browser": "webkit",
+    "version": "27.2",
+    "resultat": "PASS",
+    "checks": [
+      "WEBKIT_375_29_PRODUITS_UN_SCROLL_COMPTEURS_BARRE_HORIZONTALE_POSITION_TEMPERATURE_OUI_NON_REMARQUE",
+      "WEBKIT_390_29_PRODUITS_UN_SCROLL_COMPTEURS_BARRE_HORIZONTALE_POSITION_TEMPERATURE_OUI_NON_REMARQUE",
+      "BROUILLON_29_LIGNES_REOUVERT_MESURES_EMBALLAGE_REMARQUES_PHOTO_CONSERVES_SANS_SCAN",
+      "TABLETTE_1024_768_GRILLE_ET_COMMANDES_CONSERVEES"
+    ],
+    "errors": [],
+    "openai_reel": false,
+    "defilement": "TOUCHERS_EMULES_DEFILEMENT_PILOTE",
+    "api_handler": "REEL_LOCAL",
+    "auth_storage": "HTTP_SIMULE",
+    "pdf": "NON_REJOUE",
+    "appareil_physique": false
+  }
+]
