@@ -1,0 +1,14 @@
+'use strict';
+const a=require('node:assert/strict'),G=require('../stopflow-109-receipt-guide-model.js'),P=require('../stopflow-111-receipt-memory-model.js');
+let tests=0;const metro={supplier_reference:'3119930',description:'Orangettes — fictif',quantity:'1',unit_price:'4,150',unit:'',pack_unit:'',pack_quantity:'',currency:'EUR',basis:'',uncertain_fields:['unit']},saved=JSON.stringify(metro);
+a.equal(G.phonePrice(metro).text,'4,15 €');a.equal(P.price(metro).status,'review');tests++;
+a.equal(G.phonePrice({...metro,unit:'kg',uncertain_fields:[]}).text,'4,15 €/kg');a.equal(G.phonePrice({...metro,unit:'piece',uncertain_fields:[]}).text,'4,15 €/pièce');tests++;
+a.equal(G.phonePrice({...metro,unit:'kg'}).text,'4,15 €');a.equal(G.phonePrice({...metro,unit:'???',uncertain_fields:[]}).text,'4,15 €');tests++;
+a.equal(G.phonePrice({...metro,unit:'kg',corrected_fields:['unit']}).text,'4,15 €/kg');tests++;
+for(const unit_price of ['',undefined,null,'illisible'])a.equal(G.phonePrice({...metro,unit_price,line_total:'4,15'}).text,'Prix à vérifier');tests++;
+a.equal(G.phonePrice({...metro,unit_price:0}).text,'0,00 €');a.equal(G.phonePrice({...metro,unit_price:'4,50 €'}).text,'4,50 €');tests++;
+a.equal(G.phonePrice({...metro,unit:'kg',pack_quantity:'2,5',uncertain_fields:[]}).text,'4,15 €/2,5 kg');tests++;
+a.equal(G.phonePrice({...metro,unit:'kg',basis:'HT',uncertain_fields:[]}).text,'4,15 €/kg HT');a.equal(G.phonePrice({...metro,basis:'TTC',uncertain_fields:['unit','basis']}).text,'4,15 €');tests++;
+a.equal(G.phonePrice({...metro,uncertain_fields:['unit_price','unit']}).text,'4,15 € · À vérifier');tests++;
+a.equal(JSON.stringify(metro),saved);a.equal(G.displayPrice(metro).uncertain,true);a.equal(P.price(metro).status,'review');tests++;
+console.log(JSON.stringify({resultat:'PASS',groupes:tests,mode:'AFFICHAGE_SMARTPHONE_SEULEMENT',lecture_existante_inchangee:true,catalogue_inchange:true}));

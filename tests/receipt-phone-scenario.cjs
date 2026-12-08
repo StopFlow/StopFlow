@@ -6,6 +6,10 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
  const image=await sharp({create:{width:1200,height:1600,channels:3,background:'white'}}).png().toBuffer(),file={id:fid,document_id:id,path:id+'/'+fid,purpose:'original',sha256:crypto.createHash('sha256').update(image).digest('hex'),bytes:image.length,mime:'image/png',name:'BON-29-PRODUITS-FICTIF.png'};
  const reading={kind:'delivery',number:'TEST-SMARTPHONE-29',date:'2026-12-07',received_at:'2026-12-07T11:08:00Z',supplier_id:supplier,workflow_version:'guided1',pages:[{file_id:fid,sha256:file.sha256,rotation:0,reading_state:'success',recognized_count:29}],lines:Array.from({length:29},(_,i)=>({source_line_id:uid(),source_file_id:fid,source_sha256:file.sha256,source_page:1,type:'product',department:'cuisine',supplier_reference:'MET-FICTIF-'+String(i+1).padStart(3,'0'),description:i===0?'Yaourt nature brassé — marchandise fictive':i===28?'Dernier produit fictif — fromage à pâte pressée affiné, conditionnement familial':'Produit frais fictif '+(i+1),quantity:i===1?'3,5':'2',unit:'kg',unit_price:'4,50',currency:'EUR',basis:'HT',price_printed:true,temperature:'',temperature_category:'cold',temperature_relevant:true,packaging_intact:'',observations:'',quantity_diff:false,conformity:'',uncertain_fields:[]})),containers:[],missing_lines:[]};
  const doc={id,revision:1,kind:'delivery',departments:['cuisine'],author_id:actor,created_at:'2026-12-07T11:08:00Z',phase:'draft',receipt_state:'draft',document_number:reading.number,document_date:reading.date,supplier_id:supplier,reading,receipt_draft:structuredClone(reading),payload:{}};
+ // Saved-record substitute for METRO 047/188; no live document is changed.
+ http.suppliers[0].name='METRO — fournisseur fictif';reading.number='047/188';doc.document_number=reading.number;
+ Object.assign(reading.lines[0],{supplier_reference:'3119930',description:'Orangettes — produit fictif',quantity:'1',unit:'',pack_unit:'',pack_quantity:'',unit_price:'4,150',currency:'EUR',basis:'',uncertain_fields:['unit']});
+ Object.assign(reading.lines[1],{unit_price:'',line_total:'4,50'});doc.receipt_draft=structuredClone(reading);
  http.docs.set(id,doc);http.files.set(fid,file);http.objects.set(file.path,image);
  await page.evaluate(async id=>{await stopflowReceiptReading.resume(id)},id);await idle();
  const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right}};
@@ -21,6 +25,24 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   await page.setViewportSize({width,height:width===375?812:844});await settle();
   await page.locator('.sf110-sheet').evaluate(n=>n.scrollTop=0);await settle();
   a.equal(await page.locator('.sf110-product-row').count(),29);
+  const topButtons=page.locator('.sf110-context>[data-receipt]');
+  a.deepEqual(await topButtons.allInnerTexts(),['‹','Fournisseur','Bon']);
+  const header=await page.locator('.sf110-context').evaluate(n=>{const b=[...n.querySelectorAll(':scope>[data-receipt]')].map(e=>e.getBoundingClientRect()),h=n.querySelector('h2').getBoundingClientRect(),p=n.querySelector('.sf124-receipt-heading p'),r=p.getBoundingClientRect();return {title:{h:h.height,y:h.y,margin:getComputedStyle(n.querySelector('h2')).margin},paragraph:{h:r.height,y:r.y,margin:getComputedStyle(p).margin},buttons:b.map(x=>({x:x.x,y:x.y,w:x.width,h:x.height})),sameRow:b.every(x=>Math.abs(x.y-b[0].y)<1&&x.width>=44&&x.height>=44),titleBelow:h.top>=b[0].bottom,infoBelow:r.top>=h.bottom,infoSingleLine:r.height<=18,info:p.innerText,height:n.getBoundingClientRect().height}});
+  a(header.sameRow&&header.titleBelow&&header.infoBelow&&header.infoSingleLine&&header.height<=112,'EN_TETE_SMARTPHONE_COMPACT_'+JSON.stringify(header));a(header.info.includes('047/188')&&header.info.includes('07/12/2026'));
+  const first=page.locator('[data-guide-line="0"]');
+  const facts=(await first.locator('.sf116-secondary [data-field=supplier_reference],.sf124-quantity,.sf116-secondary [data-field=unit_price]').allInnerTexts()).join(' ').replace(/\s+/g,' ').trim();
+  a.equal(facts,'Réf. 3119930 · Qté 1 · 4,15 €');
+  a((await page.locator('[data-guide-line="1"] [data-field=unit_price]').innerText()).includes('Prix à vérifier'));
+  a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[0].unit_price),'4,150');a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[0].unit),'');
+  if(width===375){
+   const revision=doc.revision;await page.locator('.sf110-context>[data-receipt=guide-home]').tap();await page.locator('.sf110-lobby').waitFor();a.equal(doc.revision,revision);
+   await page.evaluate(async id=>{await stopflowReceiptReading.resume(id)},id);await idle();await settle();
+   await page.locator('.sf110-context>[data-receipt=original]').tap();await page.locator('[data-original-viewer]').waitFor();await page.locator('[data-original-close]').tap();await settle();
+   a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[0].unit_price),'4,150');
+   const options=page.locator('.sf119-options');await options.locator('summary').tap();a(await options.locator('[data-receipt=ai-scan]').isVisible());await options.locator('summary').tap();await settle();
+  }
+  checks.push(engine.toUpperCase()+'_'+width+'_EN_TETE_TROIS_COMMANDES_PRIX_LU_SANS_UNITE_REPRISE_ORIGINAL_OPTIONS');
+
   const layout=await diag();sizes.push(layout);a(layout.filters.bottom<=layout.first.y,'COMPTEURS_PREMIER_PRODUIT');a(layout.first.bottom<=layout.sheet.bottom,'PREMIER_PRODUIT_COMPLET');a(layout.documentScroll<=layout.height+1,'PAS_DE_DEFILEMENT_PAGE');a(layout.footer.h<=60,'BARRE_COURTE');
   a.equal(await page.locator('[data-receipt=guide-save]').innerText(),'Brouillon');a.equal(await page.locator('[data-receipt=control-finish]').innerText(),'Terminer la réception');
   const horizontal=await page.locator('.sf118-control-actions .btn').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);const rects=[],walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const t=walker.currentNode;if(!t.textContent.trim()||!t.parentElement.getClientRects().length)continue;const textRange=document.createRange();textRange.selectNodeContents(t);rects.push(...[...textRange.getClientRects()].filter(x=>x.width&&x.height));}return r.height>=44&&rects.every(x=>x.left>=r.left-1&&x.right<=r.right+1&&x.top>=r.top-1&&x.bottom<=r.bottom+1)&&Math.max(...rects.map(x=>x.top))-Math.min(...rects.map(x=>x.top))<2}));a(horizontal,'TEXTES_BOUTONS_HORIZONTAUX');
@@ -54,6 +76,14 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
  await page.locator('[data-receipt=guide-save]').tap();await page.locator('.sf110-lobby').waitFor();await page.locator('[data-receipt=open-document][data-id="'+id+'"]').tap();await idle();await settle();a.equal(doc.reading.lines.length,29);a.equal(doc.reading.lines[0].temperature,'3,5');a.equal(doc.reading.lines[14].temperature,'-18');a.equal(String(doc.reading.lines[28].temperature),'0');a.equal(doc.reading.lines[28].packaging_intact,'no');a.equal(aiCount(),0);checks.push('BROUILLON_29_LIGNES_REOUVERT_MESURES_EMBALLAGE_REMARQUES_PHOTO_CONSERVES_SANS_SCAN');
  await page.setViewportSize({width:1024,height:768});await settle();await page.locator('.sf110-sheet').evaluate(n=>n.scrollTop=0);await settle();
  const tablet=await page.locator('.sf110-line-summary').first().evaluate(n=>({columns:getComputedStyle(n).gridTemplateColumns.split(' ').length,name:getComputedStyle(n.querySelector('strong')).fontSize,display:getComputedStyle(n.querySelector('.sf123-catalogue-label')).display}));a.equal(tablet.columns,3);a.equal(tablet.name,'14px');a.notEqual(tablet.display,'none');a.equal(await page.locator('[data-receipt=guide-save]').innerText(),'Garder en brouillon');await shot('PHONE-TABLETTE-PRESERVEE');checks.push('TABLETTE_1024_768_GRILLE_ET_COMMANDES_CONSERVEES');
+ for(const viewport of [{width:834,height:1112},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);await settle();
+  a.deepEqual(await page.locator('.sf110-context>[data-receipt]').allInnerTexts(),['‹ Réception marchandises','Voir le fournisseur','▧ Voir le bon']);
+  a.equal(await page.locator('.sf110-context').evaluate(n=>getComputedStyle(n).display),'flex');
+  a.equal(await page.locator('[data-guide-line="0"] [data-field=unit_price]').innerText(),'À vérifier');
+  a.equal(await page.locator('[data-guide-line="0"] [data-field=supplier_reference]').innerText(),'3119930');
+ }
+ checks.push('TABLETTE_834_PORTRAIT_ORDINATEUR_1440_EN_TETE_ET_PRIX_LEGACY_INCHANGES');
  // Completed controls have different labels: never force them into the draft's short bar.
  doc.receipt_state='complete';doc.phase='received';await page.setViewportSize({width:375,height:812});await page.evaluate(async id=>{stopflowReceiptReading.enter();await stopflowReceiptReading.resume(id)},id);await idle();await settle();
  a.equal(await page.locator('.sf118-control-actions [data-receipt=control-finish]').count(),0);a.equal(await page.locator('.sf118-control-actions [data-receipt=control-correct]').count(),1);

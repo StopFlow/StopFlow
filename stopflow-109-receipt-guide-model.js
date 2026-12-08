@@ -34,6 +34,21 @@ function displayPrice(line){
  const rawUnit=String(line.pack_unit||line.unit||'').trim(),unit=rawUnit.toLowerCase()==='l'?'L':rawUnit,pack=num(line.pack_quantity),denominator=unit?'/'+(pack!==null&&pack!==1?pack.toLocaleString('fr-BE')+' ':'')+unit:'';
  return {text:money+currency+denominator+(['HT','TTC'].includes(line.basis)?' '+line.basis:''),uncertain};
 }
+// Phone display only: readable unit prices survive an uncertain billing unit.
+// This neither derives a price from a line total nor authorizes a catalogue comparison.
+function phonePrice(line){
+ const raw=String(line.unit_price??'').trim(),value=num(raw.replace(/\s*(?:€|EUR)\s*$/i,''));
+ if(value===null)return {text:'Prix à vérifier',uncertain:true};
+ const unresolved=(line.uncertain_fields||[]).filter(k=>!(line.corrected_fields||[]).includes(k));
+ const money=value.toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:4});
+ const currency=line.currency==='EUR'||/(?:€|EUR)\s*$/i.test(raw)?' €':line.currency?' '+line.currency:'';
+ if(unresolved.includes('unit_price'))return {text:money+currency+' · À vérifier',uncertain:true};
+ const units={kg:'kg',kilo:'kg',kilos:'kg',kilogramme:'kg',kilogrammes:'kg',g:'g',l:'L',litre:'L',litres:'L',ml:'mL',cl:'cL',piece:'pièce',pieces:'pièce','pièce':'pièce','pièces':'pièce',pc:'pièce',pce:'pièce',bouteille:'bouteille',bouteilles:'bouteille'};
+ const unit=units[String(line.pack_unit||line.unit||'').trim().toLowerCase()],pack=num(line.pack_quantity);
+ const suffix=unit&&!unresolved.some(k=>['unit','pack_unit','pack_quantity'].includes(k))?'/'+(pack!==null&&pack!==1?pack.toLocaleString('fr-BE')+' ':'')+unit:'';
+ const basis=['HT','TTC'].includes(line.basis)&&!unresolved.includes('basis')?' '+line.basis:'';
+ return {text:money+currency+suffix+basis,uncertain:unresolved.includes('currency')};
+}
 function displayDate(value){
  const s=String(value||'');if(!s)return 'Date à vérifier';
  const date=new Date(/^\d{4}-\d{2}-\d{2}$/.test(s)?s+'T12:00:00Z':s);
@@ -48,5 +63,5 @@ function compare(line,offer,history,document){
  const previous=compatible[0];if(previous&&previous.price_date===document.date)return {ok:false,reason:'Prix du même jour : ordre des confirmations non disponible pour établir un prix antérieur.'};if(previous&&new Set(compatible.filter(h=>h.price_date===previous.price_date).map(h=>h.comparable)).size>1)return {ok:false,reason:'Plusieurs prix confirmés différents à la même date : comparaison ambiguë.'};
  return previous?{ok:true,current,previous:Math.round(previous.comparable*10000)/10000,difference:Math.round((current-previous.comparable)*10000)/10000,date:previous.price_date,unit,pack,basis:line.basis,currency:'EUR'}:{ok:false,reason:'Aucun prix antérieur confirmé avec une unité, un conditionnement et une base HT/TTC compatibles.'};
 }
-return {fields,snapshot,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,displayDate};
+return {fields,snapshot,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,phonePrice,displayDate};
 });
