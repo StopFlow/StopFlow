@@ -9,7 +9,7 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
  // Saved-record substitute for METRO 047/188; no live document is changed.
  http.suppliers[0].name='METRO — fournisseur fictif';reading.number='047/188';doc.document_number=reading.number;
  Object.assign(reading.lines[0],{supplier_reference:'3119930',description:'Orangettes — produit fictif',quantity:'1',unit:'',pack_unit:'',pack_quantity:'',unit_price:'4,150',currency:'EUR',basis:'',uncertain_fields:['unit']});
- Object.assign(reading.lines[1],{unit_price:'',line_total:'4,50'});doc.receipt_draft=structuredClone(reading);
+ Object.assign(reading.lines[1],{description:'Produit fictif sans catégorie confirmée',temperature_category:'unknown',temperature_relevant:false,unit_price:'',line_total:'4,50'});doc.receipt_draft=structuredClone(reading);
  http.docs.set(id,doc);http.files.set(fid,file);http.objects.set(file.path,image);
  await page.evaluate(async id=>{await stopflowReceiptReading.resume(id)},id);await idle();
  const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right}};
@@ -42,6 +42,12 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
    const options=page.locator('.sf119-options');await options.locator('summary').tap();a(await options.locator('[data-receipt=ai-scan]').isVisible());await options.locator('summary').tap();await settle();
   }
   checks.push(engine.toUpperCase()+'_'+width+'_EN_TETE_TROIS_COMMANDES_PRIX_LU_SANS_UNITE_REPRISE_ORIGINAL_OPTIONS');
+  const required=first.locator('.sf116-measure>[data-receipt=sheet-temperature]'),optional=page.locator('[data-guide-line="1"] .sf116-measure>[data-receipt=sheet-temperature]');
+  a.equal(await required.getAttribute('data-temperature-pending'),width===375?'true':'false');
+  a.equal(await optional.getAttribute('data-temperature-pending'),'false');
+  if(width===375){a((await required.innerText()).includes('Température à saisir'));a.equal(await required.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(23, 92, 206)');}
+  a.notEqual(await optional.evaluate(n=>getComputedStyle(n).borderTopColor),'rgb(23, 92, 206)');
+
 
   const layout=await diag();sizes.push(layout);a(layout.filters.bottom<=layout.first.y,'COMPTEURS_PREMIER_PRODUIT');a(layout.first.bottom<=layout.sheet.bottom,'PREMIER_PRODUIT_COMPLET');a(layout.documentScroll<=layout.height+1,'PAS_DE_DEFILEMENT_PAGE');a(layout.footer.h<=60,'BARRE_COURTE');
   a.equal(await page.locator('[data-receipt=guide-save]').innerText(),'Brouillon');a.equal(await page.locator('[data-receipt=control-finish]').innerText(),'Terminer la réception');
@@ -63,9 +69,15 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
    await page.locator('[data-receipt=temperature-ok]').tap();await stable(i,y);a.equal(await page.locator('.sf111-keypad').count(),0,'PAVE_FERME_SANS_REOUVERTURE_PAR_CLIC_RETARDE');
    a.equal(await page.evaluate(i=>String(stopflowReceipts.state.data.lines[i].temperature),i),value);
    await row.locator('.sf116-packaging label:has(input[value=yes])').tap();await stable(i,y);
+   a.equal(await row.locator('.sf116-measure>[data-receipt=sheet-temperature]').getAttribute('data-temperature-pending'),'false');
+   a((await row.locator('.sf110-status').innerText()).includes('✓ Contrôlé'));
+   a.equal(await row.locator('.sf110-product strong').evaluate(n=>getComputedStyle(n).color),'rgb(23, 100, 60)');
+
    await row.locator('.sf116-packaging label:has(input[value=no])').tap();await stable(i,y);
+   a(await row.locator('.sf125-damaged').isVisible());a.equal(await row.locator('.sf125-damaged').innerText(),'✕ Emballage non conforme');if(!await page.evaluate(i=>stopflowReceipts.state.data.lines[i].observations,i))a(!(await row.locator('.sf110-status').innerText()).startsWith('✓ Contrôlé'));
    const note=row.locator('.sf117-observation input');await note.fill('Emballage de test à vérifier');await stable(i,y);await note.blur();
    a.equal(await page.evaluate(i=>stopflowReceipts.state.data.lines[i].observations,i),'Emballage de test à vérifier');
+   a((await row.locator('.sf110-status').innerText()).includes('✓ Contrôlé'));a(await row.locator('.sf125-damaged').isVisible());
   }
   // A genuinely empty temperature has not become 0 while another row accepted 0.
   a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[1].temperature),'');
@@ -74,6 +86,7 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   await show(28);await shot('PHONE-'+width+'-CONTROLES-SAISIS');checks.push(engine.toUpperCase()+'_'+width+'_29_PRODUITS_UN_SCROLL_COMPTEURS_BARRE_HORIZONTALE_POSITION_TEMPERATURE_OUI_NON_REMARQUE');
  }
  await page.locator('[data-receipt=guide-save]').tap();await page.locator('.sf110-lobby').waitFor();await page.locator('[data-receipt=open-document][data-id="'+id+'"]').tap();await idle();await settle();a.equal(doc.reading.lines.length,29);a.equal(doc.reading.lines[0].temperature,'3,5');a.equal(doc.reading.lines[14].temperature,'-18');a.equal(String(doc.reading.lines[28].temperature),'0');a.equal(doc.reading.lines[28].packaging_intact,'no');a.equal(aiCount(),0);checks.push('BROUILLON_29_LIGNES_REOUVERT_MESURES_EMBALLAGE_REMARQUES_PHOTO_CONSERVES_SANS_SCAN');
+ checks.push('REQUIS_BLEU_FACULTATIF_NEUTRE_NOM_VERT_EMBALLAGE_NON_CONFORME_POSITION_ET_REPRISE');
  await page.setViewportSize({width:1024,height:768});await settle();await page.locator('.sf110-sheet').evaluate(n=>n.scrollTop=0);await settle();
  const tablet=await page.locator('.sf110-line-summary').first().evaluate(n=>({columns:getComputedStyle(n).gridTemplateColumns.split(' ').length,name:getComputedStyle(n.querySelector('strong')).fontSize,display:getComputedStyle(n.querySelector('.sf123-catalogue-label')).display}));a.equal(tablet.columns,3);a.equal(tablet.name,'14px');a.notEqual(tablet.display,'none');a.equal(await page.locator('[data-receipt=guide-save]').innerText(),'Garder en brouillon');await shot('PHONE-TABLETTE-PRESERVEE');checks.push('TABLETTE_1024_768_GRILLE_ET_COMMANDES_CONSERVEES');
  for(const viewport of [{width:834,height:1112},{width:1440,height:900}]){

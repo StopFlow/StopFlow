@@ -5,6 +5,9 @@ const fields=['description','supplier_reference','quantity','unit','packaging_in
 const snapshot=l=>Object.fromEntries(fields.map(k=>[k,String(l[k]??'')]));
 // Readiness is derived from human inputs, including old drafts without per-row stamps.
 const numeric=v=>/^-?\d+(?:[.,]\d+)?$/.test(String(v??''));
+// The phone affordance and final readiness share this exact requirement.
+function temperatureRequired(l,context,supplier){return l.type==='product'&&!(l.incident_kind==='missing'&&l.quantity_diff&&String(l.received_quantity)==='0')&&Boolean(l.temperature_relevant||context&&Q.temperature(l,context,supplier)==='cold');}
+function temperaturePending(l,context,supplier){return temperatureRequired(l,context,supplier)&&!numeric(l.temperature);}
 function problem(l,context,supplier){
  if(l.type!=='product')return null;
  const absent=l.incident_kind==='missing'&&l.quantity_diff&&String(l.received_quantity)==='0';
@@ -14,7 +17,7 @@ function problem(l,context,supplier){
  if(!['yes','no'].includes(l.packaging_intact))return {field:'packaging_intact',label:'emballage à renseigner'};
  if(l.packaging_intact==='no'&&!String(l.observations||'').trim())return {field:'observations',label:'remarque sur l’emballage à renseigner'};
  if(l.quantity_diff?(!numeric(l.received_quantity)||Number(String(l.received_quantity).replace(',','.'))<0):(!numeric(l.quantity)||Number(String(l.quantity).replace(',','.'))<0))return {field:l.quantity_diff?'received_quantity':'quantity',label:l.quantity_diff?'quantité reçue à renseigner':'quantité du bon à vérifier'};
- if((l.temperature_relevant||context&&Q.temperature(l,context,supplier)==='cold')&&!numeric(l.temperature))return {field:'temperature',label:'température mesurée à renseigner'};
+ if(temperaturePending(l,context,supplier))return {field:'temperature',label:'température mesurée à renseigner'};
  return null;
 }
 const checked=(l,context,supplier)=>!problem(l,context,supplier);
@@ -63,5 +66,5 @@ function compare(line,offer,history,document){
  const previous=compatible[0];if(previous&&previous.price_date===document.date)return {ok:false,reason:'Prix du même jour : ordre des confirmations non disponible pour établir un prix antérieur.'};if(previous&&new Set(compatible.filter(h=>h.price_date===previous.price_date).map(h=>h.comparable)).size>1)return {ok:false,reason:'Plusieurs prix confirmés différents à la même date : comparaison ambiguë.'};
  return previous?{ok:true,current,previous:Math.round(previous.comparable*10000)/10000,difference:Math.round((current-previous.comparable)*10000)/10000,date:previous.price_date,unit,pack,basis:line.basis,currency:'EUR'}:{ok:false,reason:'Aucun prix antérieur confirmé avec une unité, un conditionnement et une base HT/TTC compatibles.'};
 }
-return {fields,snapshot,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,phonePrice,displayDate};
+return {fields,snapshot,temperatureRequired,temperaturePending,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,phonePrice,displayDate};
 });

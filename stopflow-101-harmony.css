@@ -273,3 +273,11 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
  #sf102Receipts .sf119-wide-control .sf115-reference-code{white-space:normal;overflow-wrap:anywhere;font-size:11px}
  #sf102Receipts .sf119-wide-control .sf124-quantity{font-size:11px;white-space:normal}
 }
+
+/* Phone progress is derived from the same rule as final control validation. */
+@media (max-width:600px) and (orientation:portrait){
+ #sf102Receipts .sf119-wide-control [data-temperature-pending="true"]{border:2px solid #175cce!important;background:#f0f6ff!important;color:#163f84!important}
+ #sf102Receipts .sf119-wide-control .sf125-checked .sf110-product strong{color:#17643c!important}
+ #sf102Receipts .sf119-wide-control .sf110-status.done{color:#17643c!important;font-weight:700}
+ #sf102Receipts .sf119-wide-control .sf125-damaged{display:block;color:#a8202b!important;font-size:11px;line-height:1.35;margin-top:3px;white-space:normal}
+}
