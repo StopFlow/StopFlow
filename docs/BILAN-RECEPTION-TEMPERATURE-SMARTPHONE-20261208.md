@@ -19,3 +19,5 @@ Les couleurs et le nouveau libellé sont limités au smartphone. Présentation t
 - Le build pilote conserve le contrôle Chromium du même scénario et ajoute le test de règle au contrôle de livraison.
 
 Auth, RPC et Storage simulés ; SDK et navigateur réels, gestionnaires API locaux. Aucun scan payant, aucune donnée du bon METRO réel modifiée. Essai physique iPhone/iPad non réalisé.
+
+Le premier build a refusé une assertion historique de receipt-kitchen-scenario : textContent concaténait le libellé masqué du smartphone à celui de la tablette. L’assertion contrôle désormais le texte des enfants visibles, avec les mêmes valeurs attendues (libellé, facultatif et mesure). Aucun contrôle supprimé et aucun code applicatif modifié pour ce correctif de test.
