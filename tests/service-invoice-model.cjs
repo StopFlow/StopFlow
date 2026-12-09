@@ -1,0 +1,2 @@
+'use strict';const a=require('node:assert/strict'),M=require('../stopflow-093-service-model.js');
+a.equal(M.invoiceState({}),'onsite');a.equal(M.invoiceState({invoice_payment:false,restomax_client_ready:true}),'onsite');a.equal(M.invoiceState({invoice_payment:true,restomax_client_ready:false}),'pending');a.equal(M.invoiceState({invoice_payment:true,restomax_client_ready:true}),'ready');a.equal(M.invoiceState({invoice_payment:'true',restomax_client_ready:'true'}),'onsite');console.log(JSON.stringify({resultat:'PASS',controles:5,statut:'FICHE_CLIENT_JAMAIS_PAIEMENT'}));

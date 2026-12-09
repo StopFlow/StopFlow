@@ -1,0 +1,12 @@
+{
+  "project_ref": "mmrdpyhoawwoplbzqwag",
+  "base_commit": "6f95346572dfe4a3f1fa40055ac4e76340852f52",
+  "sql": "supabase/migrations/20261209142655_reservations_invoice_indicators.sql",
+  "sql_sha256": "8da3a6ec2fb670ecf5aff9706158835bba77337102f7e13f34de32fe463721ae",
+  "prior_confirm_md5": "9ebefe1ac502c30669a6565aa611c393",
+  "expected_confirm_md5": "c61cc875d7dce4b40f1901b6f2752e60",
+  "qualification": "POSTGRESQL17_JETABLE_23_CONTROLES",
+  "new_account_rights": false,
+  "applied_migration_version": "20261209142655",
+  "applied_migration_name": "reservations_invoice_indicators_20261209"
+}
