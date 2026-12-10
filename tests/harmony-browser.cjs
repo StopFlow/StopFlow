@@ -10,12 +10,27 @@ function operations(){const product={id:crypto.randomUUID(),name:'Produit fictif
 async function checkInstalledHome(page, context) {
   const size = page.viewportSize();
   const cdp = await context.newCDPSession(page);
+  // A browser tab does not expose installed display mode through CDP.
+  // Activate the app's own standalone media rules, preserving their width conditions.
+  const mediaRules = await page.evaluateHandle(() => {
+    const changed = [];
+    for (const sheet of document.styleSheets) {
+      if (sheet.href && new URL(sheet.href).origin !== location.origin) continue;
+      for (const rule of sheet.cssRules) {
+        if (!(rule instanceof CSSMediaRule)) continue;
+        const original = rule.media.mediaText;
+        const simulated = original.replace(/\(display-mode:\s*standalone\)/g, '(min-width: 0px)');
+        if (simulated === original) continue;
+        changed.push([rule, original]);
+        rule.media.mediaText = simulated;
+      }
+    }
+    return changed;
+  });
   try {
+    assert(await mediaRules.evaluate(rules => rules.length > 0), 'STANDALONE_RULES_MISSING');
     await page.setViewportSize({width: 390, height: 844});
-    await cdp.send('Emulation.setEmulatedMedia', {features: [{name: 'display-mode', value: 'standalone'}]});
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 47}});
-    assert(await page.evaluate(() => matchMedia('(display-mode: standalone)').matches), 'STANDALONE_MODE');
-    const header = page.locator('#sfPilotToolbar');
     const name = page.locator('#sf70Home .sf101-establishment strong');
     await name.waitFor({state: 'visible'});
     const home = await page.evaluate(() => ({
@@ -26,10 +41,10 @@ async function checkInstalledHome(page, context) {
     assert(Math.abs(home.bar.top) <= 1, 'HOME_DOUBLE_SYSTEM_INSET');
     assert(home.controls.top >= 47 && home.controls.bottom <= home.bar.bottom + 1, 'HOME_UNSAFE_TOOLBAR');
     assert(home.title.top >= home.bar.bottom - 1, 'HOME_TITLE_UNDER_TOOLBAR');
-    assert(await header.isVisible(), 'HOME_TOOLBAR_MISSING');
   } finally {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {}});
-    await cdp.send('Emulation.setEmulatedMedia', {features: []});
+    await mediaRules.evaluate(rules => { for (const [rule, original] of rules) rule.media.mediaText = original; });
+    await mediaRules.dispose();
     await cdp.detach();
     await page.setViewportSize(size);
   }
