@@ -56,6 +56,16 @@ body.sf101-harmony #sf93Service .sf93-note{width:44px;min-height:44px}
 @media(max-width:850px){.sf101-sync{display:none}.sf101-quick>div{grid-template-columns:repeat(2,minmax(0,1fr))}.sf100-filters{grid-template-columns:1fr 1fr}.sf100-filters label:first-child{grid-column:1/-1}body.sf101-harmony .sf101-general-group .sf70-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:740px){body.sf101-harmony #app>.main{padding:0 10px 14px!important}body.sf101-harmony #sfPilotToolbar{margin:0 -10px 10px;padding:6px 8px;gap:5px;flex-wrap:wrap}body.sf101-harmony #sfPilotToolbar>strong{font-size:14px}.sf101-header-title{font-size:16px}body.sf101-harmony #sfPilotToolbar .sfPilotBack{order:5;width:100%;justify-content:flex-start}body.sf101-harmony #sfPilotToolbar .sfPilotHome span{display:none}body.sf101-harmony #sfPilotToolbar .sfPilotHome{min-width:44px;padding:8px!important}body.sf101-harmony #sf70Home .sf70-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}body.sf101-harmony #sf70Home [data-sf70-card^="zone:"]{grid-column:auto;min-height:140px;padding:13px}body.sf101-harmony #sf70Home [data-sf70-card="zone:general"]{grid-column:1/-1}body.sf101-harmony .sf70-card-title{font-size:16px}.sf100-scroll{overflow:visible}.sf100-scroll table,.sf100-scroll tbody{display:block}.sf100-scroll thead{display:none}.sf100-scroll tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dae5f0;margin:10px 0;padding:8px;border-radius:10px;gap:6px}.sf100-scroll td,.sf100-scroll th{width:auto!important;border:0;padding:3px}.sf100-scroll th:first-child{grid-column:1/-1}.sf100-scroll td:nth-child(3){grid-column:1/-1}.sf100-scroll td:nth-child(3):before{content:'Stock constaté';display:block;font-size:12px}.sf100-scroll td:nth-child(4):before{content:'Stock souhaité';display:block;font-size:12px}.sf100-scroll td:nth-child(5):before{content:'Besoin';display:block;font-size:12px}.sf101-two-fields{grid-template-columns:1fr}body.sf101-harmony #sf93Service .sf93-layout{grid-template-columns:minmax(0,1fr)}body.sf101-harmony .sf101-general-group .sf70-card-grid{grid-template-columns:minmax(0,1fr)}}
 @media(display-mode:standalone){body.sf101-harmony #app{padding-top:max(env(safe-area-inset-top,0px),24px)}}
+@media (display-mode: standalone) and (max-width: 740px) {
+  /* The home toolbar owns the system inset, so its full height participates in layout. */
+  body.sf101-harmony #app:has(#sf70Home:not(.hidden)) {
+    padding-top: 0;
+  }
+  body.sf101-harmony #app:has(#sf70Home:not(.hidden)) #sfPilotToolbar {
+    top: 0;
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  }
+}
 body.sf101-harmony #sfPilotToolbar>strong{font-size:24px;letter-spacing:-.03em;padding-right:12px;border-right:1px solid #c4d7ed}
 .sf101-header-title{font-size:23px}.sf101-establishment strong{display:block;color:#142c50;font-size:23px;margin:0 0 5px}.sf101-establishment span{display:block;font-size:14px}.sf101-quick{padding:14px 16px;border-radius:14px;background:#f1f7ff}.sf101-quick h2{font-size:17px;margin:0 0 12px}
 body.sf101-harmony #sf70Home [data-sf70-card^="zone:"]{min-height:158px}
