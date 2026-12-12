@@ -25,6 +25,7 @@ def main():
   ddl+="CREATE FUNCTION public.pilot_operations(text,uuid,jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$DECLARE s public.suppliers;BEGIN IF EXISTS(SELECT FROM jsonb_object_keys($3->'contact_details') k WHERE k NOT IN ('email','phone','address','vat_number','contact_name')) THEN RAISE EXCEPTION 'SUPPLIER_CONTACT_FIELDS';END IF;INSERT INTO public.suppliers(id,name,code,department) VALUES(($3->>'id')::uuid,$3->>'name','p-'||($3->>'id'),$3->>'department') RETURNING * INTO s;INSERT INTO public.pilot_supplier_departments(supplier_id,department) VALUES(s.id,$3->>'department');RETURN to_jsonb(s);END$$;"
   for f in c['functions']:ddl+=f['definition']+';'
   sql(ddl);stage='MIGRATION';sql('BEGIN;SET LOCAL ROLE postgres;'+(ROOT/'supabase/pilot/receipt-central-catalogue.sql').read_text()+'COMMIT;');check('migration_role_non_superutilisateur',sql("SELECT NOT rolsuper FROM pg_roles WHERE rolname='postgres'")=='t')
+  sql('BEGIN;SET LOCAL ROLE postgres;'+(ROOT/'supabase/pilot/receipt-internal-references.sql').read_text()+'COMMIT;')
   actor=str(uuid.uuid4());did=str(uuid.uuid4());cid=str(uuid.uuid4());line=str(uuid.uuid4());vendor='Fournisseur synthétique'
   def make(date='2026-11-19',ref='00189AB',price='6.680',state='complete',name=vendor):
    d,ct,l=str(uuid.uuid4()),str(uuid.uuid4()),str(uuid.uuid4());lines=[dict(source_line_id=l,type='product',department='cuisine',supplier_reference=ref,description='Sac de frites fictif 2.5 kg',unit='Pièce',quantity='2',unit_price=price,basis='',currency='EUR',uncertain_fields=[])];read=dict(supplier_candidate=name,date=date,lines=lines)
@@ -45,6 +46,21 @@ def main():
   concurrent_doc=make(ref='CONCURRENT')
   with concurrent.futures.ThreadPoolExecutor(2) as pool:out=list(pool.map(lambda _:sync(concurrent_doc),range(2)))
   check('deux_transactions_une_reference_un_prix',sum(x['products'] for x in out)==1 and sum(x['prices'] for x in out)==1);check('un_point_par_bon',sql('SELECT count(*) FROM public.pilot_price_history WHERE document_id='+q(concurrent_doc))=='1');check('role_anonyme_pas_execute',sql("SELECT has_function_privilege('anon','public.pilot_receipt_catalogue(text,uuid,jsonb)','execute')")=='f')
+  # A printed reference anywhere rules out assigning invented codes on individual gaps.
+  def scanned(items):
+   tmp=make(name='Verger synthétique')
+   rows=[dict(type='product',source_file_id=str(uuid.uuid4()),source_line_id=str(uuid.uuid4()),description=desc,supplier_reference=ref,unit=unit,quantity='1',received_quantity='1',unit_price='4.50',currency='EUR',uncertain_fields=[] if ref else ['supplier_reference']) for desc,ref,unit in items]
+   data=q(json.dumps(rows))+'::jsonb'
+   sql("UPDATE public.pilot_trade_documents SET reading=jsonb_set(reading,'{lines}',"+data+') WHERE id='+q(tmp)+";UPDATE public.pilot_receipt_control_versions SET snapshot=jsonb_set(snapshot,'{control,lines}',"+data+') WHERE document_id='+q(tmp))
+   return tmp
+  blank=[('Carottes','',''),('Offre Achetez Plus Payez Moins','','piece'),('Poireaux','','kg')]
+  fruit=scanned(blank);stat=sync(fruit)
+  check('deux_internes_sans_promo_prix_sur_kg_seul',stat['products']==2 and stat['prices']==1 and stat['review']==1)
+  check('nouvelle_lecture_reutilise_les_codes',sync(scanned(blank))['products']==0)
+  check('sequence_et_identite',sql("SELECT string_agg(supplier_reference,',' ORDER BY supplier_reference) FROM public.pilot_product_offers WHERE characteristics->>'reference_origin'='internal'")=='VER-01,VER-02')
+  mixed=sync(scanned([('Carottes','0123','4'),('Poireaux','','kg')]))
+  check('unite_numerique_sans_prix_et_aucun_code_sur_trou',mixed['products']==1 and mixed['prices']==0 and mixed['review']==1)
+  check('controle_non_reecrit',sql("SELECT snapshot->'control'->'lines'->0->>'supplier_reference'='' FROM public.pilot_receipt_control_versions WHERE document_id="+q(fruit))=='t')
   # Validate the actual finalize branch without altering its source or privileges.
   sql("CREATE SCHEMA storage AUTHORIZATION postgres;CREATE TABLE storage.objects(bucket_id text,name text);ALTER TABLE storage.objects OWNER TO postgres;ALTER TABLE public.pilot_document_files ADD COLUMN document_id uuid,ADD COLUMN purpose text,ADD COLUMN path text;CREATE FUNCTION private.can_read_catalog_department(text) RETURNS boolean LANGUAGE sql AS $$SELECT $1='cuisine'$$;")
   finaldoc=make(ref='FINALIZE');sql("UPDATE public.pilot_trade_documents SET receipt_state='pdf_pending' WHERE id="+q(finaldoc)+";UPDATE public.pilot_receipt_control_versions SET status='pending' WHERE document_id="+q(finaldoc)+";INSERT INTO public.pilot_document_files(id,document_id,purpose,path) SELECT pdf_file_id,document_id,'control_pdf','fixture-pdf' FROM public.pilot_receipt_control_versions WHERE document_id="+q(finaldoc)+";INSERT INTO storage.objects VALUES('pilot-receipts-private','fixture-pdf');")

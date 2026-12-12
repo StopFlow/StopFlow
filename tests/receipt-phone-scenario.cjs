@@ -10,6 +10,10 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
  http.suppliers[0].name='METRO — fournisseur fictif';reading.number='047/188';doc.document_number=reading.number;
  Object.assign(reading.lines[0],{supplier_reference:'3119930',description:'Orangettes — produit fictif',quantity:'1',unit:'',pack_unit:'',pack_quantity:'',unit_price:'4,150',currency:'EUR',basis:'',uncertain_fields:['unit']});
  Object.assign(reading.lines[1],{description:'Produit fictif sans catégorie confirmée',temperature_category:'unknown',temperature_relevant:false,unit_price:'',line_total:'4,50'});doc.receipt_draft=structuredClone(reading);
+ // The old mobile draft includes an offer with a previous packaging tap.
+ reading.lines[2].unit='5';
+ reading.lines.splice(9,0,{...reading.lines[1],source_line_id:uid(),description:'Offre Achetez Plus Payez Moins',supplier_reference:'',quantity:'',unit:'',packaging_intact:'yes'});
+ doc.receipt_draft=structuredClone(reading);
  http.docs.set(id,doc);http.files.set(fid,file);http.objects.set(file.path,image);
  await page.evaluate(async id=>{await stopflowReceiptReading.resume(id)},id);await idle();
  const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom,right:r.right}};
@@ -25,6 +29,8 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   await page.setViewportSize({width,height:width===375?812:844});await settle();
   await page.locator('.sf110-sheet').evaluate(n=>n.scrollTop=0);await settle();
   a.equal(await page.locator('.sf110-product-row').count(),29);
+  a.equal(await page.evaluate(()=>stopflowReceipts.state.data.excluded_lines.filter(l=>l.description==='Offre Achetez Plus Payez Moins').length),1);
+  a.equal((await page.locator('[data-guide-line="2"] .sf124-quantity').innerText()).trim(),'· Qté 2');
   const topButtons=page.locator('.sf110-context>[data-receipt]');
   a.deepEqual(await topButtons.allInnerTexts(),['‹','Fournisseur','Bon']);
   const header=await page.locator('.sf110-context').evaluate(n=>{const b=[...n.querySelectorAll(':scope>[data-receipt]')].map(e=>e.getBoundingClientRect()),h=n.querySelector('h2').getBoundingClientRect(),p=n.querySelector('.sf124-receipt-heading p'),r=p.getBoundingClientRect();return {title:{h:h.height,y:h.y,margin:getComputedStyle(n.querySelector('h2')).margin},paragraph:{h:r.height,y:r.y,margin:getComputedStyle(p).margin},buttons:b.map(x=>({x:x.x,y:x.y,w:x.width,h:x.height})),sameRow:b.every(x=>Math.abs(x.y-b[0].y)<1&&x.width>=44&&x.height>=44),titleBelow:h.top>=b[0].bottom,infoBelow:r.top>=h.bottom,infoSingleLine:r.height<=18,info:p.innerText,height:n.getBoundingClientRect().height}});
@@ -53,6 +59,34 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   a.equal(await page.locator('[data-receipt=guide-save]').innerText(),'Brouillon');a.equal(await page.locator('[data-receipt=control-finish]').innerText(),'Terminer la réception');
   const horizontal=await page.locator('.sf118-control-actions .btn').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);const rects=[],walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const t=walker.currentNode;if(!t.textContent.trim()||!t.parentElement.getClientRects().length)continue;const textRange=document.createRange();textRange.selectNodeContents(t);rects.push(...[...textRange.getClientRects()].filter(x=>x.width&&x.height));}return r.height>=44&&rects.every(x=>x.left>=r.left-1&&x.right<=r.right+1&&x.top>=r.top-1&&x.bottom<=r.bottom+1)&&Math.max(...rects.map(x=>x.top))-Math.min(...rects.map(x=>x.top))<2}));a(horizontal,'TEXTES_BOUTONS_HORIZONTAUX');
   const overflow=await page.evaluate(()=>[...document.querySelectorAll('#sf102Receipts .sf119-wide-control,#sf102Receipts .sf110-footer')].some(n=>n.getBoundingClientRect().right>innerWidth+.5||n.scrollWidth>n.clientWidth+1));a(!overflow,'PAS_DE_DEBORDEMENT_HORIZONTAL');
+  if(width===390&&engine==='chromium'){
+   const cdp=await page.context().newCDPSession(page);
+   const rules=await page.evaluateHandle(()=>{
+    const list=[];
+    for(const sheet of document.styleSheets){
+     if(sheet.href&&new URL(sheet.href).origin!==location.origin)continue;
+     for(const rule of sheet.cssRules){
+      if(!(rule instanceof CSSMediaRule))continue;
+      const before=rule.media.mediaText,after=before.replace(/\(display-mode:\s*standalone\)/g,'(min-width: 0px)');
+      if(before!==after){list.push([rule,before]);rule.media.mediaText=after;}
+     }
+    }
+    return list;
+   });
+   try{
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34}});await settle();await settle();
+    const inset=await page.evaluate(()=>{
+     const box=s=>document.querySelector(s).getBoundingClientRect();
+     const bar=box('#sfPilotToolbar'),nav=box('.sf110-context>[data-receipt=guide-home]');
+     return {top:bar.top,bar:bar.bottom,nav:nav.top,tools:box('#sfPilotToolbar [data-pilot-tools]').top};
+    });
+    a(Math.abs(inset.top)<=1&&inset.tools>=47&&inset.nav>=inset.bar-1,'EN_TETE_INSTALLE_'+JSON.stringify(inset));
+    checks.push('TELEPHONE_INSTALLE_SANS_DOUBLE_MARGE_NI_CHEVAUCHEMENT');
+   }finally{
+    await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{}});
+    await rules.evaluate(list=>{for(const [rule,before] of list)rule.media.mediaText=before;});await rules.dispose();await cdp.detach();await settle();await settle();
+   }
+  }
   await shot('PHONE-'+width+'-PREMIER-PRODUIT');
   // The same primary button changes action when the first missing field is shown.
   const layoutWithIssue=await page.locator('[data-control-primary]').evaluate(b=>{
