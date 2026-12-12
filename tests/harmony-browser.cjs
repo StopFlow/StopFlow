@@ -41,6 +41,41 @@ async function checkInstalledHome(page, context) {
     assert(Math.abs(home.bar.top) <= 1, 'HOME_DOUBLE_SYSTEM_INSET');
     assert(home.controls.top >= 47 && home.controls.bottom <= home.bar.bottom + 1, 'HOME_UNSAFE_TOOLBAR');
     assert(home.title.top >= home.bar.bottom - 1, 'HOME_TITLE_UNDER_TOOLBAR');
+    const settled = () => page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    for (const [width, height, top] of [[390, 844, 47], [402, 870, 59]]) {
+      await page.setViewportSize({width, height});
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top, bottom: 34}});
+      for (const zone of ['cuisine', 'salle', 'general']) {
+        if (width === 402) await page.evaluate(() => {
+          for (let n = document.querySelector('#sf70Home'); n; n = n.parentElement) n.scrollTop = 34;
+        });
+        await page.locator('#sf70Home [data-sf70-card="zone:' + zone + '"]').tap();
+        await page.locator('#sf70ZonePage [data-sf70-card]').first().waitFor({state: 'visible'});
+        await settled();
+        const layout = await page.evaluate(() => {
+          const box = n => n.getBoundingClientRect().toJSON();
+          return {
+            bar: box(document.querySelector('#sfPilotToolbar')),
+            tools: box(document.querySelector('#sfPilotToolbar [data-pilot-tools]')),
+            cards: [...document.querySelectorAll('#sf70ZonePage [data-sf70-card]')].slice(0, 2).map(box),
+            zone: window.stopflow070CardNavigation.runtime.currentZone
+          };
+        });
+        const label = zone + ' ' + width + 'px ' + JSON.stringify(layout);
+        assert.equal(layout.zone, zone);
+        assert(Math.abs(layout.bar.top) <= 1 && layout.tools.top >= top &&
+          layout.tools.bottom <= layout.bar.bottom + 1, 'MENU_SYSTEM_INSET ' + label);
+        assert(layout.cards.length === 2 && layout.cards.every(card =>
+          card.width > 0 && card.top >= layout.bar.bottom && card.bottom <= height - 34 &&
+          card.left >= -1 && card.right <= width + 1), 'MENU_CARDS_CLIPPED ' + label);
+        await page.locator('#sfPilotToolbar [data-pilot-action=home]').tap();
+        await name.waitFor({state: 'visible'});
+        await settled();
+        assert(await name.evaluate(n => n.getBoundingClientRect().top >=
+          document.querySelector('#sfPilotToolbar').getBoundingClientRect().bottom - 1), 'HOME_RETURN ' + label);
+      }
+    }
   } finally {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {}});
     await mediaRules.evaluate(rules => { for (const [rule, original] of rules) rule.media.mediaText = original; });
@@ -61,7 +96,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   if (engine === 'chromium' && profile === 'owner') {
     stage = 'ACCUEIL_TELEPHONE_INSTALLE';
     await checkInstalledHome(page, ctx);
-    checks.push(stage);
+    checks.push(stage, 'MENUS_TELEPHONE_INSTALLE_CUISINE_SALLE_GENERAL');
   }
   stage='PROFILE';if(profile!=='owner'){const dep=profile==='responsable'?'cuisine':profile;assert(await page.locator(`[data-sf70-card="zone:${dep}"]`).isVisible());if(profile!=='responsable')for(const other of ['cuisine','salle','nettoyage'].filter(d=>d!==dep))assert.equal(await page.locator(`[data-sf70-card="zone:${other}"]`).count(),0);if(dep==='nettoyage'){assert(await page.locator('[data-sf70-card="zone:nettoyage"]').isDisabled());checks.push('ENTRETIEN_EN_TRAVAUX_DONNEES_PRESERVEES');return;}await page.locator(`[data-sf70-card="zone:${dep}"]`).tap();await page.locator('[data-sf70-card="inventory.use"]').tap();await page.locator('[data-inv=start]').waitFor();await page.evaluate(d=>stopflowOperations.openLegacy(d),dep);await page.locator('[data-op=new-count]').tap();await page.locator('[data-op=select-product]').first().tap();await page.locator('[data-line=stock]').first().waitFor();assert.equal(await page.locator('[data-line=stock]').first().inputValue(),'');await page.setViewportSize({width:390,height:844});await shot('comptage-390');checks.push('PROFIL_DEPARTEMENT_ET_COMPTAGE_MOBILE');return;}
   stage='GENERAL';await page.locator('[data-sf70-card="zone:general"]').tap();assert.equal(await page.locator('#sf70ZonePage [data-sf70-card]').count(),11);await shot('general-1024');assert(await page.locator('[data-sf70-card=installation]').isVisible());checks.push('ONZE_FONCTIONS_GENERAL');
