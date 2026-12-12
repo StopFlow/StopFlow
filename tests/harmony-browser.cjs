@@ -50,7 +50,13 @@ async function checkInstalledHome(page, context) {
         if (width === 402) await page.evaluate(() => {
           for (let n = document.querySelector('#sf70Home'); n; n = n.parentElement) n.scrollTop = 34;
         });
-        await page.locator('#sf70Home [data-sf70-card="zone:' + zone + '"]').tap();
+        const entry = page.locator('#sf70Home [data-sf70-card="zone:' + zone + '"]');
+        await entry.scrollIntoViewIfNeeded();
+        await settled();
+        // A finger released during scrolling is deliberately ignored by the 220 ms mobile card guard.
+        await page.waitForFunction(() => Date.now() -
+          (window.stopflow070MobileCardTouch?.state?.recentScrollAt || 0) > 250);
+        await entry.tap();
         await page.locator('#sf70ZonePage [data-sf70-card]').first().waitFor({state: 'visible'});
         await settled();
         const layout = await page.evaluate(() => {
@@ -69,6 +75,8 @@ async function checkInstalledHome(page, context) {
         assert(layout.cards.length === 2 && layout.cards.every(card =>
           card.width > 0 && card.top >= layout.bar.bottom && card.bottom <= height - 34 &&
           card.left >= -1 && card.right <= width + 1), 'MENU_CARDS_CLIPPED ' + label);
+        console.log('PHONE_MENU_LAYOUT', zone, width, 'barBottom', layout.bar.bottom,
+          'cardTops', layout.cards.map(card => card.top).join(','));
         await page.locator('#sfPilotToolbar [data-pilot-action=home]').tap();
         await name.waitFor({state: 'visible'});
         await settled();
