@@ -34,7 +34,15 @@ function isContainer(l){
 }
 // Printed section/accounting labels are not articles, even when OCR prefixes '*'.
 const label=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^[^a-z0-9]+/,'').replace(/\s+/g,' ').trim();
+// Commercial messages are not delivered items. Keep the source in excluded_lines
+// on resume, including any previous inputs, without counting it as a control.
+function promotion(d){
+ const words=d.replace(/\+/g,' plus ').replace(/[−–—-]/g,' moins ').replace(/[^a-z0-9]+/g,' ').trim();
+ return /^(?:(?:offre|promo(?:tion)?|avantage|ht|achetez|prenez|achete|prend) )*plus (?:et )?pay(?:ez|er|e) moins(?: |$)/.test(words)||
+  /^(?:remise|reduction|rabais|ristourne|escompte|promotion|promo)(?:\s+(?:immediate?|sur facture|commerciale?|ht|ttc|fidelite|exceptionnelle?))?\s*(?:[:%€−–—+.,\d -]|eur)*$/.test(d);
+}
 function rowRole(l){const d=label(l.description);
+ if(!ref(l.supplier_reference)&&promotion(d))return 'accounting';
  if(/^(?:sous[ -]?total|total(?:\s+(?:ht|ttc|tva|net|a payer))?|reports?|a reporter|recapitulatif\s+tva)\b/.test(d)||/^(?:tva|base imposable)\s*(?:\d|%|$)/.test(d))return 'accounting';
  if(/^(?:articles?|produits?)\s+(?:manquants?|livres?)\s*[:.—-]?$/.test(d)||/^(?:reference|article)\s+description\b/.test(d))return 'heading';
  if(isContainer(l))return 'container';
@@ -42,8 +50,16 @@ function rowRole(l){const d=label(l.description);
 }
 function classify(data){
  const d=structuredClone(data),products=[],containers=[],byId=new Map(),missing=[],excluded=[...(d.excluded_lines||[])];
+ // Assess all pages together. A lost OCR reference alone must never discard
+ // a quantity, price, lot, operator correction or a manual line.
+ const referenced=(d.lines||[]).some(l=>ref(l.supplier_reference)&&rowRole(l)==='product');
  for(const source of [...(d.lines||[]),...(d.containers||[]).map(l=>({...l,source_section:'containers'})),...(d.missing_lines||[]).map(l=>({...l,source_section:'missing'}))]){
   const l=structuredClone(source),role=rowRole(l);
+  if(referenced&&role==='product'&&!ref(l.supplier_reference)&&(l.source_rows?.length||l.source_file_id)&&
+     !l.lots?.length&&!l.corrected_fields?.length&&!l.quantity_diff&&!l.physical_reviewed&&!l.product_id&&
+     !['quantity','unit','unit_price','line_total','received_quantity','temperature','packaging_intact','observations'].some(k=>ref(l[k]))){
+   excluded.push({...l,classification_reason:'unreferenced_text'});continue;
+  }
   if(l.lots?.length&&!l.corrected_fields?.includes('lots')){const suspect=l.lots.filter(v=>!/[0-9]/.test(v)||/\s/.test(String(v).replace(/^(?:n[°o]?\s*)?lot\s*[:#-]?\s*/i,'')));if(suspect.length){l.lots_review=[...new Set([...(l.lots_review||[]),...suspect])];l.lots=l.lots.filter(v=>!suspect.includes(v));l.uncertain_fields=[...new Set([...(l.uncertain_fields||[]),'lots'])];}}
   if(['accounting','heading'].includes(role)){excluded.push({...l,classification_reason:role});continue;}
   if(role==='missing'){if(!l.source_line_id||!missing.some(m=>m.source_line_id===l.source_line_id))missing.push(l);continue;}

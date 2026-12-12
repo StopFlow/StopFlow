@@ -12,4 +12,8 @@ for(const temperature of ['',null,undefined,'invalide'])a.equal(G.temperaturePen
 const cold={...base,temperature_category:'cold',temperature:'3,5'};a.equal(G.checked({...cold,packaging_intact:''},ctx,''),false);a.equal(G.checked({...cold,packaging_intact:'no'},ctx,''),false);a.equal(G.checked({...cold,packaging_intact:'no',observations:'Film déchiré — test'},ctx,''),true);groups++;
 agreement({...base,temperature_category:'cold',incident_kind:'missing',quantity_diff:true,received_quantity:'0'},false);groups++;
 const supplier='fiction',context={offers:[{supplier_id:supplier,supplier_reference:'001',product_id:'cold'}],products:[{id:'cold',category:'Froid'}]};const fromCatalogue={...base,supplier_reference:'001'};a.equal(G.temperatureRequired(fromCatalogue,context,supplier),true);a.equal(G.problem(fromCatalogue,context,supplier).field,'temperature');groups++;
+for(const description of ['Jus demi glace BQ 1L','Sauce demi-glace','DEMI‑GLACE','DemiGlace'])agreement({...base,description},false);
+for(const description of ['Glace vanille 5L','Demi-glace surgelée','Jus demi glace réfrigéré'])agreement({...base,description},true);
+agreement({...base,description:'Demi-glace',temperature_category:'cold'},true);
+a.equal(G.temperatureRequired({...fromCatalogue,description:'Demi-glace'},context,supplier),true);groups++;
 console.log(JSON.stringify({resultat:'PASS',groupes:groups,regle_commune:'CONTOUR_ET_VALIDATION',donnees:'FICTIVES'}));

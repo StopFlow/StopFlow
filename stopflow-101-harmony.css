@@ -57,10 +57,12 @@ body.sf101-harmony #sf93Service .sf93-note{width:44px;min-height:44px}
 @media(max-width:740px){body.sf101-harmony #app>.main{padding:0 10px 14px!important}body.sf101-harmony #sfPilotToolbar{margin:0 -10px 10px;padding:6px 8px;gap:5px;flex-wrap:wrap}body.sf101-harmony #sfPilotToolbar>strong{font-size:14px}.sf101-header-title{font-size:16px}body.sf101-harmony #sfPilotToolbar .sfPilotBack{order:5;width:100%;justify-content:flex-start}body.sf101-harmony #sfPilotToolbar .sfPilotHome span{display:none}body.sf101-harmony #sfPilotToolbar .sfPilotHome{min-width:44px;padding:8px!important}body.sf101-harmony #sf70Home .sf70-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}body.sf101-harmony #sf70Home [data-sf70-card^="zone:"]{grid-column:auto;min-height:140px;padding:13px}body.sf101-harmony #sf70Home [data-sf70-card="zone:general"]{grid-column:1/-1}body.sf101-harmony .sf70-card-title{font-size:16px}.sf100-scroll{overflow:visible}.sf100-scroll table,.sf100-scroll tbody{display:block}.sf100-scroll thead{display:none}.sf100-scroll tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid #dae5f0;margin:10px 0;padding:8px;border-radius:10px;gap:6px}.sf100-scroll td,.sf100-scroll th{width:auto!important;border:0;padding:3px}.sf100-scroll th:first-child{grid-column:1/-1}.sf100-scroll td:nth-child(3){grid-column:1/-1}.sf100-scroll td:nth-child(3):before{content:'Stock constaté';display:block;font-size:12px}.sf100-scroll td:nth-child(4):before{content:'Stock souhaité';display:block;font-size:12px}.sf100-scroll td:nth-child(5):before{content:'Besoin';display:block;font-size:12px}.sf101-two-fields{grid-template-columns:1fr}body.sf101-harmony #sf93Service .sf93-layout{grid-template-columns:minmax(0,1fr)}body.sf101-harmony .sf101-general-group .sf70-card-grid{grid-template-columns:minmax(0,1fr)}}
 @media(display-mode:standalone){body.sf101-harmony #app{padding-top:max(env(safe-area-inset-top,0px),24px)}}
 @media (display-mode: standalone) and (max-width: 740px) {
-  /* The home toolbar owns the system inset, so its full height participates in layout. */
+  /* The home and receipt toolbar owns the system inset, so its full height participates in layout. */
+  body.sf101-harmony #app:has(#sf102Receipts:not(.hidden)),
   body.sf101-harmony #app:has(#sf70Home:not(.hidden)) {
     padding-top: 0;
   }
+  body.sf101-harmony #app:has(#sf102Receipts:not(.hidden)) #sfPilotToolbar,
   body.sf101-harmony #app:has(#sf70Home:not(.hidden)) #sfPilotToolbar {
     top: 0;
     padding-top: calc(6px + env(safe-area-inset-top, 0px));
@@ -252,11 +254,11 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
  #sf102Receipts .sf119-wide-control .sf110-product-row:has(.sf111-memory)>.sf110-line-summary{position:static}
  #sf102Receipts .sf119-wide-control .sf117-missing{max-height:none;overflow:visible}
  #sf102Receipts .sf118-control-footer{width:100%;margin:0;padding:5px 0 calc(5px + env(safe-area-inset-bottom,0px))!important;border-radius:0;box-sizing:border-box}
- #sf102Receipts .sf118-control-actions:has([data-receipt=control-finish]){display:grid;width:100%;grid-template-columns:minmax(86px,.8fr) minmax(0,1.8fr);gap:7px;align-items:stretch}
- #sf102Receipts .sf118-control-actions:has([data-receipt=control-finish])>.btn{width:100%;min-width:0;max-width:none;min-height:44px!important;height:44px;font-size:12px!important;white-space:nowrap;overflow-wrap:normal;word-break:normal;padding:5px!important;line-height:1.2}
- #sf102Receipts .sf118-control-actions:has([data-receipt=control-finish]) .sf123-draft-short{display:inline}
- #sf102Receipts .sf118-control-actions:has([data-receipt=control-finish]) .sf123-draft-full{display:none}
- #sf102Receipts .sf118-control-footer [data-control-status]{max-height:none;overflow:visible;font-size:11px}
+ #sf102Receipts .sf118-control-actions:has([data-control-primary]){display:grid;width:100%;grid-template-columns:minmax(86px,.8fr) minmax(0,1.8fr);gap:7px;align-items:stretch}
+ #sf102Receipts .sf118-control-actions:has([data-control-primary])>.btn{width:100%;min-width:0;max-width:none;min-height:44px!important;height:auto;font-size:12px!important;white-space:normal;overflow-wrap:normal;word-break:normal;padding:5px!important;line-height:1.2}
+ #sf102Receipts .sf118-control-actions:has([data-control-primary]) .sf123-draft-short{display:inline}
+ #sf102Receipts .sf118-control-actions:has([data-control-primary]) .sf123-draft-full{display:none}
+ #sf102Receipts .sf118-control-footer [data-control-status]{max-height:3.6em;overflow-y:auto;overflow-wrap:anywhere;line-height:1.35;font-size:11px}
 }
 
 /* Compact receipt navigation and recorded-price display on phones only. */
@@ -264,7 +266,7 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
 @media (max-width:600px) and (orientation:portrait){
  #sf102Receipts .sf124-phone-only{display:inline}
  #sf102Receipts .sf124-wide-only{display:none}
- #sf102Receipts .sf110-context{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:4px 7px;margin-bottom:6px;align-items:start}
+ #sf102Receipts .sf110-context{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:4px 7px;margin-bottom:6px;padding-top:5px;align-items:start}
  #sf102Receipts .sf110-context>[data-receipt=guide-home]{grid-column:1;grid-row:1;width:44px;height:44px;padding:0!important;font-size:26px}
  #sf102Receipts .sf110-context>[data-receipt=guide-central-supplier]{grid-column:2;grid-row:1}
  #sf102Receipts .sf110-context>[data-receipt=original]{grid-column:3;grid-row:1}

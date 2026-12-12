@@ -54,6 +54,15 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   const horizontal=await page.locator('.sf118-control-actions .btn').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(n);const rects=[],walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);while(walker.nextNode()){const t=walker.currentNode;if(!t.textContent.trim()||!t.parentElement.getClientRects().length)continue;const textRange=document.createRange();textRange.selectNodeContents(t);rects.push(...[...textRange.getClientRects()].filter(x=>x.width&&x.height));}return r.height>=44&&rects.every(x=>x.left>=r.left-1&&x.right<=r.right+1&&x.top>=r.top-1&&x.bottom<=r.bottom+1)&&Math.max(...rects.map(x=>x.top))-Math.min(...rects.map(x=>x.top))<2}));a(horizontal,'TEXTES_BOUTONS_HORIZONTAUX');
   const overflow=await page.evaluate(()=>[...document.querySelectorAll('#sf102Receipts .sf119-wide-control,#sf102Receipts .sf110-footer')].some(n=>n.getBoundingClientRect().right>innerWidth+.5||n.scrollWidth>n.clientWidth+1));a(!overflow,'PAS_DE_DEBORDEMENT_HORIZONTAL');
   await shot('PHONE-'+width+'-PREMIER-PRODUIT');
+  // The same primary button changes action when the first missing field is shown.
+  const layoutWithIssue=await page.locator('[data-control-primary]').evaluate(b=>{
+   const footer=b.closest('.sf118-control-footer'),status=footer.querySelector('[data-control-status]'),draft=footer.querySelector('[data-receipt=guide-save]');
+   const old=[b.dataset.receipt,b.textContent,status.hidden,status.textContent];
+   b.dataset.receipt='guide-required';b.textContent='Renseigner';status.hidden=false;status.textContent='Produit de test — quantité du bon à vérifier';
+   const result={label:draft.innerText,height:footer.getBoundingClientRect().height,overflow:footer.scrollWidth>footer.clientWidth+1};
+   [b.dataset.receipt,b.textContent,status.hidden,status.textContent]=old;return result;
+  });
+  a.equal(layoutWithIssue.label,'Brouillon');a(layoutWithIssue.height<125&&!layoutWithIssue.overflow,'PIED_MOBILE_RENSEIGNER_'+JSON.stringify(layoutWithIssue));checks.push(engine.toUpperCase()+'_'+width+'_BROUILLON_RENSEIGNER');
   // Visit every product and all its controls in the sole working scroll.
   for(let i=0;i<29;i++){
    await show(i);const row=page.locator('[data-guide-line="'+i+'"]');
