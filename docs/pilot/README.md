@@ -1,68 +1,63 @@
-# StopFlow V1 Pilote
+# StopFlow V1 · Guide du pilote
 
-Branche : `pilot/stopflow-v1-20261117`.
-Source R3 préservée : `e160453537460c5b05e501d68d2376724b030317`.
+**Mis à jour le 16 décembre 2026.** Commencer par [MEMOIRE_STOPFLOW.md](../../MEMOIRE_STOPFLOW.md) pour retrouver le fonctionnement de L’Union, les points de reprise du code et les problèmes encore ouverts.
 
-Seul backend autorisé : `https://mmrdpyhoawwoplbzqwag.supabase.co`.
-Le socle et les migrations du pilote sont déjà installés ; ne pas les rejouer.
-Les fixtures sont fictives : deux salles, huit tables et dix réservations, sans
-connexion à Zenchef ou à la base active. Les identifiants et positions du plan
-R3 sont préservés dans ce jeu de test.
+> **Le pilote contient des données réelles.** Les réservations importées de Zenchef coexistent avec les réservations locales. Le libellé historique « Données fictives » du manifeste et les anciens jeux d’essai ne décrivent plus le contenu de la base. Ne jamais charger les fixtures, rejouer les migrations installées ou réinitialiser cette base pour des tests.
 
-Le reçu privé observé sur le Mac confirme `PASS_AUTH_HTTP_PILOTE` : connexion
-Auth réelle, lectures Réservations, retour utilisateur envoyé puis relu et
-session de vérification clôturée. Ce résultat n'est pas un test navigateur.
-L'accueil et sa carte Réservations sont vérifiés en simulation. La validation
-visuelle sur la tablette de salle reste à effectuer avant utilisation en service.
+## Cible de travail
 
-## Aperçu uniquement
+- Branche `pilot/stopflow-v1-20261117` du dépôt `StopFlow/StopFlow`.
+- [Adresse stable du pilote](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/) sur Vercel, projet `stopflow-app`.
+- Seul backend autorisé pour le pilote, `https://mmrdpyhoawwoplbzqwag.supabase.co`.
+- Référence historique du plan R3, `e160453537460c5b05e501d68d2376724b030317`.
 
-Build : `node scripts/build-pilot.cjs`, sortie `.stopflow-dist`.
-Le build exige le profil `development`, le backend exact et, sur Vercel,
-`VERCEL_ENV=preview`. Les variables publiques de la seule branche pilote sont :
+La synchronisation Zenchef est une tâche externe. Sa configuration et le plan de salle ne sont pas à modifier pour livrer une correction d’interface.
 
-- `STOPFLOW_ENVIRONMENT=development` ;
-- `STOPFLOW_SUPABASE_URL` : URL pilote ci-dessus ;
-- `STOPFLOW_SUPABASE_PUBLIC_KEY` : clé publique du seul projet pilote ;
-- `STOPFLOW_APP_ORIGINS=[]` (les origines exactes Vercel sont ajoutées au build) ;
-- `STOPFLOW_VERCEL_PROJECT_ID` : projet Vercel vérifié ;
-- `STOPFLOW_PILOT_COMMIT` : SHA du commit pilote effectivement livré.
+## Construction de l’aperçu
 
-Aucune clé serveur, identité de connexion ou session n'appartient au frontend.
-Le profil de compatibilité historique du source est remplacé par le build ; il
-n'est jamais utilisé comme repli de l'aperçu. La CSP limite les connexions du
-navigateur au backend pilote. Le build publie `pilot-release.json` avec le commit
-source, le commit pilote et les empreintes des trois assets Service R3 inchangés.
+Utiliser Node.js 22 ou plus récent. La commande `node scripts/build-pilot.cjs` produit `.stopflow-dist`. Sur Vercel, le script exige `VERCEL_ENV=preview`. Conserver les protections d’accès et la séparation des environnements. Ne pas promouvoir cet aperçu en production.
 
-L'aperçu doit être protégé avant remise du lien. Une connexion Vercel peut être
-requise avant la connexion employé à StopFlow. Ne pas désactiver cette protection
-pour faire réussir un contrôle automatisé et ne pas promouvoir cet aperçu.
+| Paramètre | Usage |
+| --- | --- |
+| `STOPFLOW_ENVIRONMENT` | `development` |
+| `STOPFLOW_SUPABASE_URL` | URL exacte du seul projet pilote |
+| `STOPFLOW_SUPABASE_PUBLIC_KEY` | Clé publique du projet pilote |
+| `STOPFLOW_APP_ORIGINS` | Liste JSON, `[]` en configuration minimale. Le build ajoute les origines prévues par le pilote. |
+| `STOPFLOW_VERCEL_PROJECT_ID` | Identifiant du projet Vercel vérifié |
+| `VERCEL_GIT_COMMIT_SHA` | Révision du code utilisée en priorité |
+| `STOPFLOW_PILOT_COMMIT` | Révision de repli quand Vercel ne fournit pas le SHA Git |
 
-## iPad
+Le build remplace le profil historique et limite les connexions du navigateur au backend autorisé. Aucune clé serveur, session ou identité de connexion dans le frontend. Une connexion Vercel peut précéder la connexion employé. Conserver cette protection lors des essais.
 
-Le build conserve le service worker et le manifeste, donne un nom distinct au
-pilote et produit des PNG statiques 180, 192 et 512 px à partir des icônes
-existantes. Le lien Apple touch du paquet pointe sur l'icône statique 180 px.
-Les tests de paquet vérifient ces fichiers ; ils ne valident pas l'installation
-physique d'une PWA protégée sur un iPad.
+### Vérifier la version
 
-## Données privées et outils locaux
+Dans [pilot-release.json](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/pilot-release.json), comparer `pilot_commit` au déploiement Vercel qui porte l’adresse stable. `source_commit` et `r3_reference` désignent la base historique R3. Le champ `edition` seul ne permet pas de dater les derniers correctifs.
 
-`.pilot-private` (compte, mot de passe fictif, reçu et résultat Auth), le fichier
-public de configuration du lanceur, le lanceur opérationnel Auth et ses tests
-locaux sont exclus du commit. Ils restent sur le Mac. Aucune création de compte,
-migration ou habilitation n'est déclenchée par le build ou le démarrage frontend.
-Les fixtures SQL et la définition du retour serveur sont conservées pour revue,
-sans exécution automatique. Aucun envoi fournisseur ou intégration externe.
+Le [manifeste de livraison](../../tools/pilot/touch-release.json) recense les empreintes des fichiers source contrôlés (66 au 16 décembre). Le build publie également les empreintes des fichiers distribués et du SDK. Lorsqu’un fichier suivi change volontairement, examiner le diff et le [script d’actualisation](../../scripts/refresh-pilot-touch.cjs) avant de renouveler ses empreintes. Examiner tout écart inattendu. Les fichiers Markdown ne font pas partie de cette liste.
 
+Le contrôle tactile du build est activé avec `STOPFLOW_TOUCH_UI_CHECK=1`. Il utilise des réponses serveur simulées. Distinguer ce contrôle d’une connexion réelle et d’un essai sur appareil physique.
 
-## Connexion du pilote — 20 novembre 2026
+## iPhone, iPad et installation
 
-Référence avant correctif : e1ec098. La page réelle démarre dans des profils
+Le build conserve le service worker et le manifeste. Il produit les icônes PNG de 180, 192 et 512 px. Le lien Apple Touch pointe vers le fichier statique de 180 px. Le QR `pilot-install.svg` ouvre l’accueil et `pilot-inscription.svg` ouvre la demande d’accès. Une installation existante doit rester sur l’adresse stable.
+
+Vérifier sur téléphone en portrait et iPad en paysage le bandeau, les zones tactiles et l’accès à la dernière ligne. Les tests de paquet ne valident pas à eux seuls l’installation physique.
+
+## Informations privées
+
+Conserver hors de Git les éléments locaux de `.pilot-private`, les reçus Auth, les identifiants, les configurations privées et les lanceurs qui en dépendent. Ne jamais transmettre un jeton ou une clé dans une conversation. Le build ne doit ni créer des comptes, ni appliquer des migrations, ni donner des droits.
+
+## Archives des essais de novembre 2026
+
+Le jeu d’essai initial comportait deux salles, huit tables et dix réservations fictives, avec les identifiants et positions R3. Il fonctionnait alors sans connexion Zenchef. Ce jeu sert uniquement de référence pour une simulation isolée.
+
+Le reçu privé `PASS_AUTH_HTTP_PILOTE` relevait une connexion Auth réelle, une lecture des réservations, l’envoi puis la relecture d’un retour utilisateur et la fermeture de session. L’accueil et la carte Réservations avaient été testés en simulation. Ces constats historiques ne vérifient pas l’état actuel de la tablette.
+
+### Connexion du pilote · 20 novembre 2026
+
+Référence avant correctif `e1ec098`. La page réelle démarre dans des profils
 neufs Chromium 156 et WebKit 27.2 avec le SDK CDN 2.119.2. Cela ne démontre
-pas la cause réseau précise sur l’iPadOS 26.6 signalé. Le chemin défectueux
-est confirmé : SDK absent ou initialisation échouée, client nul, bouton de
-connexion pourtant actif, puis message générique avant tout envoi Auth.
+pas la cause réseau précise sur l’iPadOS 26.6 signalé. En cas de SDK absent ou d’échec de l’initialisation, le client restait nul et le bouton de connexion demeurait actif. L’interface affichait ensuite un message générique avant tout envoi Auth.
 
 Le SDK officiel 2.119.2 est désormais téléchargé au build seulement, contrôlé
 par SHA-512 pour l’archive npm et SHA-256 pour le fichier UMD, puis servi par
@@ -78,13 +73,12 @@ préparations et ne renvoie aucun identifiant automatiquement. Le client
 initialisé est aussi partagé avec les extensions historiques.
 
 `tests/pilot-auth-startup-browser.cjs` charge la page complète et le SDK réel,
-sans injecter de client. Douze cas sont vérifiés sous Chromium et WebKit :
+sans injecter de client. Les douze cas sous Chromium et WebKit couvrent le démarrage
 normal, SDK retardé, refusé, invalide, expiré et exception d’initialisation,
 avec reprise et conservation de la saisie. Seules les réponses HTTP de
-connexion sont simulées ; aucun compte ni mot de passe réel n’est utilisé.
-Le contrôle Chromium est aussi exécuté dans le build pilote pour ne plus
-confondre le démarrage réel avec le client simulé du test tactile.
+connexion sont simulées. Aucun compte ni mot de passe réel n’est utilisé.
+Vérifier le rapport du build concerné avant de conclure à l’exécution du test Chromium.
 
 Éditeur tactile, bouton œil, plan, RPC, données et droits sont conservés.
 L’essai physique Safari et application installée sur iPadOS 26.6 reste
-distinct et non confirmé ; aucune modification du compte n’est requise.
+distinct et non confirmé. Aucune modification du compte n’est requise.
