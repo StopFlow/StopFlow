@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 16 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 19 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -76,6 +76,15 @@
 - Protéger les réservations locales, celles touchées par l’équipe, annulées ou en cours de service. Préserver les commentaires, allergies et tables non attribuables en note. En cas de placement impossible, laisser la fiche non placée sans changer le plan.
 - Conserver les indicateurs validés lorsque les conditions restent identiques. Une facture doit être explicite. Pour un nouveau feu vert issu de la synchronisation, vérifier l’entité facturée dans Restomax en lecture seule.
 - Pour toute exécution, reprendre les instructions complètes de la tâche et son modèle SQL avec contrôle de version. Vérifier les délimiteurs avant d’incorporer le JSON sérialisé. Relire le résultat. Cette fiche de reprise ne suffit pas pour autoriser ou reconstruire une écriture. Aucun message aux clients, aucune écriture Zenchef ou Restomax, aucune modification du schéma ni du plan pendant la synchronisation.
+
+### Journal des fiches clients · pilote du 19 décembre 2026
+
+Le module ouvre directement le journal depuis Réservations → ⋯ → Fiches clients. La recherche « Tél. / Nom » accepte les fragments de nom et prénom, les accents les plus courants et les formats belges. Le nom actuellement enregistré est un champ unique. Le tri alphabétique porte sur ce champ entier. Le tri par inscription dans StopFlow laisse les dates inconnues à la fin, dans les deux sens. La liste est paginée par 50. Une fiche permet de revoir les réservations et d’en préparer une nouvelle sans l’envoyer. Un téléphone reste associé à une seule fiche par établissement. La correction explicite du nom et de l’e-mail vérifie les valeurs précédentes. Les coordonnées portées par les anciennes réservations restent inchangées.
+
+- Le module `stopflow-123-clients.js` et ses styles sont chargés par `index.html`. Le service V1 dans `stopflow-093-service.js` fournit le contexte et les droits. Le filtre et les coordonnées restent en mémoire de la vue. L’historique provient de `reservations_service_clients`.
+- La migration [20261219225822_stopflow_reservation_directory.sql](supabase/migrations/20261219225822_stopflow_reservation_directory.sql) est installée sur le pilote. Ne pas la rejouer. Elle ajoute `created_at` sans inventer de date historique et prépare deux procédures publiques. Lecture par `reservations_client_directory` avec politiques existantes. Correction par `reservations_correct_client` avec vérification du droit de gérer et de la valeur précédente. Une procédure de liste absente permet encore la recherche V1 par numéro exact. Ne jamais substituer un autre accès après refus de droits.
+- Le badge gris « RGPD · 3 ans » et le « ? » renseignent la règle interne. L’échéance indicative repart de la dernière présence honorée et datée. Les réservations futures, services en cours et situations incertaines sont protégés ou à vérifier. Aucune purge, importation ou modification des automatisations dans ce changement.
+- Contrôles sur données fictives avec `node --test tests/reservation-directory.cjs` et `node tests/service-invoice-model.cjs`. Scénario tactile complété dans `tests/pilot-service-shell-browser.cjs`. Au déploiement, vérifier les résultats Vercel sur données simulées et les signatures dans `pilot-release.json`. Les tests locaux sur données fictives et le contrôle du refus des accès sans session ne couvrent pas les appareils de salle. Vérifier l’ouverture authentifiée et la persistance sans modifier les données réelles pour un essai.
 
 ## Suivi des problèmes et préparation de la V2
 
