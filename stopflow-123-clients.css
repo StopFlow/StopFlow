@@ -33,7 +33,8 @@
 #sf93Service .sf123-person {margin-bottom:20px;flex-wrap:wrap}
 #sf93Service .sf123-person h3 {font-size:22px;color:var(--navy)}
 #sf93Service .sf123-profile p {display:flex;align-items:center;gap:10px;font-size:15px;margin-top:9px}
-#sf93Service .sf123-panel svg {flex:none;color:#577295}
+/* Les dimensions par défaut des SVG du service sont celles du plan de salle. */
+#sf93Service .sf123-panel svg {display:block;width:19px;height:19px;min-height:0;max-height:19px;flex:0 0 19px;color:#577295;pointer-events:none}
 #sf93Service .sf123-panel button.sf123-reserve {width:100%;background:#edf4ff;margin-top:16px}
 #sf93Service .sf123-rules {padding:12px 14px 16px;background:#f6f8fc;border:1px solid #dfe8f2;border-radius:14px;margin:17px 0 20px}
 #sf93Service .sf123-rules p {font-size:14px;color:#445b78}

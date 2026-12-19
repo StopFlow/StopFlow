@@ -84,13 +84,19 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
  const journal=page.locator('#sf123Directory'),entry=journal.locator('[data-client-id]').first();
  await entry.waitFor({state:'visible'});
  const search=journal.getByPlaceholder('Tél. / Nom');
+ const verifyField=async()=>{
+   const field=await search.boundingBox(),lens=await journal.locator('.sf123-bar label svg').boundingBox();
+   assert.ok(field&&field.width>=100&&field.height>=44,'Champ de recherche accessible');
+   assert.ok(lens&&lens.width<=20&&lens.height<=20,'Loupe indépendante du plan');
+ };
+ await verifyField();
  await search.fill('introuvable');await journal.getByText('Aucune fiche trouvée.').waitFor();
  await search.fill('elo');await entry.waitFor();await journal.getByRole('button',{name:'Filtrer'}).tap();
  await journal.locator('[data-order=newest]').tap();await entry.waitFor();
  assert.match(await entry.innerText(),/inconnue/);
  await journal.locator('.sf123-help').tap();await journal.getByRole('dialog').getByText(/Aucune suppression/).waitFor();
  await journal.getByRole('button',{name:'Fermer'}).tap();
- await page.setViewportSize({width:390,height:844});await search.fill('0147');await search.press('Enter');
+ await page.setViewportSize({width:390,height:844});await verifyField();await search.fill('0147');await search.press('Enter');
  await entry.tap();await journal.locator('.sf123-reserve').waitFor();
  assert.equal(await journal.locator('.sf123-list').isVisible(),false);
  assert.ok(await journal.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
