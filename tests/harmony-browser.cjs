@@ -51,7 +51,19 @@ async function checkInstalledHome(page, context) {
           for (let n = document.querySelector('#sf70Home'); n; n = n.parentElement) n.scrollTop = 34;
         });
         const entry = page.locator('#sf70Home [data-sf70-card="zone:' + zone + '"]');
-        await entry.scrollIntoViewIfNeeded();
+        // Changing the viewport can replace the home cards while Playwright
+        // is waiting for the old element to settle. Resolve the visible card again
+        // on this one condition only, before any tap. Keep all geometry checks.
+        await settled();
+        await entry.waitFor({state: 'visible'});
+        try {
+          await entry.scrollIntoViewIfNeeded();
+        } catch (error) {
+          if (!String(error.message).includes('Element is not attached to the DOM')) throw error;
+          await settled();
+          await entry.waitFor({state: 'visible'});
+          await entry.scrollIntoViewIfNeeded();
+        }
         await settled();
         // A finger released during scrolling is deliberately ignored by the 220 ms mobile card guard.
         await page.waitForFunction(() => Date.now() -
