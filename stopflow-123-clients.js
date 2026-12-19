@@ -180,7 +180,10 @@
         if(!alive()||ticket!==seq)return;
         if(err?.code==='42501'){denied(err);return;}
         if(['PGRST202','42883'].includes(err?.code)){io.legacy(container);return;}
-        count.textContent='';list.innerHTML=prompt('Liste indisponible. Vérifiez la connexion.')+
+        const reason=err?.code==='57014'?'La liste a mis trop de temps à charger.':
+          window.navigator?.onLine===false?'Appareil hors ligne. Reconnectez-vous à Internet.':
+          'Impossible de charger la liste pour le moment.';
+        count.textContent='';list.innerHTML=prompt(reason)+
           '<button type="button" class="sf123-retry">Réessayer</button>';
         $('.sf123-retry').onclick=()=>load();
       }

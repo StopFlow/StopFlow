@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 19 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 20 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -85,6 +85,12 @@ Le module ouvre directement le journal depuis Réservations → ⋯ → Fiches c
 - La migration [20261219225822_stopflow_reservation_directory.sql](supabase/migrations/20261219225822_stopflow_reservation_directory.sql) est installée sur le pilote. Ne pas la rejouer. Elle ajoute `created_at` sans inventer de date historique et prépare deux procédures publiques. Lecture par `reservations_client_directory` avec politiques existantes. Correction par `reservations_correct_client` avec vérification du droit de gérer et de la valeur précédente. Une procédure de liste absente permet encore la recherche V1 par numéro exact. Ne jamais substituer un autre accès après refus de droits.
 - Le badge gris « RGPD · 3 ans » et le « ? » renseignent la règle interne. L’échéance indicative repart de la dernière présence honorée et datée. Les réservations futures, services en cours et situations incertaines sont protégés ou à vérifier. Aucune purge, importation ou modification des automatisations dans ce changement.
 - Contrôles sur données fictives avec `node --test tests/reservation-directory.cjs` et `node tests/service-invoice-model.cjs`. Scénario tactile complété dans `tests/pilot-service-shell-browser.cjs`. Au déploiement, vérifier les résultats Vercel sur données simulées et les signatures dans `pilot-release.json`. Les tests locaux sur données fictives et le contrôle du refus des accès sans session ne couvrent pas les appareils de salle. Vérifier l’ouverture authentifiée et la persistance sans modifier les données réelles pour un essai.
+
+### Ouverture des fiches clients · 20 décembre 2026
+
+Après la reprise des contacts, les deux appels à `reservations_client_directory` ont atteint le délai maximal de huit secondes (57014). La requête exécutée hors du contexte de salle masquait le coût du contrôle des droits sur chaque ligne. [Migration appliquée](supabase/migrations/20261219235407_stopflow_directory_access_plan.sql) sur le pilote. Ne pas la rejouer. Le contrôle du compte et la liste des établissements visibles sont calculés par requête. Le rôle connecté reste soumis aux politiques, à la visibilité des appartenances et à `private.bookings_can`. Les droits d’écriture, le délai serveur et les données restent inchangés.
+
+Le [test du répertoire](tests/client-directory-rls/check.cjs) utilise exclusivement une base en mémoire et des données fictives. Avec `@electric-sql/pglite` 0.6.3 installé dans un répertoire temporaire, exécuter `NODE_PATH="$TEMPDIR/node_modules" node tests/client-directory-rls/check.cjs`. Les contrôles portent sur dix profils, trois établissements, 4 249 fiches, quatre tris, la recherche et la révocation. Pour tout diagnostic sur le pilote, vérifier le temps réel de la procédure avec les droits de lecture actifs, sans exposer de coordonnées. Le message de délai permet désormais de réessayer sans attribuer la panne au réseau.
 
 ## Suivi des problèmes et préparation de la V2
 

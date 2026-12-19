@@ -91,6 +91,19 @@ test('refus de droits sur le détail efface la liste, sans solution de contourne
   const s=scene({rpc:n=>{if(n==='reservations_service_clients')throw {code:'42501'};return {total:1,items:[client]}}});
   s.start();await wait();assert.match(s.host.innerHTML,/indisponible pour ce compte/);assert.equal(s.fallback.length,0);
 });
+test('délai serveur, réessai avec la même recherche puis liste disponible',async()=>{
+  let slow=true;
+  const s=scene({mobile:true,rpc:()=>{if(slow)throw {code:'57014'};return {total:4249,items:[client]}}});
+  s.start();await wait();
+  assert.match(s.get('.sf123-list').innerHTML,/trop de temps/);
+  assert.doesNotMatch(s.get('.sf123-list').innerHTML,/connexion|Internet|57014/);
+  assert.equal(s.fallback.length,0);
+  slow=false;await s.get('.sf123-retry').onclick();
+  assert.equal(s.get('[role=status]').textContent,'4249 clients');
+  assert.match(s.get('.sf123-pages').innerHTML,/1 \/ 85/);
+  assert.equal(s.calls.length,2);
+  assert.deepEqual(s.calls[0],s.calls[1]);
+});
 test('ancienne recherche uniquement si la procédure est absente, réessai si réseau coupé',async()=>{
   for(const code of ['PGRST202','NETWORK']){
     const s=scene({rpc:()=>{throw {code}}});s.start();await wait();
