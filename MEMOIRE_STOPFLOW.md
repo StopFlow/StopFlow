@@ -27,6 +27,12 @@
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
 
+#### Démarrage du pilote · 20 décembre 2026
+
+- **Mise à jour des appareils.** L’icône du pilote ouvre la racine du site installé. Le service worker utilise le réseau et ne garde pas de copie hors ligne des pages. Une version publiée sur l’adresse stable est disponible au rechargement. Finir et enregistrer les saisies avant de fermer l’application. Une page déjà ouverte ou un raccourci vers un déploiement figé peuvent rester sur une ancienne version.
+- **Cause et portée.** Le 20 décembre, 704 lectures de `checklist_suggestions` en moins d’une minute sur le pilote. Reproduction sur données fictives, y compris depuis l’accueil et les réservations. Les anciens menus et l’étiquette de version laissent désormais la main à la navigation active. Les suggestions en attente sont lues à l’ouverture des checklists, à l’actualisation ou après une décision, avec contrôle du compte et des permissions. Le démarrage prépare en parallèle les scripts de navigation, sans changer l’ordre d’exécution ni les contrôles de connexion.
+- **Vérification.** Lancer `node tests/pilot-release.cjs` et, sur une construction isolée avec le SDK épinglé, `node tests/pilot-startup-performance.cjs` avec Chromium. Le second scénario intercepte tout accès réseau et teste deux profils fictifs, la réouverture, les suggestions, une panne, la reprise et le passage dans Réservations. Contrôler aussi les scénarios d’authentification et de service. Les mesures sur navigateur émulé ne garantissent pas le temps de démarrage sur un appareil de salle.
+
 ### Réception des marchandises · Cuisine et Salle
 
 1. **Un bon, un fournisseur, une ou plusieurs pages.** Identifier l’émetteur du bon, à distinguer du restaurant destinataire. Rattacher une correspondance unique et fiable. Créer une fiche si les droits le permettent. En cas d’ambiguïté, demander une seule décision pour le bon.
@@ -76,6 +82,13 @@
 - Protéger les réservations locales, celles touchées par l’équipe, annulées ou en cours de service. Préserver les commentaires, allergies et tables non attribuables en note. En cas de placement impossible, laisser la fiche non placée sans changer le plan.
 - Conserver les indicateurs validés lorsque les conditions restent identiques. Une facture doit être explicite. Pour un nouveau feu vert issu de la synchronisation, vérifier l’entité facturée dans Restomax en lecture seule.
 - Pour toute exécution, reprendre les instructions complètes de la tâche et son modèle SQL avec contrôle de version. Vérifier les délimiteurs avant d’incorporer le JSON sérialisé. Relire le résultat. Cette fiche de reprise ne suffit pas pour autoriser ou reconstruire une écriture. Aucun message aux clients, aucune écriture Zenchef ou Restomax, aucune modification du schéma ni du plan pendant la synchronisation.
+
+### Tables d’une même réservation · 20 décembre 2026
+
+Sur le plan de service, une corde colorée relie les tables visibles d’une même réservation confirmée, y compris les placements manuels. Les jumelages enregistrés dans l’éditeur restent disponibles sans créer de faux liens dans le service. Le plan distingue Midi et Soir. Tous réunit les deux services. En cas de plusieurs réservations sur une table, choisir la réservation pour mettre ses liens en évidence. Les couleurs servent à suivre le tracé et peuvent se répéter. Elles n’indiquent aucun état de paiement ou d’arrivée.
+
+- Le calcul réutilise les identifiants des tables des réservations de la journée. La corde reste à l’arrivée, suit le placement relu, disparaît au départ ou à l’annulation et reste masquée pendant la relecture. Aucun appel supplémentaire ni changement des positions, de l’éditeur, des droits ou des synchronisations.
+- Contrôles sur données fictives avec `node --test tests/service-table-links.cjs` et le scénario tactile de placement de `tests/pilot-service-shell-browser.cjs`. Vérifier notamment une table réutilisée le soir et les espacements courts sur tablette. Essai sur les appareils installés à confirmer.
 
 ### Journal des fiches clients · pilote du 19 décembre 2026
 

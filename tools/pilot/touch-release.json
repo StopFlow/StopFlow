@@ -4,7 +4,7 @@
   "assets": {
     "stopflow-054-final.js": "5a944e49ad15f4552437e17b63c0d1bc05d5c2a1eed50be1d0cfdef3d7614307",
     "stopflow-070-profile-permissions-reload-fix.js": "9631635734cefaf58c8648e263928f6beff9317346573e0f5fc39c44e801adf0",
-    "stopflow-checklists.js": "5375d9e4078c81c35bccbf4a0fc3a37937e883e265a413ef3dddbf4da36ee673",
+    "stopflow-checklists.js": "64c4dbf1c7d2c6d10fe74e07a92053aae0cf75677ac61bf91e2666e8372c8647",
     "supabase-users.js": "f80f410c7daaddebc31ab84e285332c802320917d078058a61d6cb11d6636c80",
     "stopflow-070-card-personalization.js": "a1d678def1e39c9640ead96abb079bbc904672846c1eff6100aa5a98a43c234d",
     "stopflow-070-profile-permissions.js": "e2596587682d8630a1ba0b678c1cfa4efb2f169d331ab44a9312bfce71c29154",
@@ -13,7 +13,7 @@
     "supabase-user-delete.js": "51897459742ff93203b8a52a7e1a3811bb1658fa1d8093e328d571dfdff701b8",
     "stopflow-070-card-personalization-ux-fix.js": "fcc074bd4d3796029c85ab292e43e0b9d68924b8fdc1d8aee74af2c7dafa7aad",
     "supabase-catalog.js": "4fc2821ae8fcbe5a0930f3f40a1fc5c6ac426831ebace0b02250a44d2ca7926d",
-    "stopflow-060-multi-departments.js": "79b3eb19c01408ee4dd81af78b9ef8d06a390163bd9aec71bec56259351eb246",
+    "stopflow-060-multi-departments.js": "15b071539660caf3e710e0f5a7373fa3aa73c913aadd31709e3daf0c9ed60ecf",
     "stopflow-060-menu-auth-fix.js": "4c4ab2a59fd5d738e95752c87f102e7649823edb1602b6768b9c76e6564257b6",
     "supabase-orders.js": "5e1810324d750dc6541cdb82822423de70fe93c06c988ad9e9c8733077a56734",
     "stopflow-113-receipt-ai.js": "94edb90acb9e556fd6d351958620b5676e790408c8ff27995db6ded387dbe020",
@@ -46,12 +46,12 @@
     "service-worker.js": "5a134f99d8d78d69d50283e4d6d96990cafd07f4397de43bd08466dad6830d6c",
     "stopflow-097-dialogs.js": "0a845790c514a8715bbe0ef45eeea9a132e506cbe9476a8b22f6a298f5ce9a7e",
     "stopflow-092-bookings.js": "aa0b54320d9079f0a2bb6cbc4ae74a09f8a7f97d4c3763b329590dfc2147eda3",
-    "index.html": "b5467ccd18f0a12fa60384202e23df9caa9699103cec04695f1b7e754cf52085",
+    "index.html": "7cb75e58a1d45c80d39221e696bf96396e3b96867263cd5f51261068bfe28f28",
     "stopflow-091-reservations.js": "fc02943242ba57801708657fcc5272186b07581d19220547cf3a275ae44e3dc1",
-    "stopflow-093-service.js": "f7ed18ed39ef6111677318758d8442e3b2f9843c6780c3d58d8848bcfa0fc1ad",
-    "stopflow-093-service.css": "6321b824711c7df985f5c2bd4beaa687ba18b1ce989d27cccb2200d0189dde36",
+    "stopflow-093-service.js": "ba27df62114ac06b74573c61de03cce7ed57b7a1051959d3b001cc4373cc9e04",
+    "stopflow-093-service.css": "72e0f6f7172bbf43744b56a43f094a4c546fb89470ae3c0b644bc2a2f1b73bec",
     "stopflow-096-service-pilot.css": "daacbb4bb3b038ab7a69ca3d2e5f7becf0a33d8124375ee6ea66f4c3975d4a95",
-    "stopflow-093-service-model.js": "5fda3db17a2f740466ee8148fbdfe0d1e9713ccc1416cbc6214cc86d71c2ead2",
+    "stopflow-093-service-model.js": "85eb93e95e40679c8fd08e3cb882af2e8c4872561bbed20e66dbd9a93058e7be",
     "stopflow-095-plan-reference.js": "e4dcb8ce1f26cd5d71267d1028e4917848b3fcae85cd70a65b1069455e47f1aa",
     "stopflow-094-plan-editor.js": "d693e85a2062cec573a776c041a8391a533166150c3831af888a9931b86a7374",
     "stopflow-094-plan-editor.css": "ad65c950392ef05096999b37883a467211331dbae68c86496076530259998f7f",
@@ -69,6 +69,10 @@
     "stopflow-122-feedback.js": "22e8f3d99437abfc84056bf0cf8b50783ab2511b3db5a2d3b30acb7c71a3cbc0",
     "stopflow-122-feedback.css": "817a9950e61f45d7d1de2b59487f8803d7aeee0f0f0e65f7857b43bdcbc31b7d",
     "stopflow-123-clients.js": "88f3fbccb0ef776ff360217b20fba4758a587cb6af235d43d0a0e9d87296c9e8",
-    "stopflow-123-clients.css": "bba545525189ec414d399e67b0b05af8615fc4490ba4a960cf93f4fb7e2961be"
+    "stopflow-123-clients.css": "bba545525189ec414d399e67b0b05af8615fc4490ba4a960cf93f4fb7e2961be",
+    "stopflow-051-iphone-fix.js": "55d1dc1ce50ba80ced44af2e053ecb84c97102efc7d31f013f5322f6c77c5254",
+    "stopflow-052-mobile.js": "262489fea240300de54c28422fa04921fcbd5479c39ded9af42c8e19c3acaa31",
+    "stopflow-053-desktop.js": "f3c8d6cf11b2aae3e46693d089503f4bb7aeb5fc3cece7474246bcb9fc6853b0",
+    "stopflow-080-admin-permissions-audit.js": "62f1f63e1c28b0e48c2e8f5e4fb2219d45edbc755eaf547bc56e114967d96737"
   }
 }

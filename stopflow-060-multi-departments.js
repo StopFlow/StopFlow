@@ -18,6 +18,7 @@
   }
 
   function renderAccessVisibility(){
+    if(!session?.id)return;
     const access=allowed();
     document.querySelectorAll(".sf52-nav-group").forEach(group=>{
       const id=group.querySelector(".sf52-nav-group-toggle")?.dataset.group;
@@ -31,8 +32,10 @@
     if(card){
       let line=card.querySelector(".sf60-user-departments");
       if(!line){line=document.createElement("small");line.className="sf60-user-departments";line.style.cssText="display:block;color:#b9cce0;font-size:10px;margin-top:2px;line-height:1.25";card.querySelector("div")?.appendChild(line)}
-      line.textContent=departmentText(access,session?.department||session?.departement);
+      const label=departmentText(access,session?.department||session?.departement);
+      if(line.textContent!==label)line.textContent=label;
     }
+    if(window.stopflow073VersionLabel)return;
     const loginVersion=[...document.querySelectorAll("#login .muted")].find(node=>node.textContent.includes("Version"));
     if(loginVersion)loginVersion.textContent="Version 0.6.0 — Accès multi-départements";
     document.querySelectorAll(".version-pill").forEach(node=>node.textContent="StopFlow 0.6.0");
@@ -53,7 +56,9 @@
       renderAccessVisibility();
       return;
     }
-    const {data,error}=await supabaseClient.from("profile_departments").select("department,is_primary").eq("profile_id",session.id);
+    const actor=session;
+    const {data,error}=await supabaseClient.from("profile_departments").select("department,is_primary").eq("profile_id",actor.id);
+    if(session!==actor)return;
     if(error){console.warn("StopFlow 0.6.0 — départements utilisateur indisponibles",error);return}
     const departments=(data||[]).map(row=>row.department).filter(valid);
     const primary=(data||[]).find(row=>row.is_primary)?.department||session.department||session.departement;
@@ -187,17 +192,15 @@
 
   if(typeof showApp==="function"){
     const previousShowApp=showApp;
-    showApp=function(){previousShowApp();setTimeout(loadSessionDepartments,0);setTimeout(loadSessionDepartments,700)};
+    showApp=function(){previousShowApp();setTimeout(loadSessionDepartments,0)};
   }
 
   const style=document.createElement("style");
   style.textContent="@media(max-width:620px){.sf60-department-checks{grid-template-columns:1fr!important}}";
   document.head.appendChild(style);
 
-  let attempts=0;
-  const timer=setInterval(()=>{
-    renderAccessVisibility();
-    if(document.querySelector("#app")&&!document.querySelector("#app").classList.contains("hidden"))loadSessionDepartments();
-    if(++attempts>20)clearInterval(timer);
-  },350);
+  // The session may have been restored before this extension was downloaded.
+  // Later logins go through showApp. Repainting a menu needs no network read.
+  if(document.querySelector("#app:not(.hidden)"))void loadSessionDepartments();
+  [350,1050,2450].forEach(delay=>setTimeout(renderAccessVisibility,delay));
 })();

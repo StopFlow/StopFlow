@@ -63,6 +63,9 @@
   }
 
   function normalizeVersion(){
+    // The current version label owns these nodes. Clearing them would trigger
+    // its observer on every frame, including on hidden checklist screens.
+    if(window.stopflow073VersionLabel)return;
     document.querySelectorAll(".version-pill").forEach(element=>{if(element.textContent)element.textContent=""});
   }
 

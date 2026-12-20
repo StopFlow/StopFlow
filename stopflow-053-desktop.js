@@ -132,7 +132,7 @@
   function rebuildDesktopNavigation(){
     ensureDesktopNavigation();
     const nav=document.getElementById("sf53DesktopNav");
-    if(!nav)return;
+    if(!nav||nav.classList.contains("sf70-simple-nav"))return;
     const previousOpen=nav.querySelector('.sf53-group-toggle[aria-expanded="true"]')?.dataset.group;
     const preferredOpen=previousOpen||localStorage.getItem(OPEN_GROUP_KEY)||userDepartment()||"salle";
     nav.innerHTML="";

@@ -310,6 +310,8 @@
   }
 
   async function loadSuggestions(){
+    // The scoped manager panel reads pending suggestions itself on refresh.
+    if(window.stopflow080AdminPermissionsAudit?.refreshChecklistSuggestions||!managerAccess())return;
     const {data,error}=await supabaseClient
       .from("checklist_suggestions")
       .select("id,template_id,proposed_by,proposed_by_name,department,proposed_label,explanation,status,reviewed_by_name,reviewed_at,review_note,created_at")
@@ -370,6 +372,11 @@
   }
 
   function renderManagerPanel(){
+    const audit=window.stopflow080AdminPermissionsAudit;
+    if(audit?.refreshChecklistSuggestions){
+      void audit.refreshChecklistSuggestions();
+      return;
+    }
     const panel=document.getElementById("checklistManagerPanel");
     panel.classList.toggle("hidden",!managerAccess());
     if(!managerAccess())return;

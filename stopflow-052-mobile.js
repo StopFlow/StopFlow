@@ -183,7 +183,7 @@
 
   function rebuildDrawer(){
     const content=document.getElementById("sf52DrawerContent");
-    if(!content)return;
+    if(!content||content.classList.contains("sf70-simple-mobile"))return;
     const expanded=content.querySelector('.sf52-nav-group-toggle[aria-expanded="true"]')?.dataset.group||localStorage.getItem("stopflow-052-open-group")||userDepartment();
     content.innerHTML="";
 

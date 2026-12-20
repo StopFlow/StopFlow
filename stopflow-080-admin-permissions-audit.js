@@ -8,8 +8,7 @@
     scheduled:false,
     proposalBusy:false,
     observers:[],
-    checklistSuggestionsLoading:false,
-    checklistSuggestionsSignature:'',
+    suggestionRequest:0,
     checklistRun:{itemId:'',loading:false,data:null}
   };
   const S=window.SF54;
@@ -355,18 +354,21 @@
 
   async function loadChecklistManagerSuggestions(){
     const panel=document.getElementById('checklistManagerPanel'),box=document.getElementById('checklistSuggestions');
-    if(!panel||panel.classList.contains('hidden')||!box||state.checklistSuggestionsLoading||!cloud()||!anyScope('checklists.templates.manage'))return;
-    state.checklistSuggestionsLoading=true;
+    const request=++state.suggestionRequest,actor=sessionNow();
+    if(!panel||!box)return;
+    const allowed=Boolean(actor?.id&&cloud()&&anyScope('checklists.templates.manage'));
+    panel.classList.toggle('hidden',!allowed);
+    box.replaceChildren();
+    const current=()=>request===state.suggestionRequest&&sessionNow()===actor&&allowed&&
+      !panel.closest('.hidden')&&box.isConnected&&anyScope('checklists.templates.manage');
+    if(!current())return;
     try{
       const {data,error}=await window.supabaseClient.from('checklist_suggestions')
         .select('id,template_id,proposed_by_name,department,proposed_label,explanation,status,created_at')
         .eq('status','en_attente').order('created_at',{ascending:false}).limit(100);
       if(error)throw error;
+      if(!current())return;
       const rows=(data||[]).filter(item=>has('checklists.templates.manage',item.department));
-      const signature=rows.map(item=>`${item.id}:${item.status}`).join('|');
-      if(signature===state.checklistSuggestionsSignature&&box.dataset.sf80AuditManaged==='1')return;
-      state.checklistSuggestionsSignature=signature;
-      box.dataset.sf80AuditManaged='1';
 
       if(!rows.length){
         box.innerHTML='<div class="checklist-empty">Aucune suggestion en attente pour les départements que vous gérez.</div>';
@@ -376,6 +378,7 @@
       let names=new Map();
       if(templateIds.length){
         const {data:templates}=await window.supabaseClient.from('checklist_templates').select('id,name').in('id',templateIds);
+        if(!current()||rows.some(item=>!has('checklists.templates.manage',item.department)))return;
         names=new Map((templates||[]).map(item=>[String(item.id),item.name]));
       }
       box.innerHTML=rows.map(item=>`<div class="checklist-suggestion" data-sf80-audit-suggestion="${esc(item.id)}">
@@ -404,8 +407,6 @@
             reviewed_at:new Date().toISOString(),review_note:section
           }).eq('id',item.id);
           if(updateError)return alert(updateError.message);
-          state.checklistSuggestionsSignature='';
-          await loadChecklistManagerSuggestions();
           document.getElementById('refreshChecklists')?.click();
         });
         bindTap(card.querySelector('[data-sf80-audit-refuse]'),async()=>{
@@ -416,13 +417,13 @@
             reviewed_at:new Date().toISOString(),review_note:String(note||'').trim()
           }).eq('id',item.id);
           if(updateError)return alert(updateError.message);
-          state.checklistSuggestionsSignature='';
           await loadChecklistManagerSuggestions();
         });
       });
     }catch(error){
+      if(current())setText(box,'Suggestions indisponibles. Appuyez sur Actualiser pour réessayer.');
       console.warn('StopFlow 0.8.0 — suggestions checklists',error);
-    }finally{state.checklistSuggestionsLoading=false}
+    }
   }
 
   function restrictChecklistTemplateModal(){
@@ -471,7 +472,7 @@
       if(start)start.hidden=!has('checklists.run',scope);
       const legacyAdd=card.querySelector('[data-add-template-item]');
       if(legacyAdd){
-        legacyAdd.textContent='Modifier';
+        setText(legacyAdd,'Modifier');
         legacyAdd.hidden=!has('checklists.templates.manage',scope);
       }
 
@@ -504,7 +505,6 @@
         note.textContent='Vous pouvez modifier directement les checklists des départements autorisés. Les suggestions envoyées par les équipes restent disponibles ici.';
         panel.querySelector('.flex.between')?.insertAdjacentElement('afterend',note);
       }
-      if(allowed)setTimeout(loadChecklistManagerSuggestions,0);
     }
 
     restrictChecklistTemplateModal();
@@ -609,6 +609,9 @@
     schedule();
   }
 
-  window.stopflow080AdminPermissionsAudit={active:true,version:'0.8.0',refresh:schedule,hasPermission:has};
+  // No network access from the general DOM observer. The checklist page calls
+  // this on opening, explicit refresh and decisions. Handle a late script once.
+  window.stopflow080AdminPermissionsAudit={active:true,version:'0.8.0',refresh:schedule,hasPermission:has,refreshChecklistSuggestions:loadChecklistManagerSuggestions};
+  if(document.querySelector('#app:not(.hidden) #checklists:not(.hidden) #checklistHome:not(.hidden)'))void loadChecklistManagerSuggestions();
   [0,120,350,800,1600,3000,5000].forEach(delay=>setTimeout(install,delay));
 })();

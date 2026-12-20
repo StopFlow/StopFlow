@@ -242,6 +242,37 @@ table{width:100%;border-collapse:collapse;min-width:780px}th,td{padding:13px 14p
 <script src="supabase-catalog.js?v=20261207-feedback1"></script>
 <script src="supabase-article-tools.js"></script>
 <script src="supabase-users.js?v=20261207-feedback1"></script>
+<!-- Download the legacy dependency chain in parallel. Its loader still controls
+     execution order and stops on a failed dependency. No data is prefetched. -->
+<link rel="preload" as="script" href="stopflow-checklists.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-050-correction.js?v=0500c2">
+<link rel="preload" as="script" href="stopflow-050-history.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-050-history-pdf.js?v=0500p1">
+<link rel="preload" as="script" href="stopflow-pwa.js?v=0510">
+<link rel="preload" as="script" href="stopflow-051-iphone-fix.js?v=0511">
+<link rel="preload" as="script" href="stopflow-052-mobile.js?v=0520">
+<link rel="preload" as="script" href="stopflow-052-mobile-corrections.js?v=0522">
+<link rel="preload" as="script" href="stopflow-053-desktop.js?v=0530">
+<link rel="preload" as="script" href="stopflow-053-readability-orders.js?v=0532">
+<link rel="preload" as="script" href="stopflow-054-data.js?v=0542">
+<link rel="preload" as="script" href="stopflow-054-ui.js?v=0542">
+<link rel="preload" as="script" href="stopflow-054-menu.js?v=0542">
+<link rel="preload" as="script" href="stopflow-054-final.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-054-supplier-refresh-fix.js?v=0543">
+<link rel="preload" as="script" href="stopflow-060-menu-auth-fix.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-060-multi-departments.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-060-permission-menu-fix.js?v=0601">
+<link rel="preload" as="script" href="stopflow-060-ideas-wording.js?v=20261207-feedback1">
+<link rel="preload" as="script" href="stopflow-060-bureau-simplify.js?v=0601">
+<link rel="preload" as="script" href="stopflow-060-user-form-cleanup.js?v=0601">
+<link rel="preload" as="script" href="stopflow-070-profile-permissions.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-070-profile-permissions-fix.js?v=0701">
+<link rel="preload" as="script" href="stopflow-070-profile-permissions-reload-fix.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-070-card-navigation.js?v=0701">
+<link rel="preload" as="script" href="stopflow-070-compact-menu.js?v=0702">
+<link rel="preload" as="script" href="stopflow-070-menu-final.js?v=0703">
+<link rel="preload" as="script" href="stopflow-070-card-personalization.js?v=20261122-service1">
+<link rel="preload" as="script" href="stopflow-070-card-personalization-ux-fix.js?v=20261122-service1">
 <script src="supabase-user-delete.js?v=20261207-feedback1"></script>
 <script>
 // Text and quoted HTML attributes only; keep the original values for storage and PDF generation.
@@ -878,16 +909,17 @@ $("#resetData").onclick=async()=>{if(isCloudMode())return alert("La réinitialis
 window.stopflowPilotStart = () => bootstrapAuth();
 </script>
 <link rel="stylesheet" href="stopflow-091-reservations.css?v=20261111-booking-v1">
+<script defer src="stopflow-080-startup-smooth.js?v=0800" data-stopflow-080-startup-smooth="0.8.0"></script>
 <script defer src="stopflow-097-dialogs.js?v=20261207-feedback1"></script>
 <script defer src="stopflow-091-reservations.js?v=20261207-feedback1"></script>
 <script defer src="stopflow-092-bookings.js?v=20261207-feedback1"></script>
-<link rel="stylesheet" href="stopflow-093-service.css?v=20261209-service-invoice1">
-<script defer src="stopflow-093-service-model.js?v=20261209-service-invoice1"></script>
+<link rel="stylesheet" href="stopflow-093-service.css?v=20261220-tables1">
+<script defer src="stopflow-093-service-model.js?v=20261220-tables1"></script>
 <link rel="stylesheet" href="stopflow-094-plan-editor.css?v=20261207-feedback1">
 <script defer src="stopflow-095-plan-reference.js?v=20261207-feedback1"></script>
 <script defer src="stopflow-094-plan-editor.js?v=20261207-feedback1"></script>
 <script defer src="stopflow-123-clients.js?v=20261220-clients2"></script>
-<script defer src="stopflow-093-service.js?v=20261219-clients1"></script>
+<script defer src="stopflow-093-service.js?v=20261220-tables1"></script>
 <script defer src="stopflow-pilot-password.js?v=20261207-feedback1"></script>
 <script defer src="stopflow-pilot.js?v=20261207-feedback1"></script>
 <link rel="stylesheet" href="stopflow-pilot-team.css?v=20261118-team1">

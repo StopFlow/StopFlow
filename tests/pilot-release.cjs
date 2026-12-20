@@ -28,7 +28,16 @@ try {
   }
   assert.equal(release.r3_reference.commit,'e160453537460c5b05e501d68d2376724b030317');
   assert.equal(release.r3_reference.assets['stopflow-093-service.js'],'51ea7ea71ea191597438d9cd68f8d82e3057a8bfef7dc10bdbce5c1472a0637a');
-  assert.equal(release.edition,'20261207-feedback1');
+  assert.equal(release.edition,'20261209-service-invoice1');
+  // Verify that the hints request exactly the files the legacy loaders
+  // will consume, with identical versions, without running any code early.
+  const expected=['supabase-user-delete.js','stopflow-054-final.js','stopflow-070-profile-permissions-reload-fix.js']
+    .flatMap(file=>Array.from(fs.readFileSync(path.join(output,file),'utf8').matchAll(/\.src="(stopflow-[\w-]+\.js\?v=[\w-]+)"/g),m=>m[1]));
+  const hints=Array.from(index.matchAll(/<link rel="preload" as="script" href="([^"]+)">/g),m=>m[1]);
+  assert(expected.length>0);
+  assert.deepEqual(hints,expected);
+  assert.equal(new Set(hints).size,hints.length);
+  for(const src of hints)assert(fs.existsSync(path.join(output,src.split('?')[0])));
   // The R3 reference stays immutable; service boundaries and optional departure evolve.
   assert.notEqual(release.assets['stopflow-093-service-model.js'],release.r3_reference.assets['stopflow-093-service-model.js']);
   assert.notEqual(release.assets['stopflow-093-service.css'],release.r3_reference.assets['stopflow-093-service.css']); // Action column evolves; immutable R3 reference stays intact.
