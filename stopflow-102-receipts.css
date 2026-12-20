@@ -158,3 +158,10 @@ body.sf101-harmony:has(#sf102Receipts:not(.hidden) .sf110-workspace) #sf101Conte
 .sf118-control-footer{display:block!important;padding:5px 7px!important;flex-shrink:0}.sf118-control-actions{display:flex;justify-content:flex-end;align-items:center;gap:7px}.sf118-control-actions>.btn{min-height:44px!important;max-width:100%;white-space:normal;text-align:center}.sf118-control-footer [data-control-status]{margin:0 0 4px;padding:3px 4px;font-size:12px;line-height:16px;max-height:48px;overflow-y:auto;touch-action:pan-y;color:#73313b}.sf118-control-footer [data-control-status][hidden]{display:none}
 .sf118-supplier-panel{max-height:24dvh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #bfd0e4;background:#f3f8ff;padding:6px;margin:3px 0}.sf118-supplier-panel>.btn{float:right;min-height:44px}.sf118-supplier-panel .sf116-supplier-card{clear:both}.sf110-sheet{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 @media(max-width:550px){.sf118-control-actions>.btn{flex:1;min-width:0;font-size:12px!important}}
+
+/* Keep the supplier, quantity and price on their own row on compact screens. */
+#sf102Receipts .sf116-secondary>[data-receipt=guide-unit]{background:#fff7e6;color:#784400;border:1px solid #d5ab61}
+@media (max-width:600px) and (orientation:portrait){
+ #sf102Receipts .sf119-wide-control .sf116-secondary>[data-receipt=guide-unit]{grid-column:1/3;grid-row:5;min-height:44px!important;justify-self:start;max-width:100%;margin:0}
+ #sf102Receipts .sf119-wide-control .sf116-secondary>[data-receipt=guide-unit]+.sf110-status{grid-column:3/-1}
+}

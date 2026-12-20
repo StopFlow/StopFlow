@@ -140,6 +140,15 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,engine})=>{
   a.equal(await page.locator('[data-guide-line="0"] [data-field=supplier_reference]').innerText(),'3119930');
  }
  checks.push('TABLETTE_834_PORTRAIT_ORDINATEUR_1440_EN_TETE_ET_PRIX_LEGACY_INCHANGES');
+ await page.setViewportSize({width:375,height:812});await settle();await show(0);
+ const unitRow=page.locator('[data-guide-line="0"]'),unitAction=unitRow.locator('[data-receipt=guide-unit]');
+ a.equal(await unitAction.innerText(),'Unité ?');
+ a.equal(await unitRow.locator('.sf124-quantity [data-receipt]').count(),0);
+ await unitAction.tap();await settle();
+ await unitRow.locator('.sf108-edit [data-line=unit]').waitFor({state:'visible'});
+ a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[0].unit),'');
+ a.equal(await page.evaluate(()=>stopflowReceipts.state.data.lines[0].unit_price),'4,150');
+ checks.push('UNITE_A_VERIFIER_DISTINCTE_DE_LA_QUANTITE_SANS_INVENTER_DE_VALEUR');
  // Completed controls have different labels: never force them into the draft's short bar.
  doc.receipt_state='complete';doc.phase='received';await page.setViewportSize({width:375,height:812});await page.evaluate(async id=>{stopflowReceiptReading.enter();await stopflowReceiptReading.resume(id)},id);await idle();await settle();
  a.equal(await page.locator('.sf118-control-actions [data-receipt=control-finish]').count(),0);a.equal(await page.locator('.sf118-control-actions [data-receipt=control-correct]').count(),1);
