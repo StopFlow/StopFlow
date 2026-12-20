@@ -17,7 +17,7 @@
       {id:"receipts",key:"inventory.use",title:"Réception marchandises",description:"Contrôler les livraisons et retrouver les documents",icon:"▣",tone:"blue",action:"receipts"},
       {key:"inventory.use",title:"Inventaires",description:"Compter les produits puis préparer les commandes",icon:"▦",tone:"blue",action:"inventory"},
       {key:"checklists.run",title:"Checklists",description:"Ouverture, fermeture et procédures",icon:"✓",tone:"green",action:"checklists"},
-      {key:"temperatures.use",title:"Températures",description:"Encoder et consulter les relevés",icon:"°",tone:"amber",action:"temperatures"},
+      {key:"temperatures.use",title:"Températures",description:"Relevés et appareils selon vos accès",icon:"°",tone:"amber",action:"temperatures"},
       {key:"history.view",title:"Historique",description:"Inventaires et commandes du département",icon:"◷",tone:"slate",action:"history"},
       {key:"lunchs.view",title:"Lunchs hebdomadaires",description:"Consulter les lunchs de la semaine",icon:"♨",tone:"rose",action:"lunchs"},
       {key:"monthly_suggestions.view",title:"Suggestions du mois",description:"Consulter les suggestions Cuisine",icon:"✧",tone:"violet",action:"suggestions-month"}
@@ -62,7 +62,12 @@
   const esc=value=>String(value??"").replace(/[&<>'"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'\"':"&quot;"}[char]));
   const isAdminUser=()=>typeof isAdmin==="function"?isAdmin():String(session?.role||"").toLowerCase()==="admin";
   const signature=(key,scope)=>`${key}|${scope}`;
-  const has=(key,scope)=>isAdminUser()||runtime.signatures.has(signature(key,scope));
+  const has=(key,scope)=>{
+    if(isAdminUser())return true;
+    if(key==='temperatures.use')return scope==='cuisine' &&
+      ['temperatures.readings.use','temperatures.equipment.manage'].some(k=>runtime.signatures.has(signature(k,scope)));
+    return runtime.signatures.has(signature(key,scope));
+  };
   const scopesFor=key=>isAdminUser()?OPERATIONAL.slice():OPERATIONAL.filter(scope=>has(key,scope));
   const zoneCards=zone=>(DEPARTMENT_CARDS[zone]||[]).filter(card=>has(card.key,zone));
   const zoneVisible=zone=>isAdminUser()||zoneCards(zone).length>0;

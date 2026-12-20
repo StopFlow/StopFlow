@@ -21,6 +21,7 @@ async function verify(){
   const authOutput=path.join(out,'auth');
   run(process.execPath,[path.resolve(__dirname,'../tests/pilot-auth-startup-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_AUTH_OUTPUT:authOutput,STOPFLOW_AUTH_ENGINES:'chromium'},150000);
   const auth=JSON.parse(fs.readFileSync(path.join(authOutput,'resultat.json'),'utf8'));if(auth.resultat!=='PASS')throw new Error('PILOT_AUTH_STARTUP_NOT_PASS');
+  run(process.execPath,[path.resolve(__dirname,'../tests/pilot-team-permissions.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_TEAM_OUTPUT:path.join(out,'permissions')},60000);
   const serviceOutput=path.join(out,'service');
   run(process.execPath,[path.resolve(__dirname,'../tests/pilot-service-shell-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_SERVICE_OUTPUT:serviceOutput,STOPFLOW_SERVICE_ENGINES:'chromium'},150000);
   run(process.execPath,[path.resolve(__dirname,'../tests/pilot-service-shell-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_SERVICE_OUTPUT:path.join(out,'placement'),STOPFLOW_SERVICE_ENGINES:'chromium',STOPFLOW_BOOKING_PLACEMENT_ONLY:'1'},150000);

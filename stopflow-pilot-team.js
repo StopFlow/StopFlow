@@ -5,7 +5,7 @@
   const PUBLIC_ORIGIN = 'https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app';
   const TARGET = 'https://mmrdpyhoawwoplbzqwag.supabase.co';
   const GROUPS = [
-    ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.use','Températures'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
+    ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.readings.use','Relever les températures'],['temperatures.equipment.manage','Gérer les appareils de froid'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
     ['Salle', 'salle', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Entretien & hygiène', 'nettoyage', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Général', 'global', [['ideas.share','Proposer des idées'],['banners.manage','Messages d’équipe'],['settings.manage','Paramètres']]],
@@ -107,7 +107,7 @@
     if (!state.context?.is_owner) {node.innerHTML='<h2>Équipe</h2><p>Cette page est réservée à Quentin.</p>'; return;}
     const rows=state.context.requests||[], row=selectedRow();
     const permitted=new Set((row?.permissions||[]).map(x=>x.permission_key+'|'+x.scope));
-    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">Inviter l’équipe</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section><h3>${esc(label)}</h3>${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section><h3>Réservations</h3>${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
+    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">Inviter l’équipe</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section><h3>${esc(label)}</h3>${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section><h3>Réservations</h3>${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
   }
   async function openTeam() {
     if (!state.context?.is_owner || !await leave()) return;
@@ -119,7 +119,7 @@
   async function refreshTeam() {
     if (state.busy) return;
     if (state.dirty && !state.uncertain && !await window.stopflowDialogs.confirm('Relire les droits enregistrés et abandonner les changements non enregistrés ?')) return;
-    try {await context(); state.uncertain=false; state.dirty=false;
+    try {await context(); state.uncertain=false; state.dirty=false; state.message=''; state.error=false;
       if (!selectedRow()) state.selected=(state.context.requests||[]).find(x=>x.status==='pending')?.profile_id || state.context.requests?.[0]?.profile_id || '';
       renderTeam(); toolbar();
     } catch {notice('Lecture des demandes impossible. Aucun changement de droits confirmé.',true);}
@@ -127,7 +127,16 @@
   function decisionPayload(decision) {
     const form=document.getElementById('sfPilotReview'), row=selectedRow();
     if (!form || !row) return null;
+    if(form.dataset.profile!==row.profile_id || form.dataset.version!==String(row.version)) {
+      notice('La fiche a changé. Actualisez les droits avant de continuer.',true);
+      return null;
+    }
     const permissions=[...form.querySelectorAll('[data-pilot-permission]:checked')].map(x=>({permission_key:x.dataset.pilotPermission,scope:x.dataset.scope}));
+    // The historical navigation key never implies a permission to record or manage.
+    const specific=x=>x.scope==='cuisine' && ['temperatures.readings.use','temperatures.equipment.manage'].includes(x.permission_key);
+    const previous=row.permissions||[];
+    const legacyOnly=previous.some(x=>x.scope==='cuisine' && x.permission_key==='temperatures.use') && !previous.some(specific);
+    if (permissions.some(specific) || legacyOnly) permissions.push({permission_key:'temperatures.use',scope:'cuisine'});
     for (const [manage,view] of [['lunchs.manage','lunchs.view'],['monthly_suggestions.manage','monthly_suggestions.view']]) {
       if (permissions.some(x=>x.permission_key===manage) && !permissions.some(x=>x.permission_key===view)) permissions.push({permission_key:view,scope:'cuisine'});
     }
@@ -135,6 +144,15 @@
     if (reservations.can_manage_bookings) reservations.can_view_bookings=true;
     if (reservations.can_view_bookings || reservations.can_manage_rooms || reservations.can_manage_tables || reservations.can_manage_layouts) reservations.can_view=true;
     return {p_profile:row.profile_id,p_version:row.version,p_decision:decision,p_role:form.elements.role.value,p_permissions:permissions,p_reservations:reservations};
+  }
+  function matchesDecision(row,args) {
+    if (!row || row.profile_id!==args.p_profile || row.version!==args.p_version+1 ||
+        row.status!==args.p_decision || row.role!==args.p_role) return false;
+    const active=args.p_decision==='approved';
+    const keys=list=>JSON.stringify(list.map(x=>[x.scope,x.permission_key]).sort());
+    return Array.isArray(row.permissions) && keys(row.permissions)===keys(active?args.p_permissions:[]) &&
+      row.reservations?.active===active &&
+      RESERVATIONS.every(([key])=>row.reservations[key]===(active && args.p_reservations[key]));
   }
   async function review(decision) {
     if (state.busy || state.uncertain || !state.context?.is_owner) return;
@@ -146,11 +164,16 @@
     try {const saved=await rpc('pilot_review_request',args);
       if (!saved || saved.version!==args.p_version+1) throw {code:'NON_CONFIRME'};
       if(who()!==actor)return;
-      state.dirty=false; state.message='Décision enregistrée. Droits relus sur le serveur.'; await context(); renderTeam(); toolbar();
+      const fresh=await rpc('pilot_team_context');
+      if(who()!==actor)return;
+      const row=fresh?.requests?.find(x=>x.profile_id===args.p_profile);
+      if(!fresh?.is_owner || !matchesDecision(row,args)) throw {code:'NON_CONFIRME'};
+      state.context=fresh; state.dirty=false; state.error=false;
+      state.message='Décision enregistrée. Droits relus sur le serveur.'; renderTeam(); toolbar();
     } catch (error) {
       if(who()!==actor)return;
       state.uncertain=true;
-      notice(error.code==='40001'?'Une autre décision a modifié cette demande. Votre sélection reste visible ; actualisez avant de décider.':'Résultat non confirmé. Votre sélection est conservée ; actualisez les demandes avant toute nouvelle décision.',true);
+      notice(error.code==='40001'?'Enregistrement refusé. Rechargez StopFlow et vérifiez les droits avant de réessayer.':'Résultat non confirmé. Votre sélection reste visible. Actualisez les demandes avant toute nouvelle décision.',true);
     } finally {state.busy=false;if(!state.uncertain)document.querySelector('#sfPilotReview fieldset')?.removeAttribute('disabled');}
   }
   async function refreshAccount() {
@@ -254,7 +277,7 @@
     const team=event.target.closest?.('[data-sf70-card="users"]');
     if(team){event.preventDefault();event.stopImmediatePropagation();openTeam();return;}
     const person=event.target.closest?.('[data-pilot-person]');
-    if(person){event.preventDefault();if(!state.dirty||await window.stopflowDialogs.confirm('Abandonner les changements non enregistrés ?')){state.selected=person.dataset.pilotPerson;state.dirty=false;state.message='';renderTeam();}return;}
+    if(person){event.preventDefault();if(state.busy)return;if(!state.dirty||await window.stopflowDialogs.confirm('Abandonner les changements non enregistrés ?')){state.selected=person.dataset.pilotPerson;state.dirty=false;state.message='';renderTeam();}return;}
     const action=event.target.closest?.('[data-pilot-action]')?.dataset.pilotAction; if(!action)return;
     event.preventDefault();event.stopImmediatePropagation();document.querySelector('#sfPilotToolbar details')?.removeAttribute('open');
     if(action==='home'&&await leave())window.stopflow070CardNavigation?.openHome();

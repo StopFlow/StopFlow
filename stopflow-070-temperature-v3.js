@@ -7,7 +7,7 @@
   const nav=()=>window.stopflow070CardNavigation;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const has=(key)=>Boolean(nav()?.hasPermission?.(key,'cuisine'));
-  const canRead=()=>has('temperatures.readings.use')||has('temperatures.use');
+  const canRead=()=>has('temperatures.readings.use');
   const canManage=()=>has('temperatures.equipment.manage');
   const dateTime=value=>{const d=new Date(value);return !value||Number.isNaN(d.getTime())?'—':d.toLocaleString('fr-BE',{dateStyle:'short',timeStyle:'short'})};
   const sessionName=()=>String(session?.name||[session?.prenom,session?.nom].filter(Boolean).join(' ')||'').trim()||'Utilisateur StopFlow';
@@ -216,7 +216,7 @@
     const holder=document.querySelector('#modalBox .sf70-permissions-holder');if(!holder||holder.querySelector('.sf70-admin-access')||holder.querySelector('.sf70-tv3-permission-group'))return;
     const legacy=holder.querySelector('[data-sf70-permission="temperatures.use"][data-sf70-scope="cuisine"]');if(!legacy)return;
     const set=preferred||(()=>{const user=state.editUserId&&Array.isArray(sharedUsers)?sharedUsers.find(u=>u.id===state.editUserId):null;return new Set((user?.permissions||[]).map(p=>`${p.permission_key}|${p.scope}`))})();
-    const reading=set.has('temperatures.readings.use|cuisine')||legacy.checked,manage=set.has('temperatures.equipment.manage|cuisine');
+    const reading=set.has('temperatures.readings.use|cuisine'),manage=set.has('temperatures.equipment.manage|cuisine');
     const row=legacy.closest('.sf70-switch-row');if(!row)return;
     const group=document.createElement('div');group.className='sf70-tv3-permission-group';group.innerHTML=`<div class="sf70-tv3-permission-title">Températures</div><label class="sf70-switch-row sf70-child"><span class="sf70-switch"><input type="checkbox" data-sf70-permission="temperatures.readings.use" data-sf70-scope="cuisine" ${reading?'checked':''}><span class="sf70-track"></span><span class="sf70-thumb"></span></span><span class="sf70-switch-label">Faire les relevés de température</span></label><label class="sf70-switch-row sf70-child"><span class="sf70-switch"><input type="checkbox" data-sf70-permission="temperatures.equipment.manage" data-sf70-scope="cuisine" ${manage?'checked':''}><span class="sf70-track"></span><span class="sf70-thumb"></span></span><span class="sf70-switch-label">Gérer les équipements frigorifiques</span></label><input type="checkbox" hidden data-sf70-permission="temperatures.use" data-sf70-scope="cuisine" data-sf70-legacy-alias="1" ${reading||manage?'checked':''}>`;
     row.replaceWith(group);

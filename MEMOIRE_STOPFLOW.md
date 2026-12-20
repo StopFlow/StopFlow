@@ -27,6 +27,12 @@
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
 
+#### Droits de relevé en cuisine · 20 décembre 2026
+
+- **Équipe → Cuisine** présente « Relever les températures » et « Gérer les appareils de froid ». Les deux cases sont indépendantes. La première autorise le relevé, la seconde la gestion des équipements. Le raccourci apparaît si au moins une des deux autorisations existe.
+- Le serveur vérifie le propriétaire et la version de la fiche. La [protection du pilote](supabase/migrations/20261220191920_stopflow_pilot_temperature_permissions_guard.sql) est appliquée. Si une ancienne page renvoie uniquement la clé historique à la place des droits réels, la décision est refusée. Recharger l’application, relire la fiche, puis enregistrer. L’écran confirme après avoir comparé les droits relus à la demande.
+- Sur profils fictifs, les 64 combinaisons de sauvegarde et les 11 contrôles SQL ont réussi. Un relevé complet a été vérifié dans des tables temporaires après modification d’Historique. Les droits présents sur le pilote sont restés identiques. Le [test du formulaire](tests/pilot-team-permissions.cjs) utilise des réponses simulées. À confirmer sur les appareils de cuisine lors du prochain relevé réel.
+
 #### Démarrage du pilote · 20 décembre 2026
 
 - **Mise à jour des appareils.** L’icône du pilote ouvre la racine du site installé. Le service worker utilise le réseau et ne garde pas de copie hors ligne des pages. Une version publiée sur l’adresse stable est disponible au rechargement. Finir et enregistrer les saisies avant de fermer l’application. Une page déjà ouverte ou un raccourci vers un déploiement figé peuvent rester sur une ancienne version.
@@ -112,7 +118,7 @@ La V1 a été jugée exploitable. Pendant un à deux mois, centraliser les retou
 **20 décembre 2026 · Cuisine et suivi.** Dans **Général → Bugs & idées → Retours de l’équipe**, un administrateur peut modifier le statut ou répondre depuis le détail. Le collaborateur retrouve l’historique daté sous **Mes retours**, y compris les signalements saisis comme idées. L’action `status` de `pilot_feedback` accepte une réponse facultative. `read` restitue le suivi à l’auteur autorisé et aux administrateurs. Les essais de reprise après coupure réutilisent le même identifiant de requête. Migration du pilote `stopflow_pilot_feedback_replies`.
 
 - Le nombre de bons distincts pour le scan IA est illimité depuis `stopflow_pilot_scan_credit_only`. Dans les paramètres, actualiser les crédits du pilote. Le calcul déduit les dépenses et les montants réservés. Une tentative requiert 0,40 $ US disponibles. Le solde du fournisseur reste distinct. Conserver la confirmation des nouvelles analyses et les protections contre les doublons.
-- Pour les relevés en cuisine, vérifier explicitement `temperatures.readings.use` dans le périmètre `cuisine`. La permission historique `temperatures.use` permet d’ouvrir l’écran à elle seule. La gestion des équipements reste indépendante. Deux profils cuisine ont récupéré le droit d’enregistrement. Ne jamais tester avec une température fictive sur le pilote.
+- Pour les relevés en cuisine, vérifier explicitement `temperatures.readings.use` dans le périmètre `cuisine`. La clé historique `temperatures.use` seule ne permet plus d’ouvrir l’écran. La gestion des équipements reste indépendante. Deux profils cuisine ont récupéré le droit d’enregistrement. Ne jamais tester avec une température fictive sur le pilote.
 
 L’icône de bug fige le contexte au moment de l’appui. Le collaborateur explique le problème en une phrase. Le rapport associe le module, l’écran, la dernière action identifiable, la catégorie d’erreur et la version disponibles. Il ne joint ni la photo ni les champs du formulaire. Chacun retrouve ses retours. L’administrateur les trie par module et statut **Nouveau → À traiter → Traité**. Voir [fonctionnement et confidentialité](docs/BUGS-IDEES-PILOTE-20261207.md).
 
