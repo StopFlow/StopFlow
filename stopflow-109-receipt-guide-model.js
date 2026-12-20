@@ -34,8 +34,8 @@ function displayPrice(line){
  const uncertain=warnings.some(k=>['unit_price','currency','unit','pack_unit','pack_quantity','basis'].includes(k))||(value===null&&(known||line.price_printed===true));
  if(value===null)return {text:uncertain?'À vérifier':'—',uncertain};
  const money=value.toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:4}),currency=line.currency==='EUR'?' €':line.currency?' '+line.currency:'';
- const rawUnit=String(line.pack_unit||line.unit||'').trim(),unit=rawUnit.toLowerCase()==='l'?'L':rawUnit,pack=num(line.pack_quantity),denominator=unit?'/'+(pack!==null&&pack!==1?pack.toLocaleString('fr-BE')+' ':'')+unit:'';
- return {text:money+currency+denominator+(['HT','TTC'].includes(line.basis)?' '+line.basis:''),uncertain};
+ const rawUnit=String(line.pack_unit||line.unit||'').trim(),unit=warnings.some(k=>['unit','pack_unit','pack_quantity'].includes(k))||/^[\d\s.,€]+$/.test(rawUnit)?'':rawUnit.toLowerCase()==='l'?'L':rawUnit,pack=num(line.pack_quantity),denominator=unit?'/'+(pack!==null&&pack!==1?pack.toLocaleString('fr-BE')+' ':'')+unit:'';
+ return {text:money+currency+denominator+(['HT','TTC'].includes(line.basis)&&!warnings.includes('basis')?' '+line.basis:''),uncertain};
 }
 // Phone display only: readable unit prices survive an uncertain billing unit.
 // This neither derives a price from a line total nor authorizes a catalogue comparison.
@@ -58,10 +58,16 @@ function displayDate(value){
  return Number.isNaN(date.getTime())?'Date à vérifier':date.toLocaleDateString('fr-BE',{timeZone:'Europe/Brussels',day:'2-digit',month:'2-digit',year:'numeric'});
 }
 function compare(line,offer,history,document){
- if((line.uncertain_fields||[]).some(k=>['unit_price','unit','pack_unit','pack_quantity','basis','currency'].includes(k)))return {ok:false,reason:'Lecture du prix ou du conditionnement à vérifier.'};
+ if((line.uncertain_fields||[]).some(k=>['unit_price','unit','pack_unit','pack_quantity','basis','currency','quantity','line_total','deposit','reread_unmatched'].includes(k)))return {ok:false,reason:'Lecture du prix ou du conditionnement à vérifier.'};
+ if(typeof window!=='undefined'&&window.stopflowReceiptMemoryModel?.price(line).status==='review')return {ok:false,reason:'Prix ou montant de la ligne à vérifier sur le bon.'};
  const current=num(line.unit_price),pack=num(line.pack_quantity||'1'),unit=String(line.pack_unit||line.unit||'').trim().toLowerCase(),units={kg:['mass',1],g:['mass',.001],l:['volume',1],ml:['volume',.001],cl:['volume',.01],piece:['piece',1],'pièce':['piece',1]};
  if(current===null||!pack||!units[unit]||!['HT','TTC'].includes(line.basis)||line.currency!=='EUR')return {ok:false,reason:'Prix, unité, conditionnement, devise ou base HT/TTC à vérifier.'};
- if(!offer||offer.supplier_id!==document.supplier_id||String(offer.supplier_reference).trim().toLowerCase()!==String(line.supplier_reference).trim().toLowerCase()||line.uncertain_fields?.includes('supplier_reference'))return {ok:false,reason:'Référence fournisseur non confirmée ou ambiguë.'};
+ if(!offer||offer.supplier_id!==document.supplier_id||String(offer.supplier_reference).trim()!==String(line.supplier_reference).trim()||line.uncertain_fields?.includes('supplier_reference'))return {ok:false,reason:'Référence fournisseur non confirmée ou ambiguë.'};
+ if(typeof window!=='undefined'&&window.stopflowCentralCatalogue?.reviewHistory){
+  const checked=window.stopflowCentralCatalogue.reviewHistory(history.filter(h=>h.offer_id===offer.id),null);
+  if(checked.conflicts)return {ok:false,reason:'Prix contradictoires pour le même bon. Vérifiez les originaux.'};
+  history=checked.series;
+ }
  const compatible=history.filter(h=>h.offer_id===offer.id&&h.document_id!==document.id&&h.price_date<=document.date&&units[String(h.pack_unit).toLowerCase()]?.[0]===units[unit][0]&&Number(h.pack_quantity)>0&&h.basis===line.basis&&(!h.currency||h.currency==='EUR')&&num(h.pack_price)!==null).map(h=>({...h,comparable:num(h.pack_price)/(Number(h.pack_quantity)*units[String(h.pack_unit).toLowerCase()][1])*pack*units[unit][1]})).sort((a,b)=>String(b.price_date).localeCompare(String(a.price_date))||String(b.id).localeCompare(String(a.id)));
  const previous=compatible[0];if(previous&&previous.price_date===document.date)return {ok:false,reason:'Prix du même jour : ordre des confirmations non disponible pour établir un prix antérieur.'};if(previous&&new Set(compatible.filter(h=>h.price_date===previous.price_date).map(h=>h.comparable)).size>1)return {ok:false,reason:'Plusieurs prix confirmés différents à la même date : comparaison ambiguë.'};
  return previous?{ok:true,current,previous:Math.round(previous.comparable*10000)/10000,difference:Math.round((current-previous.comparable)*10000)/10000,date:previous.price_date,unit,pack,basis:line.basis,currency:'EUR'}:{ok:false,reason:'Aucun prix antérieur confirmé avec une unité, un conditionnement et une base HT/TTC compatibles.'};

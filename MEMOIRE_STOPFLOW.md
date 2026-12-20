@@ -61,6 +61,15 @@
 
 [Inventaire par référence](docs/INVENTAIRE-COMPTOIR-20261205.md) · [Règles des références internes](supabase/pilot/receipt-internal-references.sql)
 
+#### Inventaires et bons · 20 décembre 2026
+
+Quentin reporte le choix des stocks cibles. Le comptage reste libre ou sur liste. Ne pas initialiser de niveaux ni lancer de commande.
+
+- Après réouverture, conserver le brouillon local précédent avant de saisir un autre comptage. Le secours reste propre à l’utilisateur, au département, au navigateur et à l’appareil. Enregistrer et attendre confirmation avant de changer d’appareil.
+- Pour les nouveaux scans, distinguer la référence exacte du fournisseur, l’unité de facturation et le contenu du colis. « Unité ? » ouvre la correction. L’indication du dernier prix connu pour cette référence ne vaut pas confirmation. Conserver l’original, ne pas déduire une unité d’un nombre et ne pas relancer une lecture payante.
+- La [migration du pilote](supabase/migrations/20261220212838_stopflow_pilot_receipt_units_history.sql) est appliquée. En publication automatique, une référence confirmée peut rester sans prix. Garder les montants incertains ou incohérents hors de l’historique. Vérifier les doublons par offre, date et numéro de bon. Le graphique regroupe les répétitions identiques et signale les divergences, en gardant les sources. Aucune reprise en masse des anciens bons.
+- Contrôles sur données fictives avec `node tests/inventory-restart.cjs` et `node tests/receipt-pricing.cjs`. Le générateur `node tests/receipt-pricing-sql.cjs` produit le test de publication sur tables temporaires avec annulation (42 contrôles). Vérifier le manifeste servi après publication. Reste à observer un prochain bon en conditions réelles sur tablette.
+
 ### Cuisine et Salle au quotidien
 
 - Les checklists et relevés des températures des installations sont distincts du contrôle des marchandises à l’arrivée.

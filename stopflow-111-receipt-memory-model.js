@@ -3,13 +3,45 @@
 'use strict';
 const number=x=>/^\d+(?:[.,]\d+)?$/.test(String(x??'').trim())&&Number.isFinite(Number(String(x).replace(',','.')))?Number(String(x).replace(',','.')):null;
 const ref=v=>String(v??'').trim().toLowerCase();
-const unit=v=>({litre:'l',litres:'l',liter:'l',liters:'l',litreS:'l',kilo:'kg',kilos:'kg',kilogramme:'kg',kilogrammes:'kg',pieces:'piece','pièces':'piece','pièce':'piece'}[ref(v)]||ref(v));
+// Only explicit billing units. Never derive them from a number or a pack size in a name.
+const synonyms=new Map(Object.entries({
+ kg:'kg',kgs:'kg',kilo:'kg',kilos:'kg',kilogramme:'kg',kilogrammes:'kg',
+ g:'g',gr:'g',grs:'g',gramme:'g',grammes:'g',l:'l',lt:'l',ltr:'l',litre:'l',litres:'l',liter:'l',liters:'l',
+ cl:'cl',centilitre:'cl',centilitres:'cl',ml:'ml',millilitre:'ml',millilitres:'ml',
+ pc:'piece',pcs:'piece',pce:'piece',pces:'piece',piece:'piece',pieces:'piece','pièces':'piece','pièce':'piece'
+}));
+const billingUnit=v=>synonyms.get(ref(v).replace(/\.$/,''))||'';
+const unit=v=>billingUnit(v)||ref(v);
+function scanLine(source){
+ const l=structuredClone(source);
+ if(l.type!=='product'||l.source_section==='missing'||l.corrected_fields?.length)return l;
+ const u=billingUnit(l.unit),raw=String(l.unit??'').trim();
+ if(u)l.unit=u;
+ else if(!raw||/^[\d.,\s€%]+$/.test(raw)||/^(?:eur|euros?)$/i.test(raw)){
+  if(raw)l.source_unit_raw=raw;
+  l.unit='';l.uncertain_fields=[...new Set([...(l.uncertain_fields||[]),'unit'])];
+ }
+ const name=String(l.description||'').replace(/\s+(?:offre\s+)?achetez\s+plus\s*[,!:–-]?\s*payez\s+moins[.!]?\s*$/i,'').trim();
+ if(name&&name!==l.description){l.source_description_raw=l.description;l.description=name;}
+ return l;
+}
+function unitReview(l){
+ return !billingUnit(l.unit)||(l.uncertain_fields||[]).includes('unit');
+}
+function unitHint(line,context,supplier){
+ const code=String(line.supplier_reference||'').trim();
+ if(!supplier||!code||/[?\uFFFD]/.test(code)||line.uncertain_fields?.includes('supplier_reference'))return '';
+ const matches=(context?.offers||[]).filter(o=>o.active!==false&&o.supplier_id===supplier&&String(o.supplier_reference||'').trim()===code);
+ if(matches.length!==1)return '';
+ const o=matches[0];
+ return Number(o.pack_quantity)===1&&o.pack_price!=null?billingUnit(o.pack_unit):'';
+}
 function price(l){
  const errors=l.uncertain_fields||[],corrected=l.corrected_fields||[],printed=Boolean(l.price_printed||corrected.includes('unit_price')||!l.price_derivation&&String(l.unit_price??'').trim());
  const value=number(l.unit_price),q=number(l.quantity),total=number(l.line_total),u=unit(l.pack_unit||l.unit),basis=l.basis,currency=l.currency;
  const ambiguous=errors.some(k=>['unit_price','quantity','unit','pack_unit','pack_quantity','basis','currency','line_total'].includes(k)&&!corrected.includes(k));
  const pack=number(l.pack_quantity||'1');
- if(printed){const inconsistent=(!l.line_total_basis||l.line_total_basis===basis)&&pack===1&&q>0&&total!==null&&value!==null&&Math.abs(q*value-total)>.02;return {status:ambiguous||inconsistent||value===null||q===0?'review':corrected.includes('unit_price')?'corrected':'read',value,unit:u,basis,currency,reason:inconsistent?'Montant, quantité et prix imprimé incohérents.':''};}
+ if(printed){const inconsistent=(!l.line_total_basis||l.line_total_basis===basis)&&pack===1&&q>0&&total!==null&&value!==null&&Math.abs(q*value-total)>.02;return {status:ambiguous||inconsistent||value===null||q===0||!billingUnit(u)||!(pack>0)?'review':corrected.includes('unit_price')?'corrected':'read',value,unit:u,basis,currency,reason:inconsistent?'Montant, quantité et prix imprimé incohérents.':''};}
  if(total===null)return {status:l.price_printed||errors.includes('unit_price')?'review':'absent',value:null,unit:u,basis,currency};
  if(l.line_total_basis&&l.line_total_basis!==basis||ambiguous||!q||q<=0||!['kg','g','l','cl','ml','piece'].includes(u)||pack!==1||unit(l.unit)!==u||!['HT','TTC'].includes(basis)||currency!=='EUR'||l.line_total_net===false||Number(l.deposit?.replace?.(',','.')||0)>0&&!l.line_total_net)return {status:'review',value:null,unit:u,basis,currency,reason:'Quantité, montant net, unité, conditionnement ou base à vérifier.'};
  return {status:'calculated',value:Math.round(total/q*10000)/10000,unit:u,basis,currency,net:total,quantity:q};
@@ -77,5 +109,5 @@ function classify(data){
  d.lines=products;d.containers=containers;d.missing_lines=missing;d.excluded_lines=excluded;
  return d;
 }
-return {number,ref,unit,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity,isContainer,rowRole,classify};
+return {number,ref,unit,billingUnit,scanLine,unitReview,unitHint,price,applyPrice,isMissing,missing,temperature,quantityValue,quantity,isContainer,rowRole,classify};
 });
