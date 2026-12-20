@@ -109,6 +109,11 @@ Le [test du répertoire](tests/client-directory-rls/check.cjs) utilise exclusive
 
 La V1 a été jugée exploitable. Pendant un à deux mois, centraliser les retours dans **Général → Bugs & idées**. Prioriser pour la V2 les blocages de service, les risques de perte de saisie et les problèmes récurrents.
 
+**20 décembre 2026 · Cuisine et suivi.** Dans **Général → Bugs & idées → Retours de l’équipe**, un administrateur peut modifier le statut ou répondre depuis le détail. Le collaborateur retrouve l’historique daté sous **Mes retours**, y compris les signalements saisis comme idées. L’action `status` de `pilot_feedback` accepte une réponse facultative. `read` restitue le suivi à l’auteur autorisé et aux administrateurs. Les essais de reprise après coupure réutilisent le même identifiant de requête. Migration du pilote `stopflow_pilot_feedback_replies`.
+
+- Le nombre de bons distincts pour le scan IA est illimité depuis `stopflow_pilot_scan_credit_only`. Dans les paramètres, actualiser les crédits du pilote. Le calcul déduit les dépenses et les montants réservés. Une tentative requiert 0,40 $ US disponibles. Le solde du fournisseur reste distinct. Conserver la confirmation des nouvelles analyses et les protections contre les doublons.
+- Pour les relevés en cuisine, vérifier explicitement `temperatures.readings.use` dans le périmètre `cuisine`. La permission historique `temperatures.use` permet d’ouvrir l’écran à elle seule. La gestion des équipements reste indépendante. Deux profils cuisine ont récupéré le droit d’enregistrement. Ne jamais tester avec une température fictive sur le pilote.
+
 L’icône de bug fige le contexte au moment de l’appui. Le collaborateur explique le problème en une phrase. Le rapport associe le module, l’écran, la dernière action identifiable, la catégorie d’erreur et la version disponibles. Il ne joint ni la photo ni les champs du formulaire. Chacun retrouve ses retours. L’administrateur les trie par module et statut **Nouveau → À traiter → Traité**. Voir [fonctionnement et confidentialité](docs/BUGS-IDEES-PILOTE-20261207.md).
 
 | Point connu au 16 décembre | État et prochaine vérification utile |
