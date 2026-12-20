@@ -74,7 +74,7 @@ if(usersDescription)usersDescription.textContent="Créer les comptes, attribuer 
                       const data=document.createElement("script");data.src="stopflow-054-data.js?v=0542";data.async=false;data.dataset.stopflowDepartmentData="0.5.4";
                       data.onload=()=>{
                         if(document.querySelector('script[data-stopflow-department-ui="0.5.4"]'))return;
-                        const ui=document.createElement("script");ui.src="stopflow-054-ui.js?v=0542";ui.async=false;ui.dataset.stopflowDepartmentUi="0.5.4";
+                        const ui=document.createElement("script");ui.src="stopflow-054-ui.js?v=20261220-cuisine1";ui.async=false;ui.dataset.stopflowDepartmentUi="0.5.4";
                         ui.onload=()=>{
                           if(document.querySelector('script[data-stopflow-department-menu="0.5.4"]'))return;
                           const menu=document.createElement("script");menu.src="stopflow-054-menu.js?v=0542";menu.async=false;menu.dataset.stopflowDepartmentMenu="0.5.4";
