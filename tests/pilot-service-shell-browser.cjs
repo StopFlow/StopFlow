@@ -146,6 +146,12 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    await moveTouch('Start',0);await moveTouch('Move',rect.width*.8);await moveTouch('End',0);
    assert((await seven.boundingBox()).x>rect.x+rect.width*.5,'Déplacement sur écran tactile étroit');
    await unchanged(still);await input.detach();
+   const covered=await action('layout-undo').evaluate(b=>{
+    const rect=n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)};
+    const r=b.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return b.contains(at)?null:[rect(b),rect(b.parentElement),rect(b.closest('.sf93-floor-heading')),at?.tagName,window.visualViewport?.scale];
+   });
+   assert.equal(covered,null,'Bouton annuler accessible '+JSON.stringify(covered));
    await action('layout-undo').tap();
    await page.setViewportSize({width:1024,height:768});await frame();
    result.etapes.push('TOUS_EXPLICATION_PUIS_MIDI_DEPLACEMENT_TACTILE_900');

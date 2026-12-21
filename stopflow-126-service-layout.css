@@ -6,7 +6,7 @@
 #sf93Service .sf126-controls{display:flex;align-items:center;gap:6px;margin-left:auto}
 #sf93Service .sf126-controls .sf126-undo{font-size:23px;padding:4px 8px}
 #sf93Service .sf126-btn:disabled{opacity:.5;cursor:default}
-#sf93Service .sf126-editing .sf93-floor-heading{background:#fff7e6;border-color:#ecc781}
+#sf93Service .sf126-editing .sf93-floor-heading{background:#fff7e6;border-color:#ecc781;position:relative;z-index:2;isolation:isolate}
 #sf93Service .sf126-editing .sf93-plan{box-shadow:inset 0 0 0 3px #d48312}
 #sf93Service .sf126-editing .sf93-plan svg,#sf93Service .sf126-editing [data-service-table],#sf93Service .sf126-editing [data-service-table] *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 #sf93Service .sf126-editing .sf93-table-top{stroke-dasharray:6 3;stroke-width:2.4}
@@ -23,8 +23,9 @@
  #sf93Service .sf93-floor-panel .sf126-undo{font-size:23px}
 }
 @media(max-width:930px){
- #sf93Service .sf126-editing .sf93-plan-choice{display:none}
- #sf93Service .sf126-controls{margin:auto;gap:4px}
+ #sf93Service .sf126-editing .sf93-plan-choice{display:none!important}
+ #sf93Service .sf126-editing .sf93-floor-heading .sf126-controls{position:absolute;inset:0;display:flex;flex-flow:row nowrap;justify-content:center;align-items:center;margin:0;gap:4px}
+ #sf93Service .sf126-editing .sf126-controls>.sf126-btn{width:auto!important;height:44px;min-height:44px;max-height:44px;flex:none}
  #sf93Service .sf93-floor-heading>.sf126-open span{display:none}
 }
 @media(max-width:425px){
