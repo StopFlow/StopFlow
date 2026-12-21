@@ -15,7 +15,7 @@
 #sf93Service .sf126-editing .sf126-blocked .sf93-table-top{stroke:#ac2222;fill:#ffe0de}
 /* Keep identical vertical space for instructions, errors and save confirmation. */
 #sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{display:block;box-sizing:border-box;height:28px;min-height:0;flex:none;overflow-y:auto;white-space:normal;margin:0;padding:6px 10px;font-size:12px;line-height:16px}
-#sf93Service .sf93-floor-panel.sf126-editing .sf93-drag-hint,#sf93Service .sf93-floor-panel.sf126-choosing .sf93-drag-hint{color:#734300;background:#fff7e6;font-weight:650}
+#sf93Service .sf93-floor-panel.sf126-editing .sf93-drag-hint{color:#734300;background:#fff7e6;font-weight:650}
 @media(max-width:1090px){#sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{height:44px}}
 @media(max-width:425px){#sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{height:60px}}
 @media(max-width:1090px){
@@ -23,9 +23,9 @@
  #sf93Service .sf93-floor-panel .sf126-undo{font-size:23px}
 }
 @media(max-width:930px){
- #sf93Service .sf126-editing .sf93-plan-choice,#sf93Service .sf126-choosing .sf93-plan-choice{display:none}
+ #sf93Service .sf126-editing .sf93-plan-choice{display:none}
  #sf93Service .sf126-controls{margin:auto;gap:4px}
- #sf93Service .sf93-floor-panel .sf126-open span{display:none}
+ #sf93Service .sf93-floor-heading>.sf126-open span{display:none}
 }
 @media(max-width:425px){
  #sf93Service .sf93-floor-panel.sf126-editing .sf93-floor-heading{padding:4px}
@@ -42,3 +42,11 @@
 #sf93Service .sf93-plan svg[data-sf127-camera].sf127-moving *{cursor:grabbing}
 #sf93Service .sf126-editing .sf93-plan svg[data-sf127-camera]{cursor:default}
 #sf93Service .sf126-editing .sf93-plan-footer button:disabled{opacity:.42;cursor:default}
+
+#sf93Service .sf93-floor-heading .sf126-locks{margin:0 0 0 auto;gap:4px}
+#sf93Service .sf126-locks .sf126-open{margin:0}
+#sf93Service .sf126-editing .sf93-plan{touch-action:none;overscroll-behavior:contain}
+@media(max-width:425px){
+ #sf93Service .sf93-floor-heading .sf126-locks .sf126-open{gap:3px;padding:4px 6px;font-size:12px}
+ #sf93Service .sf93-floor-heading:has(.sf126-locks){gap:5px;padding-inline:5px}
+}

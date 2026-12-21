@@ -39,8 +39,15 @@ let sent=[],conflict=true;
 const controller=P.connect({S,M,current:()=>true,render:()=>{},refresh:async()=>{},ask:async()=>true,rpc:async(n,a)=>{sent.push({n,a});if(conflict)throw {code:'40001'};return {revision:2}}});
 async function check(){
  assert.deepEqual(controller.decorate(z).elements,base);
- await controller.action('layout-open');assert(controller.choosing());assert(!controller.active());
- await controller.action('layout-midi');assert(controller.active());
+ assert.match(controller.controls(),/layout-midi/);assert.match(controller.controls(),/layout-soir/);
+ assert.doesNotMatch(controller.controls(),/layout-open/);
+ S.access.can_manage_layouts=false;assert.equal(controller.controls(),'');
+ await controller.action('layout-midi');assert(!controller.active());assert.equal(S.period,'tous');
+ S.access.can_manage_layouts=true;
+ await controller.action('layout-soir');assert(controller.active());assert.equal(S.period,'soir');
+ assert.match(controller.controls(),/layout-lock/);assert.deepEqual(controller.decorate(z).elements,base);
+ await controller.action('layout-lock');assert(!controller.active());assert.equal(sent.length,0);
+ S.period='tous';await controller.action('layout-midi');assert(controller.active());assert.equal(S.period,'midi');
  const redistributed=controller.decorate(z).elements,updated=plan(redistributed);
  assert.notDeepEqual(updated.links,start.links);assert.deepEqual(updated.assignments,start.assignments);
  assert.equal(updated.links.length,9);
@@ -78,6 +85,6 @@ async function check(){
  await controller.action('layout-open');assert.deepEqual(controller.decorate(z).frame,frameBefore);
  await controller.action('layout-cancel');assert.deepEqual(controller.decorate(z).frame,frameBefore);
  controller.fit();assert.deepEqual(controller.decorate(z).frame,M.frame(base));
- console.log('PASS · cadrage et zoom constants à l’ouverture, après sauvegarde et annulation, 4 bords, alignement 7/8/9/10/1, retrait, réouverture, 3 groupes, 9 cordons, accès, chevauchement, plan initial, conflit, séparation des services et des dates');
+ console.log('PASS · cadenas directs midi et soir, cadrage et zoom constants à l’ouverture, après sauvegarde et annulation, 4 bords, alignement 7/8/9/10/1, retrait, réouverture, 3 groupes, 9 cordons, accès, chevauchement, plan initial, conflit, séparation des services et des dates');
 }
 check().catch(err=>{console.error(err);process.exitCode=1});

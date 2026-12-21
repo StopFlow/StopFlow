@@ -6,24 +6,27 @@
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
  function connect({S,layout,cancelBooking}){
-  let controller,scope='',offset={x:0,y:0},anchor=null,command=null;
+  let controller,scope='',period='',offset={x:0,y:0},anchor=null,command=null;
   function reset(){
    offset={x:0,y:0};S.planZoom=1;anchor=null;
   }
   function unbind(){controller?.abort();controller=null;command=null}
-  function bind(node){
+  function bind(node,fixed=false){
    unbind();
    const svg=node.querySelector('svg[data-sf127-camera]');
    if(!svg||S.editor)return;
-   const editing=!!layout?.active(),[width,height]=svg.dataset.sf127Camera.split(' ').map(Number);
-   const id=JSON.stringify([S.key,S.seq,S.day,S.period,S.plan,width,height]);
-   if(id!==scope){scope=id;reset()}
+   const editing=fixed||!!layout?.active()||!!svg.querySelector('[data-sf126-surface]');
+   const [width,height]=svg.dataset.sf127Camera.split(' ').map(Number);
+   const id=JSON.stringify([S.key,S.seq,S.day,S.plan,width,height]);
+   if(id!==scope||(period!==S.period&&!editing))reset();
+   scope=id;period=S.period;
    const center={x:width/2,y:height/2};
    const pointers=new Map();
    let pan=null,pinch=null,consumed=false,ignoreClick=false,safari=null,lastMouse=null;
    controller=new AbortController();
    const opts={signal:controller.signal,capture:true,passive:false};
    const on=(t,n,f)=>t.addEventListener(n,f,opts);
+   const canNavigate=()=>!editing&&!opts.signal.aborted&&!layout?.active()&&svg.isConnected!==false;
    function paint(){
     const w=width/S.planZoom,h=height/S.planZoom;
     svg.setAttribute('viewBox',[center.x+offset.x-w/2,center.y+offset.y-h/2,w,h].join(' '));
@@ -45,7 +48,7 @@
    // Keep the content under the fingers invariant, including a moving pinch midpoint.
    function place(world,screen,zoom){
     const m=metrics();
-    if(!m.unit||!Number.isFinite(zoom))return;
+    if(!canNavigate()||!m.unit||!Number.isFinite(zoom))return;
     S.planZoom=clamp(zoom,.6,4);
     const scale=m.unit*S.planZoom;
     const axis=(key,size)=>{
@@ -77,11 +80,10 @@
      if(e.isPrimary===false){layout.cancelDrag();take(e)}
     });
     on(svg,'touchmove',e=>{if(e.touches.length>1){layout.cancelDrag();take(e)}});
-    on(window,'blur',()=>layout.cancelDrag());
     return;
    }
    command=a=>{
-    if(pointers.size)return;
+    if(!canNavigate()||pointers.size)return;
     const selected=svg.querySelector('[data-service-table].selected .sf93-table-top')?.getBoundingClientRect();
     const p=anchor&&toScreen(anchor),q=selected&&{x:selected.left+selected.width/2,y:selected.top+selected.height/2};
     zoomHere(visible(p)?p:visible(q)?q:metrics(),S.planZoom*(a==='plan-zoom-in'?1.2:1/1.2));
@@ -101,7 +103,7 @@
     pinch={zoom:S.planZoom,dist:Math.max(1,distance(a,b)),world:toWorld(mid(a,b))};
    }
    on(svg,'pointerdown',e=>{
-    if(e.button!==0)return;
+    if(!canNavigate()||e.button!==0)return;
     const p=point(e);
     pointers.set(e.pointerId,p);
     if(pointers.size>1){
@@ -115,6 +117,7 @@
     if(!table)capture(e.pointerId);
    });
    on(window,'pointermove',e=>{
+    if(!canNavigate())return;
     if(!pointers.has(e.pointerId)){
      if(e.pointerType==='mouse'&&svg.contains(e.target))lastMouse=point(e);
      return;
@@ -170,7 +173,7 @@
    on(svg,'gestureend',e=>{take(e);safari=null});
    paint();
   }
-  return {bind,unbind,reset,zoom:a=>command?.(a)};
+  return {bind,freeze:node=>bind(node,true),unbind,reset,zoom:a=>command?.(a)};
  }
  root.stopflowPlanCamera={connect};
 })(window);

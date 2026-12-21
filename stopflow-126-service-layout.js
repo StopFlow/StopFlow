@@ -62,7 +62,7 @@
  }
  const lockIcon=open=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="'+(open?'M8 10V7a5 5 0 0 1 9.9-1':'M7 10V7a5 5 0 0 1 10 0v3')+'M12 15v2"/></svg>';
  function connect({S,M,rootNode,rpc,render,refresh,ask,current,ropeMarkup,broadcast}){
-  let draft=null,listener=null,choosing=false,cancelDrag=null,retained=null;
+  let draft=null,listener=null,cancelDrag=null,retained=null;
   // A local save can change the outermost table. Keep the current frame until
   // an explicit fit, a different service, or a newer revision from another device.
   const frameKey=(z,record)=>JSON.stringify([scope(),z.layout?.id,z.layout?.version,record?.revision||0]);
@@ -74,7 +74,7 @@
   const changed=()=>active()&&JSON.stringify(entries(draft.map))!==draft.original;
   const name=()=>S.period==='midi'?'Midi':'Soir';
   function unbind(){listener?.abort();listener=null;cancelDrag=null}
-  function reset(){unbind();draft=null;choosing=false}
+  function reset(){unbind();draft=null}
   function decorate(z){
    const record=layer(S,z.room.id);
    if(retained&&retained.key!==frameKey(z,record))retained=null;
@@ -93,13 +93,13 @@
      btn('cancel','Annuler','Quitter sans enregistrer')+
      btn('lock',lockIcon(true)+'<span>'+(S.busy?'Enregistrement…':'Verrouiller')+'</span>','Verrouiller et enregistrer le plan du '+name().toLowerCase(),'sf126-save')+'</div>';
    }
-   if(choosing&&S.period==='tous')return '<div class="sf126-controls">'+btn('midi','Midi','Déverrouiller le plan du midi')+btn('soir','Soir','Déverrouiller le plan du soir')+btn('cancel','×','Fermer le choix du service')+'</div>';
-   const label=S.period==='tous'?'Choisir le service à déverrouiller':'Déverrouiller le plan du '+name().toLowerCase();
-   return btn('open',lockIcon(false)+'<span>'+(S.period==='tous'?'Déplacer les tables':name())+'</span>',label,'sf126-open');
+   // A closed lock always starts editing its own service in one action.
+   const unlock=(action,label)=>btn(action,lockIcon(false)+'<span>'+label+'</span>','Déverrouiller le plan du '+label.toLowerCase(),'sf126-open');
+   if(S.period==='tous')return '<div class="sf126-controls sf126-locks">'+unlock('midi','Midi')+unlock('soir','Soir')+'</div>';
+   return unlock('open',name());
   }
   function hint(){
-   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Glissez les tables, puis verrouillez pour enregistrer.');
-   if(choosing&&S.period==='tous')return 'Choisissez le service à aménager pour le '+M.belgian(S.day)+'.';
+   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Déplacez les tables. Verrouillez pour enregistrer.');
    const records=S.serviceState.position_day===S.day?S.serviceState.service_positions||[]:[];
    const plan=zone();
    if(retained?.saved&&plan&&retained.key===frameKey(plan,layer(S,S.plan)))return 'Plan du '+name().toLowerCase()+' · '+M.belgian(S.day)+' · Enregistré et verrouillé.';
@@ -110,15 +110,14 @@
   }
   function fit(){if(!active())retained=null}
   function open(){
-   if(!permitted())return;
-   if(S.period==='tous'){choosing=true;render();return}
+   if(active()||!permitted()||!['midi','soir'].includes(S.period))return;
    const z=zone();if(!z?.layout)return;
    const record=layer(S,S.plan),map=positions(z,record);
    const full=decorate(z).frame;
    if(retained)retained.saved=false;
    draft={scope:scope(),zone:z,map,original:JSON.stringify(entries(map)),undo:[],frame:full,revision:record?.revision||0,message:''};
    S.selected=[];S.selectedBooking='';S.tableBookings=null;S.dragBooking='';S.detailOpen=false;
-   choosing=false;render();
+   render();
   }
   function remember(){
    draft.undo.push(new Map(draft.map));if(draft.undo.length>100)draft.undo.shift();draft.message='';
@@ -151,7 +150,7 @@
    if(S.busy)return;
    if(a==='layout-open'){open();return}
    if(a==='layout-midi'||a==='layout-soir'){
-    if(S.period!=='tous'||!choosing||!permitted())return;
+    if(S.period!=='tous'||active()||!permitted())return;
     S.period=a.slice(7);S.planTime=S.period==='midi'?'12:00':'19:00';open();return;
    }
    if(a==='layout-cancel'){
@@ -173,6 +172,8 @@
    const d=draft,z=d.zone,overlay=node.querySelector('.sf93-drag-hint');
    listener=new AbortController();
    const opts={signal:listener.signal};
+   const tracking={...opts,capture:true,passive:false};
+   const panel=surface.closest('.sf93-plan');
    let drag=null,frame=0;
    const displayed=()=>M.serviceElements(apply(z,d.map));
    const tell=message=>{d.message=message;if(overlay)overlay.textContent=hint()};
@@ -228,7 +229,7 @@
     const g=drag;drag=null;
     if(frame){cancelAnimationFrame(frame);frame=0}
     g.el.classList.remove('sf126-dragging','sf126-blocked');
-    try{surface.releasePointerCapture(g.pointer)}catch{}
+    try{panel?.releasePointerCapture(g.pointer)}catch{}
     if(!live())return;
     if(accept&&g.point&&!g.point.blocked)commit(g.id,g.point);
     paint(g.el,g.id,null);
@@ -242,13 +243,22 @@
     const id=el.dataset.serviceTable,base=d.map.get(id)||z.elements.find(t=>t.table_id===id),start=at(e);
     if(!base||!start)return;
     e.preventDefault();e.stopPropagation();
-    try{surface.setPointerCapture(e.pointerId)}catch{return}
+    // Capture on the stable HTML panel. Continue tracking on window if the
+    // browser declines capture or changes the SVG hit target during a drag.
+    try{panel?.setPointerCapture(e.pointerId)}catch{}
     drag={el,id,start,x:Number(base.x),y:Number(base.y),pointer:e.pointerId,clientX:e.clientX,clientY:e.clientY,shown:displayed(),view:viewport(id)};
     el.classList.add('sf126-dragging');surface.appendChild(el);
    },opts);
-   surface.addEventListener('pointermove',move,opts);
-   surface.addEventListener('pointerup',e=>end(e,true),opts);
-   for(const type of ['lostpointercapture','pointercancel'])surface.addEventListener(type,e=>end(e,false),opts);
+   window.addEventListener('pointermove',e=>{
+    if(!drag||drag.pointer!==e.pointerId)return;
+    if(e.pointerType==='mouse'&&e.buttons===0){end(e,false);return}
+    if(e.cancelable)e.preventDefault();
+    move(e);
+   },tracking);
+   window.addEventListener('pointerup',e=>end(e,true),tracking);
+   window.addEventListener('pointercancel',e=>end(e,false),tracking);
+   window.addEventListener('blur',cancelDrag,opts);
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelDrag()},opts);
    surface.addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{...opts,passive:false});
    surface.addEventListener('contextmenu',e=>e.preventDefault(),opts);
    surface.addEventListener('keydown',e=>{
@@ -263,7 +273,7 @@
    },opts);
    listener.signal.addEventListener('abort',()=>{if(frame)cancelAnimationFrame(frame);drag=null},{once:true});
   }
-  return {active,changed,reset,decorate,controls,hint,action,bind,unbind,fit,cancelDrag:()=>cancelDrag?.(),choosing:()=>choosing};
+  return {active,changed,reset,decorate,controls,hint,action,bind,unbind,fit,cancelDrag:()=>cancelDrag?.()};
  }
  const moduleApi={connect,layer,entries,positions,apply,target};
  if(typeof module==='object'&&module.exports)module.exports=moduleApi;else root.stopflowServiceLayout=moduleApi;
