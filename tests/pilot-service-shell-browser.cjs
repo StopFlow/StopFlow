@@ -111,13 +111,14 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    if(editing)assert.deepEqual(zoom,base,'Zoom figé pendant les déplacements');
    else assert(Math.abs(base[2]/zoom[2]-2)<.08,'Pincement autour de la table 7');
    assert(Math.hypot(before[0]-after[0],before[1]-after[1])<4,'Point de zoom stable');
-   const blank=await svg.evaluate(el=>{
+   const freePoint=()=>svg.evaluate(el=>{
     const r=el.getBoundingClientRect();
     for(let x=r.x+r.width*.2;x<r.right-55;x+=10)for(let y=r.y+r.height*.2;y<r.bottom-45;y+=10){
-     const n=document.elementFromPoint(x,y);if(n&&el.contains(n)&&!n.closest('[data-service-table]'))return {x,y};
+     const free=([dx,dy])=>{const n=document.elementFromPoint(x+dx,y+dy);return n&&el.contains(n)&&!n.closest('[data-service-table]')};
+     if([[0,0],[6,0],[-6,0],[0,6],[0,-6]].every(free))return {x,y};
     }
    });
-   assert(blank);
+   const blank=await freePoint();assert(blank);
    await send('Start',blank);await send('Move',shift(blank,40,25));await send('End');
    const panned=await read();
    if(editing)assert.deepEqual(panned,base,'Fond figé pendant les déplacements');
@@ -139,8 +140,11 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
     const magnified=await frame();
     await action('layout-open').tap();await unchanged(magnified);
     assert.deepEqual(await read(),panned);
-    await send('Start',blank);await send('Move',shift(blank,35,20));await send('End');
-    await unchanged(magnified);
+    // Panning moved the tables under the old screen coordinates.
+    const emptyNow=await freePoint();assert(emptyNow);
+    await send('Start',emptyNow);await send('Move',shift(emptyNow,35,20));await send('End');
+    await unchanged(magnified);assert.deepEqual(await tables(),positions);
+    assert(await action('layout-undo').isDisabled());
     const table=await seven.boundingBox();
     const grab={x:table.x+table.width/2,y:table.y+table.height/2};
     await send('Start',grab);await send('Move',shift(grab,32));await send('End');
