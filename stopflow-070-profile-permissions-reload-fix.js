@@ -49,7 +49,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-card-navigation="0.7.0"]'))return;
   const script=document.createElement("script");
-  script.src="stopflow-070-card-navigation.js?v=20261220-acces1";
+  script.src="stopflow-070-card-navigation.js?v=20261221-salle1";
   script.async=false;
   script.dataset.stopflow070CardNavigation="0.7.0";
   document.head.appendChild(script);

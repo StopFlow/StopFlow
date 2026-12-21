@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 20 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 21 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -23,7 +23,7 @@
 ### Accueil et accès de l’équipe
 
 - Conserver la présentation « Comptoir bleu », les grandes cibles tactiles et la position dans les listes. Les quatre raccourcis se personnalisent par compte et appareil. Les droits restent contrôlés à l’ouverture. « Entretien & hygiène » est en travaux.
-- Pour inviter, le propriétaire passe par **… → Équipe → Inviter l’équipe**. Le QR d’inscription ouvre [le formulaire](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/?inscription=1). Le collaborateur confirme son e-mail, se reconnecte si besoin et choisit **Soumettre ma demande**.
+- Pour inviter, le propriétaire passe par **… → QR codes → QR d’inscription** ou **Équipe → QR codes**. Le QR d’inscription ouvre [le formulaire](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/?inscription=1). Le collaborateur confirme son e-mail, se reconnecte si besoin et choisit **Soumettre ma demande**.
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
 
@@ -44,7 +44,7 @@
 1. **Un bon, un fournisseur, une ou plusieurs pages.** Identifier l’émetteur du bon, à distinguer du restaurant destinataire. Rattacher une correspondance unique et fiable. Créer une fiche si les droits le permettent. En cas d’ambiguïté, demander une seule décision pour le bon.
 2. **Lire les pages dans l’ordre.** Réutiliser les lectures compatibles avec l’empreinte et l’orientation. Sauvegarder chaque page avant de continuer. Une page de totaux seule peut contenir zéro article. Si aucune page ne montre les produits, demander la page détaillée. Aucune relance IA payante automatique. Réserver le suivi du coût à l’administration.
 3. **Séparer les marchandises des autres lignes.** Une remise METRO « Achetez plus, payez moins » ne déclenche aucun contrôle. Les articles manquants et les bacs ou consignes ont leurs propres rubriques. Garder l’original accessible via **Bon** sans encombrer la fiche.
-4. **Contrôler ce qui a réellement été reçu.** La température vient du thermomètre de l’équipe. Une case vide diffère de 0 °C. Sur téléphone, le bleu repère une mesure requise et le vert un contrôle renseigné. Un emballage non conforme appelle une remarque. Une anomalie documentée reste visible. Ne jamais inventer une mesure pour terminer.
+4. **Contrôler ce qui a réellement été reçu.** Sur les nouveaux bons réservés à la salle, indiquer Oui ou Non pour chaque article. Un Oui confirme la quantité affichée sans attester de contrôle d’emballage. En cuisine ou pour un bon mixte, garder le contrôle complet. La température vient du thermomètre de l’équipe. Une case vide diffère de 0 °C. Sur téléphone, le bleu repère une mesure requise et le vert un contrôle renseigné. Un emballage non conforme appelle une remarque. Une anomalie documentée reste visible. Ne jamais inventer une mesure pour terminer.
 5. **Sauvegarder sans perdre la saisie.** Le brouillon permet de reprendre le travail. En cas de retour réseau incertain, vérifier le résultat de la même opération avant de la répéter. Une fois la réception terminée, vérifier la fiche et son PDF. Les prix du brouillon restent exclus du catalogue jusqu’à la finalisation confirmée du contrôle.
 
 [Parcours de réception](docs/COMPTOIR-BLEU-20261204.md) · [Lecture multipage](docs/RECEPTION-MULTIPAGE-20261207.md) · [Fin du contrôle](docs/RECEPTION-FIN-CONTROLE-20261204.md) · [Téléphone et températures](docs/BILAN-RECEPTION-TEMPERATURE-SMARTPHONE-20261208.md)
@@ -138,6 +138,14 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 | Affichage sur téléphone installé | Des corrections ont été livrées les 10 et 12 décembre pour le bandeau, les menus et le pied de fiche. Recontrôler l’ouverture de Cuisine, Salle et Général, le retour arrière et la dernière ligne d’un bon sur appareil réel. |
 | Lecture de marchandises | Le bon METRO signalé a pu être clôturé. Garder comme cas de régression les remises, la demi-glace, les pages de totaux et les bons du légumier sans références. |
 | Nom du pilote | Le script de construction inscrit encore « Données fictives » dans le manifeste. Aligner le libellé lors d’une prochaine évolution et vérifier l’installation existante. |
+
+## Service du 21 décembre 2026
+
+- Checklists ouvre « Faire une checklist » et « Créer une checklist ». La gestion des modèles reste soumise au droit du service. Le modèle est versionné et les exécutions démarrées conservent leurs tâches. Les cases cochées sont enregistrées individuellement. Les fonctions de suivi restent disponibles depuis la liste.
+- Pour les nouveaux bons de salle uniquement, répondre Oui ou Non à « Article reçu ? ». Un Non conserve l’article manquant sans publier de prix. Les contrôles de cuisine, les bons mixtes et les anciennes fiches validées restent accessibles dans leur format initial. Historique par date de scan, avec date du bon et articles non reçus.
+- QR codes regroupe l’inscription pour le propriétaire et l’ouverture ou l’installation pour les comptes existants. Les liens du pilote restent identiques.
+- Migration `20261221114000_stopflow_pilot_service.sql` à appliquer avant la nouvelle interface. Vérifier les définitions de fonctions avant tout portage sur une autre base. Aucun exemple à charger dans le pilote.
+- Vérifiés sur données isolées, création et reprise d’une checklist, ordre des tâches, validation et refus incomplets, bon de salle avec manquant, historique et deux destinations QR. À confirmer au prochain service sur les téléphones de l’équipe avec une livraison réelle.
 
 ## Changements récents à connaître
 

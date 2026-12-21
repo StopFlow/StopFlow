@@ -41,7 +41,7 @@ if(usersDescription)usersDescription.textContent="Créer les comptes, attribuer 
 /* Charge les modules validés jusqu’à StopFlow 0.6.0. */
 (function(){
   if(document.querySelector('script[data-stopflow-checklists="0.5.0"]'))return;
-  const script=document.createElement("script");script.src="stopflow-checklists.js?v=20261122-service1";script.async=false;script.dataset.stopflowChecklists="0.5.0";
+  const script=document.createElement("script");script.src="stopflow-checklists.js?v=20261221-salle1";script.async=false;script.dataset.stopflowChecklists="0.5.0";
   script.onload=()=>{
     if(document.querySelector('script[data-stopflow-checklists-correction="0.5.0"]'))return;
     const correction=document.createElement("script");correction.src="stopflow-050-correction.js?v=0500c2";correction.async=false;correction.dataset.stopflowChecklistsCorrection="0.5.0";
@@ -80,7 +80,7 @@ if(usersDescription)usersDescription.textContent="Créer les comptes, attribuer 
                           const menu=document.createElement("script");menu.src="stopflow-054-menu.js?v=0542";menu.async=false;menu.dataset.stopflowDepartmentMenu="0.5.4";
                           menu.onload=()=>{
                             if(document.querySelector('script[data-stopflow-department-final="0.5.4"]'))return;
-                            const finalChecks=document.createElement("script");finalChecks.src="stopflow-054-final.js?v=20261220-acces1";finalChecks.async=false;finalChecks.dataset.stopflowDepartmentFinal="0.5.4";document.head.appendChild(finalChecks);
+                            const finalChecks=document.createElement("script");finalChecks.src="stopflow-054-final.js?v=20261221-salle1";finalChecks.async=false;finalChecks.dataset.stopflowDepartmentFinal="0.5.4";document.head.appendChild(finalChecks);
                           };
                           document.head.appendChild(menu);
                         };

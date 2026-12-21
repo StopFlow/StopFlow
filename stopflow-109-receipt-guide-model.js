@@ -72,5 +72,47 @@ function compare(line,offer,history,document){
  const previous=compatible[0];if(previous&&previous.price_date===document.date)return {ok:false,reason:'Prix du même jour : ordre des confirmations non disponible pour établir un prix antérieur.'};if(previous&&new Set(compatible.filter(h=>h.price_date===previous.price_date).map(h=>h.comparable)).size>1)return {ok:false,reason:'Plusieurs prix confirmés différents à la même date : comparaison ambiguë.'};
  return previous?{ok:true,current,previous:Math.round(previous.comparable*10000)/10000,difference:Math.round((current-previous.comparable)*10000)/10000,date:previous.price_date,unit,pack,basis:line.basis,currency:'EUR'}:{ok:false,reason:'Aucun prix antérieur confirmé avec une unité, un conditionnement et une base HT/TTC compatibles.'};
 }
-return {fields,snapshot,temperatureRequired,temperaturePending,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,phonePrice,displayDate};
+
+function forSalle(state){
+ const {doc,dep,data}=state;
+ if(dep!=='salle'||!doc||!data||doc.departments?.length!==1||doc.departments[0]!=='salle')return false;
+ if(['complete','legacy_received'].includes(doc.receipt_state))return doc.receipt_draft?.workflow_version==='salle1';
+ // A legacy control with physical measurements keeps the full editor.
+ return data.lines.every(l=>l.department==='salle'&&!l.packaging_intact&&!String(l.temperature??'').trim()&&(!l.incident_kind||l.incident_kind==='missing')&&(!l.quantity_diff||l.incident_kind==='missing'));
+}
+function salleAnswer(line,answer){
+ const l=structuredClone(line);
+ if(!['yes','no'].includes(answer)||l.type!=='product'||l.department!=='salle')throw Error('SALLE_ANSWER');
+ const present=answer==='yes';
+ if(!l.description?.trim()||l.uncertain_fields?.includes('reread_unmatched'))throw Error('SALLE_DESCRIPTION');
+ if(present&&(!/^\d{1,7}([.,]\d{1,3})?$/.test(l.quantity)||Number(String(l.quantity).replace(',','.'))<=0))throw Error('SALLE_QUANTITY');
+ Object.assign(l,{article_received:answer,received_quantity:present?String(l.quantity):'0',received_unit:l.unit||'',
+  temperature_relevant:false,temperature:'',packaging_intact:'',conformity:present?'':'no',
+  incident_kind:present?'':'missing',quantity_diff:!present,quantity_confirmed_same:present,physical_reviewed:true});
+ l.physical_snapshot=snapshot(l);
+ return l;
+}
+function salleValid(l){
+ return l.type!=='product'||(['yes','no'].includes(l.article_received)&&l.physical_reviewed===true&&
+  (l.article_received==='no'?l.incident_kind==='missing'&&l.received_quantity==='0':!l.incident_kind&&l.quantity_confirmed_same===true)&&
+  fields.every(key=>String(l[key]??'')===l.physical_snapshot?.[key]));
+}
+function salleFinish(data){
+ if(data.workflow_version!=='salle1'||Object.keys(data.pending_supplier_pages||{}).length||Object.keys(data.pending_rescans||{}).length)throw Error('RESCAN_REVIEW_REQUIRED');
+ if(!data.lines.every(salleValid))throw Error('SALLE_UNANSWERED');
+ const d=structuredClone(data);
+ d.lines=d.lines.map(l=>l.type==='product'?salleAnswer(l,l.article_received):l);
+ return d;
+}
+function scanDay(d){
+ const t=new Date(d.created_at||d.updated_at);
+ return Number.isNaN(t.getTime())?'':t.toLocaleDateString('sv-SE',{timeZone:'Europe/Brussels'});
+}
+function matchesRange(d,from,to){
+ if(!from&&!to)return true;
+ return [scanDay(d),d.document_date].some(day=>day&&(!from||day>=from)&&(!to||day<=to));
+}
+function newest(a,b){return (Date.parse(b.created_at||b.updated_at)||0)-(Date.parse(a.created_at||a.updated_at)||0)}
+
+return {forSalle,salleAnswer,salleValid,salleFinish,scanDay,matchesRange,newest,fields,snapshot,temperatureRequired,temperaturePending,problem,problems,checked,uncertain,counts,confirm,first,rectAt,compare,displayPrice,phonePrice,displayDate};
 });

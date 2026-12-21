@@ -21,7 +21,7 @@ try {
   assert.equal(release.pilot_commit, env.STOPFLOW_PILOT_COMMIT);
   assert.equal(release.project_ref, 'mmrdpyhoawwoplbzqwag');
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
-  assert(index.includes('stopflow-pilot-team.js?v=20261220-acces1'));
+  assert(index.includes('stopflow-pilot-team.js?v=20261221-salle1'));
   assert(index.includes('stopflow-pilot-team.css?v=20261118-team1'));
   for(const name of ['pilot-install.svg','pilot-inscription.svg']){
     const qr=fs.readFileSync(path.join(output,name),'utf8');assert(qr.startsWith('<svg'));assert(!/(?:href|src)=["']http/.test(qr));

@@ -43,14 +43,27 @@
     const code = window.qrcode(0, 'M'); code.addData(url, 'Byte'); code.make();
     return code.createSvgTag({cellSize:5,margin:20,scalable:true});
   }
-  function showQR(kind) {
-    if (kind === 'invite' && !state.context?.is_owner) return;
-    const url = PUBLIC_ORIGIN + (kind === 'invite' ? '/?inscription=1' : '/');
-    const dialog = document.createElement('dialog'); dialog.className='sfPilotDialog';
-    dialog.innerHTML=`<h2>${kind==='invite'?'Inviter l’équipe':'Installer StopFlow Pilote'}</h2><div class="sfPilotQR">${qr(url)}</div><p>${kind==='invite'?'Scanner ouvre le formulaire. Aucun accès métier n’est accordé sans approbation de Quentin.':'Dans Safari : Partager → Sur l’écran d’accueil → Ajouter.'}</p><p class="sfPilotUrl">${esc(url)}</p><button type="button" class="btn primary">Fermer</button>`;
-    dialog.querySelector('button').onclick=()=>dialog.close(); dialog.onclose=()=>dialog.remove();
-    document.body.appendChild(dialog); dialog.showModal();
-  }
+  function showQR(kind){
+ if(kind==='invite'&&!state.context?.is_owner)return;
+ const owner=state.context?.is_owner,whoOpened=who();
+ if(!whoOpened||!window.qrcode)return;
+ const dialog=document.createElement('dialog');
+ dialog.className='sfPilotDialog sf125QR';
+ dialog.setAttribute('aria-labelledby','sf125qrTitle');
+ function display(which){
+  if(who()!==whoOpened||which==='invite'&&!state.context?.is_owner)return dialog.close();
+  const first=which==='invite',url=PUBLIC_ORIGIN+(first?'/?inscription=1':'/');
+  const close='<button type="button" class="btn ghost" data-q="close">Fermer</button>';
+  const labels={invite:'Créer un compte',install:'Ouvrir ou installer StopFlow'};
+  dialog.innerHTML=which?
+    `<h2 id="sf125qrTitle">${labels[which]}</h2><p>${first?'Première inscription. Le collaborateur remplit le formulaire, puis le responsable valide son accès dans Équipe.':'Compte déjà créé. Sur iPhone, ouvrez le lien dans Safari, puis choisissez Partager et Sur l’écran d’accueil.'}</p><div class="sfPilotQR" role="img" aria-label="${first?'QR d’inscription':'QR de connexion'}">${qr(url)}</div><p class="sfPilotUrl">${esc(url)}</p><div class="sc-bottom">${owner?'<button class="btn ghost" data-q="menu">‹ QR codes</button>':''}${close}</div>`:
+    `<h2 id="sf125qrTitle">QR codes</h2><p>La personne a-t-elle déjà un compte StopFlow ?</p>${owner?`<section><h3>${labels.invite}</h3><p>Pour un nouveau collaborateur.</p><button class="btn primary" data-q="invite">QR d’inscription</button></section>`:''}<section><h3>${labels.install}</h3><p>Pour une personne déjà inscrite.</p><button class="btn ghost" data-q="install">QR de connexion</button></section>${close}`;
+  dialog.scrollTop=0;dialog.querySelector('button')?.focus({preventScroll:true});
+ }
+ dialog.onclick=e=>{const action=e.target.closest('[data-q]')?.dataset.q;if(!action)return;if(action==='close')dialog.close();else display(action==='menu'?null:action)};
+ dialog.onclose=()=>dialog.remove();
+ document.body.appendChild(dialog);display(kind);dialog.showModal();
+}
   function profile() {
     const dialog=document.createElement('dialog'); dialog.className='sfPilotDialog';
     const p=state.context?.profile || {};
@@ -61,7 +74,7 @@
     const top=document.querySelector('#app .topbar');if(!bellObserver&&top&&typeof MutationObserver==='function'){bellObserver=new MutationObserver(()=>toolbar());bellObserver.observe(top,{childList:true});}
     if (!document.getElementById('sfPilotToolbar') && document.querySelector('#app main.main')) {
       const node=document.createElement('div'); node.id='sfPilotToolbar'; node.className='sfPilotToolbar';
-      node.innerHTML='<button type="button" class="btn ghost sfPilotHome" data-pilot-action="home" aria-label="Accueil">⌂<span>Accueil</span></button><strong>StopFlow <small class="sfPilotDefaultLabel">Pilote</small><span class="sfPilotServiceLabel">Réservations</span></strong><div data-pilot-tools><button type="button" class="btn ghost sfPilotBack" data-pilot-action="back">Retour</button><details class="sfPilotMore"><summary aria-label="Plus d’actions">⋯</summary><div data-pilot-menu><button type="button" class="btn ghost" data-pilot-action="profile">Mon profil</button><button type="button" class="btn ghost sfPilotServiceOnly" style="display:none!important" data-pilot-action="service-closures">Fermetures par période</button><button type="button" class="btn ghost sfPilotServiceOnly" data-pilot-action="service-clients">Fiches clients</button><button type="button" class="btn ghost sfPilotServiceOnly sfPilotLegacyManage" data-pilot-action="service-manage">Salles et tables</button><button type="button" class="btn ghost sfPilotServiceOnly" data-pilot-action="service-establishment">Établissement</button><button type="button" class="btn ghost" data-pilot-action="install">Installer</button><button type="button" class="btn ghost" data-pilot-action="logout">Déconnexion</button></div></details></div>';
+      node.innerHTML='<button type="button" class="btn ghost sfPilotHome" data-pilot-action="home" aria-label="Accueil">⌂<span>Accueil</span></button><strong>StopFlow <small class="sfPilotDefaultLabel">Pilote</small><span class="sfPilotServiceLabel">Réservations</span></strong><div data-pilot-tools><button type="button" class="btn ghost sfPilotBack" data-pilot-action="back">Retour</button><details class="sfPilotMore"><summary aria-label="Plus d’actions">⋯</summary><div data-pilot-menu><button type="button" class="btn ghost" data-pilot-action="profile">Mon profil</button><button type="button" class="btn ghost sfPilotServiceOnly" style="display:none!important" data-pilot-action="service-closures">Fermetures par période</button><button type="button" class="btn ghost sfPilotServiceOnly" data-pilot-action="service-clients">Fiches clients</button><button type="button" class="btn ghost sfPilotServiceOnly sfPilotLegacyManage" data-pilot-action="service-manage">Salles et tables</button><button type="button" class="btn ghost sfPilotServiceOnly" data-pilot-action="service-establishment">Établissement</button><button type="button" class="btn ghost" data-pilot-action="install">QR codes</button><button type="button" class="btn ghost" data-pilot-action="logout">Déconnexion</button></div></details></div>';
       document.querySelector('#app main.main').prepend(node);
     }
     const bar=document.getElementById('sfPilotToolbar');const tools=bar?.querySelector('[data-pilot-tools]')||bar?.querySelector('div'),menu=bar?.querySelector('[data-pilot-menu]')||tools;const bell=document.getElementById('sf80NotificationBellDesktop');if(tools&&bell&&bell.parentElement!==tools)tools.prepend(bell);
@@ -107,7 +120,7 @@
     if (!state.context?.is_owner) {node.innerHTML='<h2>Équipe</h2><p>Cette page est réservée à Quentin.</p>'; return;}
     const rows=state.context.requests||[], row=selectedRow();
     const permitted=new Set((row?.permissions||[]).map(x=>x.permission_key+'|'+x.scope));
-    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">Inviter l’équipe</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section><h3>${esc(label)}</h3>${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section><h3>Réservations</h3>${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
+    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">QR codes</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section><h3>${esc(label)}</h3>${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section><h3>Réservations</h3>${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
   }
   async function openTeam() {
     if (!state.context?.is_owner || !await leave()) return;
@@ -283,8 +296,8 @@
     if(action==='home'&&await leave())window.stopflow070CardNavigation?.openHome();
     if(action==='back'&&await leave()){const contextual=window.stopflowHarmony?.backTarget?.();if(contextual)contextual.click();else window.stopflow070BackNavigation?.back();}
     if(action==='service-closures')void window.stopflowService?.openClosures?.();if(action==='service-clients')void window.stopflowService?.openClients?.();if(action==='service-manage'&&await leave())document.querySelector('#sf91Reservations [data-action=manage]')?.click();if(action==='service-establishment'){const f=document.querySelector('#sf91Reservations .sf91-filters');f?.classList.toggle('sf93-show-establishment');}if(action==='profile')profile();
-    if(action==='install')showQR('install');
-    if(action==='invite')showQR('invite');
+    if(action==='install')showQR(state.context?.is_owner?null:'install');
+    if(action==='invite'&&state.context?.is_owner)showQR(null);
     if(action==='team')openTeam();
     if(action==='refresh-team')void refreshTeam();
     if(action==='reject')void review('rejected');
@@ -296,6 +309,6 @@
   },true);
   window.addEventListener('focus',()=>{if(loaded&&who()&&!state.busy&&!hasDraft())void refreshAccount().catch(()=>{});});
   window.addEventListener('beforeunload',event=>{if(state.dirty||state.uncertain){event.preventDefault();event.returnValue='';}});
-  window.stopflowPilotTeam=Object.freeze({active:true,open:openTeam,refresh:refreshAccount,publicOrigin:PUBLIC_ORIGIN});
+  window.stopflowPilotTeam=Object.freeze({active:true,open:openTeam,qrCodes:()=>showQR(state.context?.is_owner?null:'install'),refresh:refreshAccount,publicOrigin:PUBLIC_ORIGIN});
   install();
 })();

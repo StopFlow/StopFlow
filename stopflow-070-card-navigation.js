@@ -204,7 +204,7 @@
   function generalCards(){
     const direct=GENERAL_DIRECT.filter(card=>has(card.key,card.scope)||(card.key==='ideas.share'&&window.stopflowFeedback?.canRead())).map(card=>({...card,id:`direct:${card.key}`}));
     const scoped=GENERAL_SCOPED.map(card=>({...card,scopes:scopesFor(card.key)})).filter(card=>card.scopes.length).map(card=>({...card,id:`scoped:${card.key}`}));
-    const universal=[{id:"installation",title:"Installation de StopFlow",description:"Installer l’application sur un appareil",icon:"⇩",tone:"slate",type:"page",target:"installation"}];
+    const universal=[{id:"installation",title:"QR codes",description:"Accès et installation de StopFlow",icon:"⇩",tone:"slate",type:"page",target:"installation"}];
     const admin=isAdminUser()?[{id:"users",title:"Équipe",description:"Demandes d’inscription et accès au pilote",icon:"♙",tone:"blue",type:"page",target:"users"}]:[];
     return [...direct,...scoped,...admin,...universal];
   }
@@ -278,6 +278,7 @@
       setTitle(card.title);
       return typeof page==="function"?page("sf70GeneralDetail"):undefined;
     }
+    if(card.id==="installation"&&window.stopflowPilotTeam?.qrCodes)return window.stopflowPilotTeam.qrCodes();
     if(card.type==="page")return typeof page==="function"?page(card.target):undefined;
     if(card.type==="sf54")return S.action(card.target,null);
   }
@@ -298,7 +299,9 @@
     }
     if(card.target==="checklist-review"||card.target==="checklist-templates"){
       S.state.checklists=scope;
+      S.state.checklistRoute=card.target;
       S.action("checklists",scope);
+      if(window.stopflowChecklistService)return;
       const targetId=card.target==="checklist-templates"?"checklistManagerPanel":"checklistRuns";
       setTimeout(()=>document.getElementById(targetId)?.scrollIntoView({behavior:"smooth",block:"start"}),250);
       return;

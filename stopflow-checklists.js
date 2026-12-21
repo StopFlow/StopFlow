@@ -159,7 +159,12 @@
       originalPage(id);
       if(id==="checklists"){
         document.getElementById("pageTitle").textContent="Checklists";
-        refreshAll(false);
+        if(window.stopflowChecklistService && cloudReady()){
+          const route=window.SF54?.state?.checklistRoute;
+          if(window.SF54?.state)window.SF54.state.checklistRoute=null;
+          showChecklistHome();
+          window.stopflowChecklistService.mount(document.getElementById("checklists"),id=>id?openRun(id):refreshAll(false),route);
+        }else refreshAll(false);
       }
     };
     const originalShowApp=showApp;
@@ -265,6 +270,7 @@
   }
 
   async function refreshAll(showMessage){
+    if(document.getElementById("checklists")?.classList.contains("sc-simple"))return;
     if(!document.getElementById("checklists")||document.getElementById("checklists").classList.contains("hidden"))return;
     showChecklistHome();
     if(!cloudReady()){
