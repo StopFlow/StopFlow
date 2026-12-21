@@ -101,6 +101,7 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    const initial=await frame(),writeCount=f.calls.filter(n=>n==='reservations_service_positions_save').length;
    const lock=action('layout-open'),info=page.locator('dialog.sf126-info');
    assert.equal(await lock.count(),1);
+   assert.equal(await page.locator('[data-service-action="period"][data-id="tous"]').getAttribute('aria-pressed'),'true');
    await lock.locator('svg')[mode]();
    await info.waitFor({state:'visible'});
    assert.match(await info.textContent(),/Plan verrouillé.*Tous.*Midi.*Soir.*cadenas/);

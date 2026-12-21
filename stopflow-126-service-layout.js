@@ -86,7 +86,9 @@
   function controls(){
    const z=zone();
    if(!permitted()||!z?.layout||!z.elements.some(e=>e.kind==='table'&&e.x!=null))return '';
-   const btn=(act,html,aria,cls='',disabled=false)=>'<button type="button" class="btn sf126-btn '+cls+'" data-service-action="layout-'+act+'" aria-label="'+aria+'" title="'+aria+'" '+(S.busy||disabled?'disabled':'')+'>'+html+'</button>';
+   // Use one native click. A synthetic pointer-up click can hit the control
+   // just rendered under the finger a second time on compact screens.
+   const btn=(act,html,aria,cls='',disabled=false)=>'<button type="button" data-sf73-common-tap="1" class="btn sf126-btn '+cls+'" data-service-action="layout-'+act+'" aria-label="'+aria+'" title="'+aria+'" '+(S.busy||disabled?'disabled':'')+'>'+html+'</button>';
    if(active()){
     return '<div class="sf126-controls">'+btn('undo','↶','Annuler le dernier déplacement','sf126-undo',!draft.undo.length)+
      btn('original','Plan initial','Reprendre le plan initial pour ce service','sf126-original',!draft.map.size)+
@@ -106,15 +108,18 @@
    info.setAttribute('aria-describedby','sf126-info-text');
    info.innerHTML='<h2 id="sf126-info-title">'+lockIcon(false)+' Plan verrouillé en vue « Tous »</h2>'+
     '<p id="sf126-info-text">Pour déplacer les tables, sélectionnez d’abord <strong>Midi</strong> ou <strong>Soir</strong> en haut de l’écran, puis cliquez à nouveau sur le cadenas.</p>'+
-    '<div class="sf97-actions"><button type="button" class="btn primary" autofocus>Compris</button></div>';
+    '<div class="sf97-actions"><button type="button" data-sf73-common-tap="1" class="btn primary" autofocus>Compris</button></div>';
    const dismiss=()=>info.close();
    info.querySelector('button').onclick=dismiss;
    info.addEventListener('close',()=>info.remove(),{once:true});
-   info.addEventListener('click',e=>{
-    if(e.target!==info)return;
+   const onBackdrop=e=>{
+    if(e.target!==info)return false;
     const r=info.getBoundingClientRect();
-    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();
-   });
+    return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+   };
+   let outside=false;
+   info.addEventListener('pointerdown',e=>{outside=onBackdrop(e)});
+   info.addEventListener('click',e=>{if(outside&&onBackdrop(e))dismiss();outside=false});
    node.appendChild(info);
    try{info.showModal()}catch{info.remove();root.alert(info.querySelector('p').textContent)}
   }
