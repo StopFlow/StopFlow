@@ -139,6 +139,13 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 | Lecture de marchandises | Le bon METRO signalé a pu être clôturé. Garder comme cas de régression les remises, la demi-glace, les pages de totaux et les bons du légumier sans références. |
 | Nom du pilote | Le script de construction inscrit encore « Données fictives » dans le manifeste. Aligner le libellé lors d’une prochaine évolution et vérifier l’installation existante. |
 
+## Disposition des tables par service · 21 décembre 2026
+
+- Depuis Réservations, choisir la salle, la date et Midi ou Soir. Le cadenas, fermé par défaut, est disponible avec le droit de gestion du plan. En vue Tous, le plan reste celui de référence et le cadenas propose de choisir le service.
+- Cadenas ouvert, déplacer la table par glissement ou avec les flèches. L’appui prolongé sur le nom est suspendu pour éviter de modifier une réservation. Les cordons se recalculent pendant le mouvement. Verrouiller enregistre les positions du service. Annuler abandonne les changements. Plan initial puis Verrouiller efface seulement les déplacements de cette salle à cette date et pour ce service.
+- Le stockage privé n’accepte que les identifiants de tables et leurs coordonnées, avec contrôle du droit, des limites, du plan d’origine et de la révision du service. Un changement de version du plan permanent invalide les anciennes coordonnées. Recharger le service sur les autres appareils pour voir le résultat.
+- Migration `20261221123000_stopflow_service_positions.sql` et module `stopflow-126-service-layout.js`. Les fiches, couverts, jumelages et affectations de réservation restent inchangés. Tests ciblés avec trois groupes fictifs et simulation de conflit dans `tests/service-positions.cjs`. Vérifier le confort d’utilisation sur l’iPad de salle.
+
 ## Service du 21 décembre 2026
 
 - Checklists ouvre « Faire une checklist » et « Créer une checklist ». La gestion des modèles reste soumise au droit du service. Le modèle est versionné et les exécutions démarrées conservent leurs tâches. Les cases cochées sont enregistrées individuellement. Les fonctions de suivi restent disponibles depuis la liste.

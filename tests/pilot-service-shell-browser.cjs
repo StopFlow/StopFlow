@@ -13,14 +13,23 @@ function fixture(){const b=backend(),d=structuredClone(snapshot.data);for(const 
  let rows=[booking('Essai Équipe A','12:00',[table('4').id]),booking('Essai Équipe B','12:30',[table('5').id]),booking('Essai Équipe C','13:00',[table('6').id]),booking('Essai Équipe D','13:30',group.table_ids),booking('Essai Équipe E','14:00',[table('31').id]),booking('Essai Équipe Soir A','19:00',[table('4').id]),booking('Essai Équipe Soir B','19:30',[table('6').id]),booking('Autre plan fictif','12:00',[legacy.id],'2026-11-24')];rows[1].note='Note fictive du test';
  const baseline=JSON.stringify(b.state.data);let manager=true,forceUnplaced=false,forceGroup=false;const calls=[],closures=[],receipts=new Map();
  const directoryClient={id:'a0000000-0000-4000-8000-000000000123',name:'Élodie Exemple',phone:'+12025550147',email:null,created_at:null};
+ const perMeal=new Map();
  async function rpc(n,a){calls.push(n);
+ if(n==='reservations_service_positions_save'){
+  if(!manager)throw {code:'42501'};
+  const key=[a.p_day,a.p_room,a.p_period].join('/');
+  assert.equal(a.p_revision,perMeal.get(key)?.revision||0);assert.equal(a.p_est,est);assert.equal(a.p_room,room.id);
+  assert(['midi','soir'].includes(a.p_period));
+  const value={day:a.p_day,room_id:a.p_room,period:a.p_period,layout_id:a.p_layout,layout_version:a.p_version,positions:structuredClone(a.p_positions),revision:a.p_revision+1};
+  perMeal.set(key,value);return {revision:value.revision};
+ }
  if(n==='reservations_client_directory'){
    assert.equal(a.p_est,est);assert.equal(a.p_offset,0);
    const items=['','elo','0147'].includes(a.p_query)?[directoryClient]:[];
    return {total:items.length,items};
  }
  if(n==='reservations_service_clients'&&a.p_phone===directoryClient.phone)return {client:directoryClient,history:[]};
- if(n==='reservations_service_state')return {closures:structuredClone(closures.filter(c=>c.first_day<=a.p_day&&a.p_day<=c.last_day)),hidden_plans:b.state.data.rooms.filter(r=>['Premier étage','Salle arrière','Test'].includes(r.name)).map(r=>r.id),can_close:manager};
+ if(n==='reservations_service_state')return {position_day:a.p_day,service_positions:[...perMeal.values()].filter(r=>r.day===a.p_day),closures:structuredClone(closures.filter(c=>c.first_day<=a.p_day&&a.p_day<=c.last_day)),hidden_plans:b.state.data.rooms.filter(r=>['Premier étage','Salle arrière','Test'].includes(r.name)).map(r=>r.id),can_close:manager};
  if(n==='reservations_service_preview'){const p=a.p_payload,reservations=rows.filter(x=>x.id!==p.id&&x.status==='confirmed'&&x.presence_state!=='departed'&&x.member_table_ids.some(id=>p.ids.includes(id))).map(x=>({id:x.id,name:x.contact_name,start:x.starts_at,end:x.ends_at,covers:x.covers,overlap:true,version:x.version}));const ev={reservations,capacity:p.ids.reduce((sum,id)=>sum+b.state.data.tables.find(t=>t.id===id).capacity,0),covers:p.covers};return {...ev,token:crypto.createHash('sha256').update(JSON.stringify(ev)).digest('hex')};}
  if(n==='reservations_service_close'){if(!manager)throw {code:'42501'};if(a.p_payload.mode==='day'){if(receipts.has(a.p_request))return receipts.get(a.p_request);const p=a.p_payload,matching=closures.filter(c=>c.active&&c.first_day<=p.day&&c.last_day>=p.day&&['tous',p.service].includes(c.service)),sort=xs=>xs.slice().sort((a,b)=>a.id.localeCompare(b.id));if(JSON.stringify(sort(matching.map(c=>({id:c.id,version:c.version}))))!==JSON.stringify(sort(p.expected)))throw {code:'40001'};if(p.active&&!matching.length)closures.push({id:crypto.randomUUID(),first_day:p.day,last_day:p.day,service:p.service,active:true,version:1});if(!p.active)for(const c of matching){c.active=false;c.version++;const part=(first,last,service)=>closures.push({id:crypto.randomUUID(),first_day:first,last_day:last,service,active:true,version:1});const shift=(d,n)=>{const t=new Date(d+'T12:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};if(c.first_day<p.day)part(c.first_day,shift(p.day,-1),c.service);if(c.last_day>p.day)part(shift(p.day,1),c.last_day,c.service);if(c.service==='tous')part(p.day,p.day,p.service==='midi'?'soir':'midi');}const r={day:p.day,service:p.service,closed:p.active};receipts.set(a.p_request,r);return r;}if(receipts.has(a.p_request))return receipts.get(a.p_request);const p=a.p_payload,old=closures.find(c=>c.id===p.id),c={id:p.id,first_day:p.first,last_day:p.last,service:p.service,active:p.active,version:(old?.version||0)+1};if(old)closures.splice(closures.indexOf(old),1);closures.push(c);receipts.set(a.p_request,c);return c;}
  if(n==='reservations_service_presence'){if(receipts.has(a.p_request))return receipts.get(a.p_request);const b=rows.find(b=>b.id===a.p_id);if(b.version!==a.p_version)throw {code:'40001'};b.presence_state=a.p_state;b[a.p_state==='arrived'?'arrived_at':'departed_at']=DAY+'T12:00:00Z';b.version++;receipts.set(a.p_request,structuredClone(b));return b;}
@@ -69,6 +78,40 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
  await action('period').filter({hasText:'Tous'}).tap();
  await checkRope(f.group.table_ids);
  result.etapes.push('CORDES_SELON_SERVICE_SANS_INTERCEPTION_TACTILE');
+ stage='DISPOSITION_DU_SERVICE';
+ {
+  const tbl=page.locator('[data-service-table="'+f.table('2').id+'"]'),cord=rope.locator('.sf93-rope-core');
+  const startPlan=await tbl.getAttribute('transform'),members=JSON.stringify(f.rows),base=JSON.stringify(f.b.state.data.elements);
+  const oldWrites=f.calls.filter(n=>['reservations_service_confirm','reservations_service_plan_save'].includes(n)).length;
+  await action('layout-open').tap();await action('layout-midi').tap();
+  const firstCord=await cord.getAttribute('points');
+  const start=await tbl.evaluate(el=>{const r=el.querySelector('.sf93-table-top').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,scale:el.getScreenCTM().a}});
+  const end={x:start.x+start.scale*87,y:start.y-start.scale*27};
+  const move=async e=>page.mouse.move(e.x,e.y);
+  if(engine==='chromium'){
+   const touchLayout=await ctx.newCDPSession(page);
+   const finger=(type,p)=>touchLayout.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{x:p.x,y:p.y,id:8}]:[]});
+   await finger('touchStart',start);await finger('touchMove',end);
+   await page.waitForFunction(old=>document.querySelector('.sf93-rope-core')?.getAttribute('points')!==old,firstCord);
+   await finger('touchEnd');await touchLayout.detach();
+  }else{
+   await move(start);await page.mouse.down();await move(end);await page.mouse.up();
+  }
+  assert.notEqual(await cord.getAttribute('points'),firstCord);
+  const moved=await tbl.getAttribute('transform');assert.notEqual(moved,startPlan);
+  await action('layout-lock').tap();await action('layout-open').waitFor();
+  assert.equal(await tbl.getAttribute('transform'),moved);
+  await action('period').filter({hasText:'Soir'}).tap();assert.equal(await tbl.getAttribute('transform'),startPlan);
+  await action('period').filter({hasText:'Midi'}).tap();assert.equal(await tbl.getAttribute('transform'),moved);
+  await action('layout-open').tap();await action('layout-original').tap();
+  await action('layout-lock').tap();await action('layout-open').waitFor();
+  assert.equal(await tbl.getAttribute('transform'),startPlan);
+  assert.equal(JSON.stringify(f.rows),members);assert.equal(JSON.stringify(f.b.state.data.elements),base);
+  assert.equal(f.calls.filter(n=>['reservations_service_confirm','reservations_service_plan_save'].includes(n)).length,oldWrites);
+  assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,2);
+  await action('period').filter({hasText:'Tous'}).tap();
+  result.etapes.push('CADENAS_SERVICE_CORDE_EN_DIRECT_MIDI_SOIR_RESTAURATION_SANS_CHANGER_PLACEMENTS');
+ }
  stage='SELECTION_FORMULAIRE';await action('period').filter({hasText:'Midi'}).tap();await action('new').tap();for(const [n,v] of Object.entries({phone:'0470000001',name:'Fictif choix initial',covers:'2'}))await page.locator('#sf93BookingForm [name='+n+']').fill(v);await page.locator('#sf93BookingForm [name=arrival]').selectOption('15:00');await action('form-placement').tap();const free=f.table('7');await page.locator('[data-service-table="'+free.id+'"]').tap();assert((await page.locator('.sf93-selection-chips').textContent()).includes('Table 7'));await page.locator('#sf93BookingForm button[type=submit]').tap();await page.waitForFunction(()=>!document.querySelector('#sf93BookingForm'));assert.deepEqual(f.rows.find(b=>b.contact_name==='Fictif choix initial').member_table_ids,[free.id]);result.etapes.push('CHOIX_FORMULAIRE_ENREGISTRE_ET_RELU');
  const groupBooking=f.rows.find(b=>b.contact_name==='Essai Équipe D'),source=groupBooking.member_table_ids[0],retained=groupBooking.member_table_ids[1],destination=f.table('8');
  await page.evaluate(()=>{window.__dragTrace=[];for(const n of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','contextmenu'])document.addEventListener(n,e=>{window.__dragTrace.push({type:n,target:e.target.closest?.('[data-booking-grip]')?.dataset.bookingGrip||e.target.tagName,trusted:e.isTrusted,pointer:e.pointerId});if(window.__dragTrace.length>30)window.__dragTrace.shift();},true)});const touch=engine==='chromium'?await ctx.newCDPSession(page):null;const grip=id=>page.locator('[data-booking-grip="'+id+'"]');
