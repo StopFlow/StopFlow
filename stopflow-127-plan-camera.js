@@ -6,7 +6,7 @@
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
  function connect({S,layout,cancelBooking}){
-  let controller,scope='',period='',offset={x:0,y:0},anchor=null,command=null;
+  let controller,scope='',offset={x:0,y:0},anchor=null,command=null;
   function reset(){
    offset={x:0,y:0};S.planZoom=1;anchor=null;
   }
@@ -17,9 +17,8 @@
    if(!svg||S.editor)return;
    const editing=fixed||!!layout?.active()||!!svg.querySelector('[data-sf126-surface]');
    const [width,height]=svg.dataset.sf127Camera.split(' ').map(Number);
-   const id=JSON.stringify([S.key,S.seq,S.day,S.plan,width,height]);
-   if(id!==scope||(period!==S.period&&!editing))reset();
-   scope=id;period=S.period;
+   const id=JSON.stringify([S.key,S.seq,S.day,S.period,S.plan,width,height]);
+   if(id!==scope){scope=id;reset()}
    const center={x:width/2,y:height/2};
    const pointers=new Map();
    let pan=null,pinch=null,consumed=false,ignoreClick=false,safari=null,lastMouse=null;

@@ -42,11 +42,9 @@
 #sf93Service .sf93-plan svg[data-sf127-camera].sf127-moving *{cursor:grabbing}
 #sf93Service .sf126-editing .sf93-plan svg[data-sf127-camera]{cursor:default}
 #sf93Service .sf126-editing .sf93-plan-footer button:disabled{opacity:.42;cursor:default}
-
-#sf93Service .sf93-floor-heading .sf126-locks{margin:0 0 0 auto;gap:4px}
-#sf93Service .sf126-locks .sf126-open{margin:0}
 #sf93Service .sf126-editing .sf93-plan{touch-action:none;overscroll-behavior:contain}
-@media(max-width:425px){
- #sf93Service .sf93-floor-heading .sf126-locks .sf126-open{gap:3px;padding:4px 6px;font-size:12px}
- #sf93Service .sf93-floor-heading:has(.sf126-locks){gap:5px;padding-inline:5px}
-}
+#sf93Service .sf93-floor-panel .sf126-all{background:#f2f5f9;color:#344d69;border-color:#bbc9d8}
+#sf93Service .sf126-info h2{display:flex;align-items:center;gap:10px;font-size:20px;line-height:1.25;margin:0 0 12px}
+#sf93Service .sf126-info h2 svg{color:#174fa7;flex:none}
+#sf93Service .sf126-info p{font-size:16px;line-height:1.5}
+#sf93Service .sf126-info strong{color:#144fa8}

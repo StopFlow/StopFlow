@@ -93,10 +93,30 @@
      btn('cancel','Annuler','Quitter sans enregistrer')+
      btn('lock',lockIcon(true)+'<span>'+(S.busy?'Enregistrement…':'Verrouiller')+'</span>','Verrouiller et enregistrer le plan du '+name().toLowerCase(),'sf126-save')+'</div>';
    }
-   // A closed lock always starts editing its own service in one action.
-   const unlock=(action,label)=>btn(action,lockIcon(false)+'<span>'+label+'</span>','Déverrouiller le plan du '+label.toLowerCase(),'sf126-open');
-   if(S.period==='tous')return '<div class="sf126-controls sf126-locks">'+unlock('midi','Midi')+unlock('soir','Soir')+'</div>';
-   return unlock('open',name());
+   const all=S.period==='tous';
+   const label=all?'Plan verrouillé. Sélectionnez Midi ou Soir pour déplacer les tables.':'Déverrouiller le plan du '+name().toLowerCase();
+   return btn('open',lockIcon(false)+'<span>'+(all?'Plan verrouillé':name())+'</span>',label,'sf126-open'+(all?' sf126-all':''));
+  }
+  function explainService(){
+   const node=rootNode?.();
+   if(!node||node.querySelector('.sf126-info'))return;
+   const info=document.createElement('dialog');
+   info.className='sf97-dialog sf126-info';
+   info.setAttribute('aria-labelledby','sf126-info-title');
+   info.setAttribute('aria-describedby','sf126-info-text');
+   info.innerHTML='<h2 id="sf126-info-title">'+lockIcon(false)+' Plan verrouillé en vue « Tous »</h2>'+
+    '<p id="sf126-info-text">Pour déplacer les tables, sélectionnez d’abord <strong>Midi</strong> ou <strong>Soir</strong> en haut de l’écran, puis cliquez à nouveau sur le cadenas.</p>'+
+    '<div class="sf97-actions"><button type="button" class="btn primary" autofocus>Compris</button></div>';
+   const dismiss=()=>info.close();
+   info.querySelector('button').onclick=dismiss;
+   info.addEventListener('close',()=>info.remove(),{once:true});
+   info.addEventListener('click',e=>{
+    if(e.target!==info)return;
+    const r=info.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();
+   });
+   node.appendChild(info);
+   try{info.showModal()}catch{info.remove();root.alert(info.querySelector('p').textContent)}
   }
   function hint(){
    if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Déplacez les tables. Verrouillez pour enregistrer.');
@@ -110,7 +130,9 @@
   }
   function fit(){if(!active())retained=null}
   function open(){
-   if(active()||!permitted()||!['midi','soir'].includes(S.period))return;
+   if(active()||!permitted())return;
+   if(S.period==='tous'){explainService();return}
+   if(!['midi','soir'].includes(S.period))return;
    const z=zone();if(!z?.layout)return;
    const record=layer(S,S.plan),map=positions(z,record);
    const full=decorate(z).frame;
@@ -149,10 +171,6 @@
   async function action(a){
    if(S.busy)return;
    if(a==='layout-open'){open();return}
-   if(a==='layout-midi'||a==='layout-soir'){
-    if(S.period!=='tous'||active()||!permitted())return;
-    S.period=a.slice(7);S.planTime=S.period==='midi'?'12:00':'19:00';open();return;
-   }
    if(a==='layout-cancel'){
     const d=draft;
     if(changed()&&!await ask('Abandonner les déplacements de ce service ?'))return;
