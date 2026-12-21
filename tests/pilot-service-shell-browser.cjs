@@ -106,7 +106,7 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    assert.match(await info.textContent(),/Plan verrouillé.*Tous.*Midi.*Soir.*cadenas/);
    assert.equal(await page.locator('[data-sf126-surface]').count(),0);
    assert.equal(await page.locator('[data-service-action="period"][data-id="tous"]').getAttribute('aria-pressed'),'true');
-   await info.locator('button')[mode]();await info.waitFor({state:'detached'});
+   await info.getByRole('button',{name:'Compris',exact:true})[mode]();await info.waitFor({state:'detached'});
    await unchanged(initial);
    assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,writeCount);
   };
