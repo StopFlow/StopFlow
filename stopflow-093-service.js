@@ -161,7 +161,9 @@
   if(a.startsWith('layout-')){await layout?.action(a);return}
   if(layout?.active()||layout?.choosing()){
    if(layout.active()&&(a==='table'||a==='mark'))return;
-   if(!['plan-zoom-in','plan-zoom-out','plan-center','expand-plan'].includes(a)){
+   const viewAction=['plan-zoom-in','plan-zoom-out','plan-center','expand-plan'].includes(a);
+   if(layout.active()&&viewAction)return;
+   if(!viewAction){
     if(!await leave())return;
     render();
    }

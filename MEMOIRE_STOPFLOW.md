@@ -149,7 +149,9 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 ### Navigation et bords du plan · 21 décembre 2026
 
 - Le déplacement en service tient compte de la surface réellement visible sous le zoom, jusque dans les marges. Un espace protège les sièges et les cordons. Les repères « À emporter » bloquent les nouvelles superpositions. Les dispositions antérieures restent intactes.
-- Deux doigts pour zoomer autour du point visé, un doigt sur le fond pour déplacer la vue, molette sur ordinateur. Les boutons + et − utilisent le dernier point touché quand il est visible. La cible recadre l’ensemble. La vue reste locale. Le deuxième doigt annule un déplacement en cours avant de zoomer.
+- Cadenas fermé, deux doigts pour zoomer autour du point visé, un doigt sur le fond pour déplacer la vue, molette sur ordinateur. Les boutons + et − utilisent le dernier point touché quand il est visible. La cible recadre l’ensemble. La vue reste locale.
+- Cadenas ouvert, le cadrage est fixe. Seules les tables peuvent glisser. Un second doigt annule le geste sur une table. Le zoom, le recentrage et l’agrandissement sont désactivés. L’ouverture et la fermeture du cadenas conservent le même cadrage pour un service donné. La confirmation d’enregistrement reste dans le bandeau sous le plan.
+- Correction d’interface du 21 décembre testée par simulation sur cinq formats. Contrôles de stabilité avec déplacement, annulation et sauvegarde sur données isolées. Le retour au cadrage automatique se fait avec la cible après verrouillage, en changeant de service ou lors de la lecture d’une nouvelle révision du plan.
 - `stopflow-127-plan-camera.js` et migration `20261221141000_stopflow_service_canvas_bounds.sql`. Limites étendues d’une largeur et d’une hauteur de salle de chaque côté, uniquement pour les positions par service. Essai isolé de l’alignement 7, 8, 9, 10, 1, des quatre côtés et de la réouverture dans `tests/service-positions.cjs`. Scénarios tactiles du pilote dans `tests/pilot-service-shell-browser.cjs`. Confort à confirmer sur Safari et sur la tablette de salle.
 
 ## Service du 21 décembre 2026

@@ -86,6 +86,16 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
   await action('layout-open').tap();await action('layout-midi').tap();
   const seven=page.locator('[data-service-table="'+f.table('7').id+'"] .sf93-table-top');
   const svg=page.locator('svg[data-sf127-camera]');
+  const frame=()=>svg.evaluate(async el=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const rect=n=>{const b=n.getBoundingClientRect();return [b.x,b.y,b.width,b.height]};
+   const m=el.querySelector('[data-service-zone] > g').getScreenCTM();
+   return [...rect(el),m.a,m.d,m.e,m.f];
+  });
+  async function unchanged(ref){
+   const now=await frame();
+   assert(now.every((v,i)=>Math.abs(v-ref[i])<.01),'Cadrage modifié '+JSON.stringify({ref,now}));
+  }
   async function checkView(editing){
    if(engine!=='chromium')return;
    const input=await ctx.newCDPSession(page);
@@ -98,7 +108,8 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    const a={x:r.x+r.width/2,y:r.y+r.height/2},m=shift(a,20),before=await coords(m);
    await send('Start',a,shift(a,40));await send('Move',shift(a,-20),shift(a,60));await send('End');
    const zoom=await read(),after=await coords(m);
-   assert(Math.abs(base[2]/zoom[2]-2)<.08,'Pincement autour de la table 7');
+   if(editing)assert.deepEqual(zoom,base,'Zoom figé pendant les déplacements');
+   else assert(Math.abs(base[2]/zoom[2]-2)<.08,'Pincement autour de la table 7');
    assert(Math.hypot(before[0]-after[0],before[1]-after[1])<4,'Point de zoom stable');
    const blank=await svg.evaluate(el=>{
     const r=el.getBoundingClientRect();
@@ -108,19 +119,41 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    });
    assert(blank);
    await send('Start',blank);await send('Move',shift(blank,40,25));await send('End');
-   const panned=await read();assert(panned[0]<zoom[0]-5&&panned[1]<zoom[1]-5);
+   const panned=await read();
+   if(editing)assert.deepEqual(panned,base,'Fond figé pendant les déplacements');
+   else assert(panned[0]<zoom[0]-5&&panned[1]<zoom[1]-5);
    assert.deepEqual(await tables(),positions);assert.equal(await page.locator('.sf93-placement').count(),0);
-   await action('plan-center').tap();assert.deepEqual(await read(),base);
    if(editing){
+    for(const actionName of ['plan-center','plan-zoom-in','plan-zoom-out','expand-plan'])assert(await action(actionName).isDisabled());
+    await page.mouse.move(blank.x,blank.y);await page.mouse.wheel(0,-120);
+    await page.mouse.down();await page.mouse.move(blank.x+30,blank.y+20);await page.mouse.up();
+    assert.deepEqual(await read(),base);
     assert(await action('layout-undo').isDisabled());
     const region=await svg.boundingBox(),edge={x:region.x+3,y:region.y+3};
     await send('Start',a);await send('Move',edge);await send('End');
     const left=await seven.boundingBox();
     assert(left.x>=region.x&&left.x<region.x+14&&left.y>=region.y&&left.y<region.y+14,'Deux bords du fond accessibles');
     await action('layout-undo').tap();assert.deepEqual(await tables(),positions);
+   }else{
+    // Navigate before opening the lock, then move one table in this precise view.
+    const magnified=await frame();
+    await action('layout-open').tap();await unchanged(magnified);
+    assert.deepEqual(await read(),panned);
+    await send('Start',blank);await send('Move',shift(blank,35,20));await send('End');
+    await unchanged(magnified);
+    const table=await seven.boundingBox();
+    const grab={x:table.x+table.width/2,y:table.y+table.height/2};
+    await send('Start',grab);await send('Move',shift(grab,32));await send('End');
+    assert((await seven.boundingBox()).x>table.x+16);
+    await unchanged(magnified);await action('layout-undo').tap();
+    assert.deepEqual(await tables(),positions);
+    await action('layout-lock').tap();await action('layout-open').waitFor();
+    await unchanged(magnified);
+    assert.deepEqual(await read(),panned);assert(await action('plan-center').isEnabled());
+    await action('plan-center').tap();assert.deepEqual(await read(),base);
    }
    await input.detach();
-   result.etapes.push('ZOOM_CIBLE_GLISSE_FOND_RECENTRAGE_'+(editing?'CADENAS_OUVERT_ET_BORDS':'CADENAS_FERME'));
+   result.etapes.push(editing?'CADENAS_OUVERT_VUE_FIXE_TACTILE_SOURIS_ET_BORDS':'CADENAS_FERME_ZOOM_PAN_PUIS_DEPLACEMENT_TABLE_CADRAGE_CONSTANT');
   }
   await checkView(true);
   const firstCord=await cord.getAttribute('points');
@@ -138,8 +171,10 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
   }
   assert.notEqual(await cord.getAttribute('points'),firstCord);
   const moved=await tbl.getAttribute('transform');assert.notEqual(moved,startPlan);
+  const beforeSave=await frame();
   await action('layout-lock').tap();await action('layout-open').waitFor();
   assert.equal(await tbl.getAttribute('transform'),moved);
+  await unchanged(beforeSave);
   await checkView(false);
   await action('period').filter({hasText:'Soir'}).tap();assert.equal(await tbl.getAttribute('transform'),startPlan);
   await action('period').filter({hasText:'Midi'}).tap();assert.equal(await tbl.getAttribute('transform'),moved);

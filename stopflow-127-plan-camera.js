@@ -16,7 +16,7 @@
    const svg=node.querySelector('svg[data-sf127-camera]');
    if(!svg||S.editor)return;
    const editing=!!layout?.active(),[width,height]=svg.dataset.sf127Camera.split(' ').map(Number);
-   const id=JSON.stringify([S.key,S.seq,S.day,S.period,S.plan,editing,width,height]);
+   const id=JSON.stringify([S.key,S.seq,S.day,S.period,S.plan,width,height]);
    if(id!==scope){scope=id;reset()}
    const center={x:width/2,y:height/2};
    const pointers=new Map();
@@ -63,6 +63,23 @@
     const r=svg.getBoundingClientRect();
     return p&&p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom;
    }
+   const names={'plan-zoom-in':'Agrandir autour du point touché','plan-zoom-out':'Dézoomer','plan-center':'Recentrer et afficher tout le plan'};
+   for(const b of node.querySelectorAll('.sf93-zoom button, [data-service-action="expand-plan"]')){
+    const name=names[b.dataset.serviceAction];
+    if(name){b.title=name;b.setAttribute('aria-label',name)}
+    if(editing){b.disabled=true;b.title='Verrouillez les tables pour modifier la vue'}
+   }
+   if(editing){
+    // Repaint the same view. Only the table handles can move until relocked.
+    paint();
+    for(const type of ['wheel','gesturestart','gesturechange','gestureend'])on(svg,type,take);
+    on(svg,'pointerdown',e=>{
+     if(e.isPrimary===false){layout.cancelDrag();take(e)}
+    });
+    on(svg,'touchmove',e=>{if(e.touches.length>1){layout.cancelDrag();take(e)}});
+    on(window,'blur',()=>layout.cancelDrag());
+    return;
+   }
    command=a=>{
     if(pointers.size)return;
     const selected=svg.querySelector('[data-service-table].selected .sf93-table-top')?.getBoundingClientRect();
@@ -93,7 +110,7 @@
     ignoreClick=false;consumed=false;anchor=toWorld(p);
     // Keep the existing table drag and the long press on a guest's name.
     const table=e.target.closest?.('[data-service-table]');
-    if((editing&&table)||e.target.closest?.('[data-booking-grip]'))return;
+    if(e.target.closest?.('[data-booking-grip]'))return;
     pan={p,world:anchor};
     if(!table)capture(e.pointerId);
    });
@@ -151,11 +168,6 @@
     anchor=safari.world;
    });
    on(svg,'gestureend',e=>{take(e);safari=null});
-   const names={'plan-zoom-in':'Agrandir autour du point touché','plan-zoom-out':'Dézoomer','plan-center':'Recentrer et afficher tout le plan'};
-   for(const b of node.querySelectorAll('.sf93-zoom button')){
-    const name=names[b.dataset.serviceAction];
-    if(name){b.title=name;b.setAttribute('aria-label',name)}
-   }
    paint();
   }
   return {bind,unbind,reset,zoom:a=>command?.(a)};

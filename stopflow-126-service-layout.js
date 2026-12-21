@@ -62,7 +62,10 @@
  }
  const lockIcon=open=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="'+(open?'M8 10V7a5 5 0 0 1 9.9-1':'M7 10V7a5 5 0 0 1 10 0v3')+'M12 15v2"/></svg>';
  function connect({S,M,rootNode,rpc,render,refresh,ask,current,ropeMarkup,broadcast}){
-  let draft=null,listener=null,choosing=false,cancelDrag=null;
+  let draft=null,listener=null,choosing=false,cancelDrag=null,retained=null;
+  // A local save can change the outermost table. Keep the current frame until
+  // an explicit fit, a different service, or a newer revision from another device.
+  const frameKey=(z,record)=>JSON.stringify([scope(),z.layout?.id,z.layout?.version,record?.revision||0]);
   const zone=()=>M.zones(S.data).find(z=>z.room.id===S.plan);
   const scope=()=>JSON.stringify([S.key,S.seq,S.day,S.period,S.plan]);
   const active=()=>!!draft&&draft.scope===scope()&&current(S.key);
@@ -73,10 +76,11 @@
   function unbind(){listener?.abort();listener=null;cancelDrag=null}
   function reset(){unbind();draft=null;choosing=false}
   function decorate(z){
-   const map=active()?draft.map:positions(z,layer(S,z.room.id));
+   const record=layer(S,z.room.id);
+   if(retained&&retained.key!==frameKey(z,record))retained=null;
+   const map=active()?draft.map:positions(z,record);
    const elements=M.serviceElements(apply(z,map));
-   let frame=M.frame(elements);
-   if(active())frame=draft.frame;
+   const frame=active()?draft.frame:retained?.frame||M.frame(elements);
    return {...z,elements,frame};
   }
   function controls(){
@@ -94,30 +98,27 @@
    return btn('open',lockIcon(false)+'<span>'+(S.period==='tous'?'Déplacer les tables':name())+'</span>',label,'sf126-open');
   }
   function hint(){
-   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Glissez une table ou le fond. Pincez pour zoomer. Verrouillez pour enregistrer.');
+   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Glissez les tables, puis verrouillez pour enregistrer.');
    if(choosing&&S.period==='tous')return 'Choisissez le service à aménager pour le '+M.belgian(S.day)+'.';
    const records=S.serviceState.position_day===S.day?S.serviceState.service_positions||[]:[];
    const plan=zone();
+   if(retained?.saved&&plan&&retained.key===frameKey(plan,layer(S,S.plan)))return 'Plan du '+name().toLowerCase()+' · '+M.belgian(S.day)+' · Enregistré et verrouillé.';
    const has=p=>records.some(r=>r.room_id===S.plan&&r.period===p&&plan&&positions(plan,r).size>0);
    if(S.period==='tous'&&(has('midi')||has('soir')))return 'Plan habituel. Sélectionnez '+(has('midi')&&has('soir')?'Midi ou Soir':has('midi')?'Midi':'Soir')+' pour voir la disposition du service.';
    if(has(S.period))return 'Plan du '+name().toLowerCase()+' · '+M.belgian(S.day)+' · Tables verrouillées.';
    return '';
   }
-  function editFrame(z,map){
-   return M.frame([...M.serviceElements(apply(z,map)),{x:0,y:0,width:z.width,height:z.height,rotation:0}]);
-  }
-  function fit(){
-   if(active())draft.frame=editFrame(draft.zone,draft.map);
-  }
+  function fit(){if(!active())retained=null}
   function open(){
    if(!permitted())return;
    if(S.period==='tous'){choosing=true;render();return}
    const z=zone();if(!z?.layout)return;
    const record=layer(S,S.plan),map=positions(z,record);
-   const full=editFrame(z,map);
+   const full=decorate(z).frame;
+   if(retained)retained.saved=false;
    draft={scope:scope(),zone:z,map,original:JSON.stringify(entries(map)),undo:[],frame:full,revision:record?.revision||0,message:''};
    S.selected=[];S.selectedBooking='';S.tableBookings=null;S.dragBooking='';S.detailOpen=false;
-   S.notice='';S.error='';S.planZoom=1;choosing=false;render();
+   choosing=false;render();
   }
   function remember(){
    draft.undo.push(new Map(draft.map));if(draft.undo.length>100)draft.undo.shift();draft.message='';
@@ -135,7 +136,8 @@
     if(!Number.isSafeInteger(reply?.revision)||reply.revision<=d.revision)throw Error('UNCONFIRMED');
     const keep=(S.serviceState.service_positions||[]).filter(r=>r.room_id!==S.plan||r.period!==S.period);
     S.serviceState.service_positions=[...keep,{room_id:S.plan,period:S.period,layout_id:layout.id,layout_version:layout.version,revision:reply.revision,positions:coords}];
-    S.busy=false;reset();S.notice='Plan du '+name().toLowerCase()+' enregistré et verrouillé.';render();
+    retained={key:frameKey(d.zone,reply),frame:d.frame,saved:true};
+    S.busy=false;reset();render();
     broadcast?.postMessage({kind:'service-positions',day:S.day,room:S.plan});
    }catch(e){
     if(d!==draft||!active())return;

@@ -63,10 +63,21 @@ async function check(){
  }
  assert.equal(JSON.stringify({data,rows}),before);
  const extreme={...record,positions:P.entries(placed)};state.service_positions=[extreme];
+ S.planZoom=2.3;const frameBefore=controller.decorate(z).frame;
+ assert.notDeepEqual(frameBefore,M.frame(base));
  await controller.action('layout-open');
  const extended=controller.decorate(z);assert.deepEqual(extended.elements,aligned);
  assert(extended.frame.x<view.left&&extended.frame.y<view.top);await controller.action('layout-lock');
  assert.equal(sent.length,2);
- console.log('PASS · 4 bords, alignement 7/8/9/10/1, retrait, réouverture, 3 groupes, 9 cordons, accès, chevauchement, plan initial, conflit, séparation des services et des dates');
+ assert.equal(S.planZoom,2.3);assert.deepEqual(extended.frame,frameBefore);
+ await controller.action('layout-open');await controller.action('layout-original');
+ assert.deepEqual(controller.decorate(z).frame,frameBefore);
+ await controller.action('layout-lock');
+ assert(!controller.active());assert.equal(sent.length,3);assert.match(controller.hint(),/Enregistré et verrouillé/);
+ assert.equal(S.planZoom,2.3);assert.deepEqual(controller.decorate(z).frame,frameBefore);
+ await controller.action('layout-open');assert.deepEqual(controller.decorate(z).frame,frameBefore);
+ await controller.action('layout-cancel');assert.deepEqual(controller.decorate(z).frame,frameBefore);
+ controller.fit();assert.deepEqual(controller.decorate(z).frame,M.frame(base));
+ console.log('PASS · cadrage et zoom constants à l’ouverture, après sauvegarde et annulation, 4 bords, alignement 7/8/9/10/1, retrait, réouverture, 3 groupes, 9 cordons, accès, chevauchement, plan initial, conflit, séparation des services et des dates');
 }
 check().catch(err=>{console.error(err);process.exitCode=1});
