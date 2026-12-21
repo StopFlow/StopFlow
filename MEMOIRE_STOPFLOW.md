@@ -146,6 +146,12 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 - Le stockage privé n’accepte que les identifiants de tables et leurs coordonnées, avec contrôle du droit, des limites, du plan d’origine et de la révision du service. Un changement de version du plan permanent invalide les anciennes coordonnées. Recharger le service sur les autres appareils pour voir le résultat.
 - Migration `20261221123000_stopflow_service_positions.sql` et module `stopflow-126-service-layout.js`. Les fiches, couverts, jumelages et affectations de réservation restent inchangés. Tests ciblés avec trois groupes fictifs et simulation de conflit dans `tests/service-positions.cjs`. Vérifier le confort d’utilisation sur l’iPad de salle.
 
+### Navigation et bords du plan · 21 décembre 2026
+
+- Le déplacement en service tient compte de la surface réellement visible sous le zoom, jusque dans les marges. Un espace protège les sièges et les cordons. Les repères « À emporter » bloquent les nouvelles superpositions. Les dispositions antérieures restent intactes.
+- Deux doigts pour zoomer autour du point visé, un doigt sur le fond pour déplacer la vue, molette sur ordinateur. Les boutons + et − utilisent le dernier point touché quand il est visible. La cible recadre l’ensemble. La vue reste locale. Le deuxième doigt annule un déplacement en cours avant de zoomer.
+- `stopflow-127-plan-camera.js` et migration `20261221141000_stopflow_service_canvas_bounds.sql`. Limites étendues d’une largeur et d’une hauteur de salle de chaque côté, uniquement pour les positions par service. Essai isolé de l’alignement 7, 8, 9, 10, 1, des quatre côtés et de la réouverture dans `tests/service-positions.cjs`. Scénarios tactiles du pilote dans `tests/pilot-service-shell-browser.cjs`. Confort à confirmer sur Safari et sur la tablette de salle.
+
 ## Service du 21 décembre 2026
 
 - Checklists ouvre « Faire une checklist » et « Créer une checklist ». La gestion des modèles reste soumise au droit du service. Le modèle est versionné et les exécutions démarrées conservent leurs tâches. Les cases cochées sont enregistrées individuellement. Les fonctions de suivi restent disponibles depuis la liste.

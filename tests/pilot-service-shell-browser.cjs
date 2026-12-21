@@ -84,6 +84,45 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
   const startPlan=await tbl.getAttribute('transform'),members=JSON.stringify(f.rows),base=JSON.stringify(f.b.state.data.elements);
   const oldWrites=f.calls.filter(n=>['reservations_service_confirm','reservations_service_plan_save'].includes(n)).length;
   await action('layout-open').tap();await action('layout-midi').tap();
+  const seven=page.locator('[data-service-table="'+f.table('7').id+'"] .sf93-table-top');
+  const svg=page.locator('svg[data-sf127-camera]');
+  async function checkView(editing){
+   if(engine!=='chromium')return;
+   const input=await ctx.newCDPSession(page);
+   const send=(type,...ps)=>input.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:ps.map(({x,y},i)=>({x,y,id:i+11}))});
+   const shift=(p,x,y=0)=>({x:p.x+x,y:p.y+y});
+   const read=()=>svg.evaluate(el=>el.getAttribute('viewBox').split(' ').map(Number));
+   const coords=p=>svg.evaluate((el,p)=>{const a=new DOMPoint(p.x,p.y).matrixTransform(el.getScreenCTM().inverse());return [a.x,a.y]},p);
+   const tables=()=>page.locator('[data-service-table]').evaluateAll(els=>els.map(e=>e.dataset.serviceTable+e.getAttribute('transform')).sort());
+   const base=await read(),positions=await tables(),r=await seven.boundingBox();
+   const a={x:r.x+r.width/2,y:r.y+r.height/2},m=shift(a,20),before=await coords(m);
+   await send('Start',a,shift(a,40));await send('Move',shift(a,-20),shift(a,60));await send('End');
+   const zoom=await read(),after=await coords(m);
+   assert(Math.abs(base[2]/zoom[2]-2)<.08,'Pincement autour de la table 7');
+   assert(Math.hypot(before[0]-after[0],before[1]-after[1])<4,'Point de zoom stable');
+   const blank=await svg.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    for(let x=r.x+r.width*.2;x<r.right-55;x+=10)for(let y=r.y+r.height*.2;y<r.bottom-45;y+=10){
+     const n=document.elementFromPoint(x,y);if(n&&el.contains(n)&&!n.closest('[data-service-table]'))return {x,y};
+    }
+   });
+   assert(blank);
+   await send('Start',blank);await send('Move',shift(blank,40,25));await send('End');
+   const panned=await read();assert(panned[0]<zoom[0]-5&&panned[1]<zoom[1]-5);
+   assert.deepEqual(await tables(),positions);assert.equal(await page.locator('.sf93-placement').count(),0);
+   await action('plan-center').tap();assert.deepEqual(await read(),base);
+   if(editing){
+    assert(await action('layout-undo').isDisabled());
+    const region=await svg.boundingBox(),edge={x:region.x+3,y:region.y+3};
+    await send('Start',a);await send('Move',edge);await send('End');
+    const left=await seven.boundingBox();
+    assert(left.x>=region.x&&left.x<region.x+14&&left.y>=region.y&&left.y<region.y+14,'Deux bords du fond accessibles');
+    await action('layout-undo').tap();assert.deepEqual(await tables(),positions);
+   }
+   await input.detach();
+   result.etapes.push('ZOOM_CIBLE_GLISSE_FOND_RECENTRAGE_'+(editing?'CADENAS_OUVERT_ET_BORDS':'CADENAS_FERME'));
+  }
+  await checkView(true);
   const firstCord=await cord.getAttribute('points');
   const start=await tbl.evaluate(el=>{const r=el.querySelector('.sf93-table-top').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,scale:el.getScreenCTM().a}});
   const end={x:start.x+start.scale*87,y:start.y-start.scale*27};
@@ -101,6 +140,7 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
   const moved=await tbl.getAttribute('transform');assert.notEqual(moved,startPlan);
   await action('layout-lock').tap();await action('layout-open').waitFor();
   assert.equal(await tbl.getAttribute('transform'),moved);
+  await checkView(false);
   await action('period').filter({hasText:'Soir'}).tap();assert.equal(await tbl.getAttribute('transform'),startPlan);
   await action('period').filter({hasText:'Midi'}).tap();assert.equal(await tbl.getAttribute('transform'),moved);
   await action('layout-open').tap();await action('layout-original').tap();

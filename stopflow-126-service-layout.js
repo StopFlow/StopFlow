@@ -25,7 +25,7 @@
   const c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
   return {x:Number(e.x)+w/2,y:Number(e.y)+h/2,dx:(w*c+h*s)/2,dy:(w*s+h*c)/2};
  }
- function target(zone,shown,id,x,y,snap){
+ function target(zone,shown,id,x,y,snap,view){
   const element=zone.elements.find(e=>e.kind==='table'&&e.table_id===id);
   const original=shown.find(e=>e.kind==='table'&&e.table_id===id);
   if(!element||!original||![x,y].every(Number.isFinite))return null;
@@ -42,14 +42,27 @@
    return best;
   }
   const clamp=(n,min,max)=>Math.round(Math.max(min,Math.min(max,n))*100)/100;
-  const px=clamp(align(x+w,'x',dx)-w,Math.max(0,dx-w),zone.width-w-Math.max(w,dx));
-  const py=clamp(align(y+h,'y',dy)-h,Math.max(0,dy-h),zone.height-h-Math.max(h,dy));
-  const blocked=other.some(e=>Math.abs(e.x-px-w)<dx+e.dx-3&&Math.abs(e.y-py-h)<dy+e.dy-3);
+  // Coordinates stored by the RPC refer to the physical size. Hit testing uses
+  // the enlarged, rotated table actually seen on the service plan.
+  function axis(n,key,half,r,size,lo,hi){
+   const value=align(n+half,key,r)-half;
+   if(!view)return clamp(value,Math.max(0,r-half),size-half-Math.max(half,r));
+   // At high magnification a table may start partly outside the view. Never
+   // force a jump on the other axis, even if the table exceeds the viewport.
+   const was=bounds(original)[key]-half;
+   const lower=Math.min(was,lo+r-half),upper=Math.max(was,hi-r-half);
+   return clamp(value,Math.max(-size,lower),Math.min(2*size-2*half,upper));
+  }
+  const px=axis(x,'x',w,dx,zone.width,view?.left,view?.right);
+  const py=axis(y,'y',h,dy,zone.height,view?.top,view?.bottom);
+  const overlaps=(e,gap)=>Math.abs(e.x-px-w)<dx+e.dx+gap&&Math.abs(e.y-py-h)<dy+e.dy+gap;
+  const blocked=other.some(e=>overlaps(e,-3))||shown.some(e=>e.kind==='label'&&e.x!=null&&e.y!=null&&
+   /emporter/i.test(e.properties?.label||'')&&overlaps(bounds(e),1));
   return {x:px,y:py,blocked};
  }
  const lockIcon=open=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="'+(open?'M8 10V7a5 5 0 0 1 9.9-1':'M7 10V7a5 5 0 0 1 10 0v3')+'M12 15v2"/></svg>';
  function connect({S,M,rootNode,rpc,render,refresh,ask,current,ropeMarkup,broadcast}){
-  let draft=null,listener=null,choosing=false;
+  let draft=null,listener=null,choosing=false,cancelDrag=null;
   const zone=()=>M.zones(S.data).find(z=>z.room.id===S.plan);
   const scope=()=>JSON.stringify([S.key,S.seq,S.day,S.period,S.plan]);
   const active=()=>!!draft&&draft.scope===scope()&&current(S.key);
@@ -57,7 +70,7 @@
    !S.loading&&!S.form&&!S.placement&&!S.closureForm&&!S.pending&&!S.editor&&!S.physicalIntent&&S.tab==='service'&&!S.serviceState.hidden_plans.includes(S.plan));
   const changed=()=>active()&&JSON.stringify(entries(draft.map))!==draft.original;
   const name=()=>S.period==='midi'?'Midi':'Soir';
-  function unbind(){listener?.abort();listener=null}
+  function unbind(){listener?.abort();listener=null;cancelDrag=null}
   function reset(){unbind();draft=null;choosing=false}
   function decorate(z){
    const map=active()?draft.map:positions(z,layer(S,z.room.id));
@@ -81,7 +94,7 @@
    return btn('open',lockIcon(false)+'<span>'+(S.period==='tous'?'Déplacer les tables':name())+'</span>',label,'sf126-open');
   }
   function hint(){
-   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Glissez les tables, puis verrouillez pour enregistrer.');
+   if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Glissez une table ou le fond. Pincez pour zoomer. Verrouillez pour enregistrer.');
    if(choosing&&S.period==='tous')return 'Choisissez le service à aménager pour le '+M.belgian(S.day)+'.';
    const records=S.serviceState.position_day===S.day?S.serviceState.service_positions||[]:[];
    const plan=zone();
@@ -90,12 +103,18 @@
    if(has(S.period))return 'Plan du '+name().toLowerCase()+' · '+M.belgian(S.day)+' · Tables verrouillées.';
    return '';
   }
+  function editFrame(z,map){
+   return M.frame([...M.serviceElements(apply(z,map)),{x:0,y:0,width:z.width,height:z.height,rotation:0}]);
+  }
+  function fit(){
+   if(active())draft.frame=editFrame(draft.zone,draft.map);
+  }
   function open(){
    if(!permitted())return;
    if(S.period==='tous'){choosing=true;render();return}
    const z=zone();if(!z?.layout)return;
    const record=layer(S,S.plan),map=positions(z,record);
-   const full=M.frame([{x:0,y:0,width:z.width,height:z.height,rotation:0}]);
+   const full=editFrame(z,map);
    draft={scope:scope(),zone:z,map,original:JSON.stringify(entries(map)),undo:[],frame:full,revision:record?.revision||0,message:''};
    S.selected=[];S.selectedBooking='';S.tableBookings=null;S.dragBooking='';S.detailOpen=false;
    S.notice='';S.error='';S.planZoom=1;choosing=false;render();
@@ -177,6 +196,18 @@
     const matrix=surface.getScreenCTM();if(!matrix)return null;
     return new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
    }
+   function viewport(id){
+    const svg=surface.ownerSVGElement,ctm=surface.getScreenCTM();
+    if(!svg||!ctm)return;
+    const rect=svg.getBoundingClientRect(),inv=ctm.inverse();
+    // Invert the rendered viewport, including the extra space left by xMidYMid meet.
+    const a=new DOMPoint(rect.left,rect.top).matrixTransform(inv);
+    const b=new DOMPoint(rect.right,rect.bottom).matrixTransform(inv);
+    if(![a.x,a.y,b.x,b.y].every(Number.isFinite)||a.x>=b.x||a.y>=b.y)return;
+    const linked=S.rows.some(row=>M.inService(row,S.period)&&M.occupies(row)&&M.ids(row).length>1&&M.ids(row).includes(id));
+    const pad=linked?25:9; // allow for the cord around adjacent tables or just the chairs
+    return {left:a.x+pad,top:a.y+pad,right:b.x-pad,bottom:b.y-pad};
+   }
    function preview(){
     frame=0;if(!drag||!live())return;
     paint(drag.el,drag.id,drag.point);
@@ -186,7 +217,7 @@
     const p=at(e);if(!p)return;
     if(!drag.moved&&Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)<3)return;
     drag.moved=true;
-    drag.point=target(z,drag.shown,drag.id,drag.x+p.x-drag.start.x,drag.y+p.y-drag.start.y,true);
+    drag.point=target(z,drag.shown,drag.id,drag.x+p.x-drag.start.x,drag.y+p.y-drag.start.y,true,drag.view);
     if(!frame)frame=requestAnimationFrame(preview);
    }
    function end(e,accept){
@@ -201,6 +232,7 @@
     paint(g.el,g.id,null);
     if(!d.conflict)tell(accept&&g.point?.blocked?'Emplacement occupé. La table est revenue à sa place.':'');
    }
+   cancelDrag=()=>end(null,false);
    surface.addEventListener('pointerdown',e=>{
     if(drag){end(null,false);return}
     const el=e.target.closest?.('[data-service-table]');
@@ -209,7 +241,7 @@
     if(!base||!start)return;
     e.preventDefault();e.stopPropagation();
     try{surface.setPointerCapture(e.pointerId)}catch{return}
-    drag={el,id,start,x:Number(base.x),y:Number(base.y),pointer:e.pointerId,clientX:e.clientX,clientY:e.clientY,shown:displayed()};
+    drag={el,id,start,x:Number(base.x),y:Number(base.y),pointer:e.pointerId,clientX:e.clientX,clientY:e.clientY,shown:displayed(),view:viewport(id)};
     el.classList.add('sf126-dragging');surface.appendChild(el);
    },opts);
    surface.addEventListener('pointermove',move,opts);
@@ -223,13 +255,13 @@
     if(!delta||!el||!live()||drag)return;
     e.preventDefault();
     const id=el.dataset.serviceTable,base=d.map.get(id)||z.elements.find(t=>t.table_id===id),step=e.shiftKey?10:2;
-    const pt=target(z,displayed(),id,Number(base.x)+delta[0]*step,Number(base.y)+delta[1]*step,false);
+    const pt=target(z,displayed(),id,Number(base.x)+delta[0]*step,Number(base.y)+delta[1]*step,false,viewport(id));
     if(!pt||pt.blocked){tell('Emplacement occupé.');return}
     commit(id,pt);paint(el,id,null);tell('');
    },opts);
    listener.signal.addEventListener('abort',()=>{if(frame)cancelAnimationFrame(frame);drag=null},{once:true});
   }
-  return {active,changed,reset,decorate,controls,hint,action,bind,unbind,choosing:()=>choosing};
+  return {active,changed,reset,decorate,controls,hint,action,bind,unbind,fit,cancelDrag:()=>cancelDrag?.(),choosing:()=>choosing};
  }
  const moduleApi={connect,layer,entries,positions,apply,target};
  if(typeof module==='object'&&module.exports)module.exports=moduleApi;else root.stopflowServiceLayout=moduleApi;

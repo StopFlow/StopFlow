@@ -29,3 +29,10 @@
  #sf93Service .sf93-floor-panel .sf126-controls .sf126-undo{font-size:22px;min-width:40px}
 }
 @media(max-width:355px){#sf93Service .sf126-controls .sf126-save span{display:none}}
+
+/* Direct manipulation is limited to the service SVG. The list and forms keep scrolling. */
+#sf93Service .sf93-floor .sf93-plan svg[data-sf127-camera],
+#sf93Service .sf93-floor .sf93-plan svg[data-sf127-camera] *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#sf93Service .sf93-plan svg[data-sf127-camera]{cursor:grab}
+#sf93Service .sf93-plan svg[data-sf127-camera].sf127-moving,
+#sf93Service .sf93-plan svg[data-sf127-camera].sf127-moving *{cursor:grabbing}
