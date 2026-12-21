@@ -93,7 +93,7 @@
     return '<div class="sf126-controls">'+btn('undo','↶','Annuler le dernier déplacement','sf126-undo',!draft.undo.length)+
      btn('original','Plan initial','Reprendre le plan initial pour ce service','sf126-original',!draft.map.size)+
      btn('cancel','Annuler','Quitter sans enregistrer')+
-     btn('lock',lockIcon(true)+'<span>'+(S.busy?'Enregistrement…':'Verrouiller')+'</span>','Verrouiller et enregistrer le plan du '+name().toLowerCase(),'sf126-save')+'</div>';
+     btn('lock',lockIcon(true)+'<span>'+(S.busy?'Enregistrement…':'Verrouiller')+'</span>','Verrouiller et enregistrer le plan du '+name().toLowerCase(),'sf126-save',!!draft.conflict)+'</div>';
    }
    const all=S.period==='tous';
    const label=all?'Plan verrouillé. Sélectionnez Midi ou Soir pour déplacer les tables.':'Déverrouiller le plan du '+name().toLowerCase();
@@ -123,7 +123,36 @@
    node.appendChild(info);
    try{info.showModal()}catch{info.remove();root.alert(info.querySelector('p').textContent)}
   }
+  let status='',statusScope='';
+  function updateHint(){
+   const line=rootNode?.()?.querySelector('.sf93-drag-hint');
+   if(line)line.textContent=hint();
+  }
+  function notice(message){
+   const id=scope();
+   if(message===status&&id===statusScope)return;
+   const update=!!message||!!status;
+   status=message;statusScope=id;
+   if(update)updateHint();
+  }
+  function remote(record){
+   if(!active()||record.room_id!==S.plan||record.period!==S.period||record.revision<=draft.revision)return;
+   // An identical committed snapshot can also be the acknowledgement of a lost response.
+   draft.conflict=JSON.stringify(entries(positions(draft.zone,record)))!==JSON.stringify(entries(draft.map));
+   if(!draft.conflict){
+    // Identical coordinates: future edits now start from this exact server version.
+    draft.revision=record.revision;
+    draft.original=JSON.stringify(entries(draft.map));
+    draft.message='Cette disposition est enregistrée. Verrouillez pour terminer.';
+   }
+   const lock=rootNode?.()?.querySelector('.sf126-save');
+   if(lock)lock.disabled=draft.conflict;
+   updateHint();
+  }
+  const conflictHint='Le plan a changé ailleurs. Vos déplacements restent ici. Cliquez sur Annuler pour recharger.';
   function hint(){
+   if(active()&&draft.conflict)return conflictHint;
+   if(status&&statusScope===scope()&&(!active()||!draft.message))return status;
    if(active())return name()+' · '+M.belgian(S.day)+' — '+(draft.message||'Déplacez les tables. Verrouillez pour enregistrer.');
    const records=S.serviceState.position_day===S.day?S.serviceState.service_positions||[]:[];
    const plan=zone();
@@ -131,7 +160,7 @@
    const has=p=>records.some(r=>r.room_id===S.plan&&r.period===p&&plan&&positions(plan,r).size>0);
    if(S.period==='tous'&&(has('midi')||has('soir')))return 'Plan habituel. Sélectionnez '+(has('midi')&&has('soir')?'Midi ou Soir':has('midi')?'Midi':'Soir')+' pour voir la disposition du service.';
    if(has(S.period))return 'Plan du '+name().toLowerCase()+' · '+M.belgian(S.day)+' · Tables verrouillées.';
-   return '';
+   return S.bookingAccess.can_manage?'Pincez pour zoomer, glissez le fond pour naviguer. Appui long sur un nom pour déplacer une réservation.':'Touchez une table pour consulter ses réservations.';
   }
   function fit(){if(!active())retained=null}
   function open(){
@@ -152,6 +181,7 @@
   async function save(){
    if(!active()||!permitted()||S.busy)return;
    const d=draft;
+   if(d.conflict)return;
    if(!changed()){reset();render();return}
    const layout=d.zone.layout,coords=entries(d.map);
    const args={p_est:S.est,p_day:S.day,p_period:S.period,p_room:S.plan,p_layout:layout.id,p_version:layout.version,p_revision:d.revision,p_positions:coords};
@@ -169,7 +199,7 @@
     if(d!==draft||!active())return;
     S.busy=false;
     const conflict=e.code==='40001';
-    d.message=conflict?'Le plan a changé. Annulez puis actualisez pour relire la version enregistrée.':e.code==='42501'?'Accès refusé. Annulez pour recharger vos droits.':'Enregistrement non confirmé. Vos déplacements restent à l’écran. Réessayez de verrouiller.';
+    d.message=conflict?conflictHint:e.code==='42501'?'Accès refusé. Annulez pour recharger vos droits.':'Enregistrement non confirmé. Vos déplacements restent à l’écran. Réessayez de verrouiller.';
     d.conflict=conflict;render();
    }
   }
@@ -296,7 +326,7 @@
    },opts);
    listener.signal.addEventListener('abort',()=>{if(frame)cancelAnimationFrame(frame);drag=null},{once:true});
   }
-  return {active,changed,reset,decorate,controls,hint,action,bind,unbind,fit,cancelDrag:()=>cancelDrag?.()};
+  return {active,changed,reset,decorate,controls,hint,notice,remote,action,bind,unbind,fit,cancelDrag:()=>cancelDrag?.()};
  }
  const moduleApi={connect,layer,entries,positions,apply,target};
  if(typeof module==='object'&&module.exports)module.exports=moduleApi;else root.stopflowServiceLayout=moduleApi;

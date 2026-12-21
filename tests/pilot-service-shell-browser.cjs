@@ -40,17 +40,25 @@ if(n==='pilot_team_context')return {status:'approved',is_owner:manager,profile:{
  if(n==='reservations_booking_one')return rows.find(x=>x.id===a.p_id)||null;const r=await b.rpc(n,a);if(r.error)throw r.error;return r.data;}
  return {b,d,est,room,prior,legacy,table,group,baseline,calls,rpc,closures,get rows(){return rows},unplaceNext:()=>forceUnplaced=true,groupNext:()=>forceGroup=true,setManager:v=>manager=v,isManager:()=>manager};}
 async function scenario(engine,employee=false){const f=fixture();const browser=await pw[engine].launch({headless:true,...(engine==='chromium'?{channel:'chromium',args:['--no-sandbox','--disable-dev-shm-usage']}:{})}),ctx=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true,deviceScaleFactor:1,serviceWorkers:'block',locale:'fr-BE'}),errors=[],failed=[],unknown=new Set();f.setManager(!employee);let stage='DEMARRAGE';const result={engine,profil:employee?'EMPLOYE':'PROPRIETAIRE_SIMULE',version:browser.version(),etapes:[],erreurs:errors,ressources_echec:failed};
- await ctx.addInitScript(()=>{const Real=Date,start=Real.now(),fixed=Real.parse('2026-11-23T09:00:00Z');globalThis.Date=class extends Real{constructor(...args){super(...(args.length?args:[fixed+Real.now()-start]));}static now(){return fixed+Real.now()-start;}};});
+ const clock=()=>{const Real=Date,start=Real.now(),fixed=Real.parse('2026-11-23T09:00:00Z');globalThis.Date=class extends Real{constructor(...args){super(...(args.length?args:[fixed+Real.now()-start]));}static now(){return fixed+Real.now()-start;}};};
  const json=(route,body,status=200)=>route.fulfill({status,contentType:'application/json; charset=utf-8',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'},body:JSON.stringify(body)});
  const user={id:ACTOR,aud:'authenticated',role:'authenticated',email:'equipe-fixture@example.invalid',email_confirmed_at:DAY+'T09:00:00Z',app_metadata:{provider:'email'},user_metadata:{},created_at:DAY+'T08:00:00Z'};
  const jwt=()=>{const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),s=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:ACTOR,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.parse(DAY+'T12:00Z')/1000)});return s+'.'+crypto.createHmac('sha256','ISOLATED_FIXTURE_ONLY').update(s).digest('base64url');};
- await ctx.route('**/*',async route=>{try{const req=route.request(),u=new URL(req.url());if(u.origin===TARGET){if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,OPTIONS'}});if(u.pathname==='/auth/v1/token')return json(route,{access_token:jwt(),refresh_token:'ISOLATED_SYNTHETIC_REFRESH_TOKEN',token_type:'bearer',expires_in:3600,user});if(u.pathname==='/auth/v1/user')return json(route,user);if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204});if(u.pathname.startsWith('/rest/v1/rpc/'))return json(route,await f.rpc(u.pathname.split('/').at(-1),req.postDataJSON()||{}));if(req.method()!=='GET')throw Error('UNEXPECTED_REST_WRITE');const name=u.pathname.split('/').at(-1);if(name==='profiles')return json(route,req.headers().accept?.includes('vnd.pgrst.object')?{id:ACTOR,email:user.email,prenom:'Équipe',nom:'Fictive',role:f.isManager()?'admin':'employe',actif:true}:[]);if(name==='app_settings')return json(route,{id:1,establishment:'Fixture StopFlow',manager:'Équipe fictive',footer:'Test uniquement'});if(!['orders','articles','suppliers','profile_permissions','proposal_notifications','team_banners','department_content','temperature_readings','checklist_runs','profile_card_preferences','article_categories','checklist_suggestions','profile_departments'].includes(name))unknown.add(name);return json(route,[]);}
+ const serve=async route=>{try{const req=route.request(),u=new URL(req.url());if(u.origin===TARGET){if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,OPTIONS'}});if(u.pathname==='/auth/v1/token')return json(route,{access_token:jwt(),refresh_token:'ISOLATED_SYNTHETIC_REFRESH_TOKEN',token_type:'bearer',expires_in:3600,user});if(u.pathname==='/auth/v1/user')return json(route,user);if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204});if(u.pathname.startsWith('/rest/v1/rpc/'))return json(route,await f.rpc(u.pathname.split('/').at(-1),req.postDataJSON()||{}));if(req.method()!=='GET')throw Error('UNEXPECTED_REST_WRITE');const name=u.pathname.split('/').at(-1);if(name==='profiles')return json(route,req.headers().accept?.includes('vnd.pgrst.object')?{id:ACTOR,email:user.email,prenom:'Équipe',nom:'Fictive',role:f.isManager()?'admin':'employe',actif:true}:[]);if(name==='app_settings')return json(route,{id:1,establishment:'Fixture StopFlow',manager:'Équipe fictive',footer:'Test uniquement'});if(!['orders','articles','suppliers','profile_permissions','proposal_notifications','team_banners','department_content','temperature_readings','checklist_runs','profile_card_preferences','article_categories','checklist_suggestions','profile_departments'].includes(name))unknown.add(name);return json(route,[]);}
  if(u.origin!==ORIGIN){failed.push({categorie:'ORIGINE_EXTERNE',hote:u.hostname});return route.abort();}const file=u.pathname==='/'?'index.html':u.pathname.slice(1),p=path.resolve(ROOT,file);if(!p.startsWith(ROOT+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){failed.push({categorie:'RESSOURCE_ABSENTE',fichier:file});return route.fulfill({status:404,body:''});}return route.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(p)});
- }catch(e){errors.push('TRANSPORT_'+(e.code||e.name));return json(route,{code:e.code||'FIXTURE_FAILURE',message:'Erreur synthétique'},400);}});
- await ctx.routeWebSocket('**/*',route=>route.close());
+ }catch(e){errors.push('TRANSPORT_'+(e.code||e.name));return json(route,{code:e.code||'FIXTURE_FAILURE',message:'Erreur synthétique'},400);}};
+ async function intercept(context){
+  await context.addInitScript(clock);
+  await context.route('**/*',serve);
+  await context.routeWebSocket('**/*',route=>route.close());
+ }
+ await intercept(ctx);
  const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.name+':'+e.message.slice(0,120)));page.on('dialog',d=>d.accept());const action=a=>page.locator('[data-service-action="'+a+'"]');const accept=async()=>{await page.locator('.sf97-dialog').waitFor({state:'visible'});await page.locator('.sf97-dialog [data-dialog-accept]').tap();};
- try{await page.goto(ORIGIN,{waitUntil:'domcontentloaded'});stage='AUTH_FICTIVE_SDK_REEL';await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);await page.locator('#email').fill(user.email);await page.locator('#password').fill('FICTION_ONLY_NOT_A_PASSWORD');await page.locator('#loginButton').tap();await page.locator('#app[data-sf80-startup-ready="1"]').waitFor({state:'visible'});await page.locator('#sf70Home').waitFor({state:'visible'});result.etapes.push('CONNEXION_FICTIVE_SDK_REEL_ENVELOPPE_COMPLETE');
- stage='OUVERTURE_SERVICE';await page.locator('#sf70Home [data-sf70-zone="reservations"],#sf70Home [data-sf70-card="zone:reservations"]').first().tap();await page.locator('#sf93Service .sf93-table').first().waitFor();await page.waitForFunction(()=>!document.querySelector('#sf93Service [role=status]')?.textContent?.includes('Chargement'));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ async function openRoom(page){
+  await page.goto(ORIGIN,{waitUntil:'domcontentloaded'});stage='AUTH_FICTIVE_SDK_REEL';await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);await page.locator('#email').fill(user.email);await page.locator('#password').fill('FICTION_ONLY_NOT_A_PASSWORD');await page.locator('#loginButton').tap();await page.locator('#app[data-sf80-startup-ready="1"]').waitFor({state:'visible'});await page.locator('#sf70Home').waitFor({state:'visible'});
+  stage='OUVERTURE_SERVICE';await page.locator('#sf70Home [data-sf70-zone="reservations"],#sf70Home [data-sf70-card="zone:reservations"]').first().tap();await page.locator('#sf93Service .sf93-table').first().waitFor();await page.waitForFunction(()=>!document.querySelector('#sf93Service [role=status]')?.textContent?.includes('Chargement'));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ }
+ try{await openRoom(page);result.etapes.push('CONNEXION_FICTIVE_SDK_REEL_ENVELOPPE_COMPLETE');
  assert.equal(await page.locator('[name=servicePlan]').inputValue(),f.room.id);assert.equal(await page.locator('[data-service-table]').count(),25);assert.equal(await page.locator('[data-mark]').count(),3);await page.locator('#sf80NotificationBellDesktop').waitFor({state:'visible'});assert.equal(await page.locator('#sf80NotificationBellDesktop').count(),1);assert(await page.locator('#sf80NotificationBellDesktop>span:first-child').evaluate(n=>getComputedStyle(n).maskImage!=='none'&&n.getBoundingClientRect().width===24));assert(await page.locator('#sf80NotificationBellDesktop').isVisible());assert(await page.locator('[data-pilot-action=home]').isVisible());assert(await page.locator('#app .topbar').isHidden());assert(await page.locator('.sf91-filters').isHidden());assert(await page.locator('.sf91-views').isHidden());result.etapes.push('DEUX_BANDEAUX_PLAN_ENREGISTRE_UNIQUE_25_TABLES_3_EMP');
 
 
@@ -274,6 +282,62 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
   assert.equal(JSON.stringify(f.rows),members);assert.equal(JSON.stringify(f.b.state.data.elements),base);
   assert.equal(f.calls.filter(n=>['reservations_service_confirm','reservations_service_plan_save'].includes(n)).length,oldWrites);
   assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,2);
+  if(engine==='chromium'){
+   // Separate profiles cannot share BroadcastChannel or local storage.
+   // Their only common state is the intercepted, synthetic RPC fixture.
+   stage='SYNCHRONISATION_DEUX_APPAREILS';
+   const other=await browser.newContext({viewport:{width:1360,height:810},hasTouch:true,locale:'fr-BE',serviceWorkers:'block'});
+   await intercept(other);
+   const peer=await other.newPage();
+   peer.setDefaultTimeout(12000);
+   peer.on('pageerror',e=>errors.push('AUTRE_APPAREIL_'+e.name));
+   await openRoom(peer);
+   stage='RECEPTION_PLAN_VERROUILLE';
+   const peerAction=n=>peer.locator('[data-service-action="'+n+'"]');
+   const peerTable=peer.locator('[data-service-table="'+f.table('2').id+'"]');
+   await peerAction('period').filter({hasText:'Midi'}).tap();
+   assert.equal(await peerTable.getAttribute('transform'),startPlan);
+   const change=async original=>{
+    await peerAction('layout-open').tap();
+    await peer.locator('[data-sf126-surface]').waitFor();
+    if(original)await peerAction('layout-original').tap();
+    else await peerTable.press('Shift+ArrowRight');
+    const value=await peerTable.getAttribute('transform');
+    await peerAction('layout-lock').tap();
+    await peerAction('layout-open').waitFor();
+    return value;
+   };
+   const received=value=>page.waitForFunction(({id,value})=>
+    document.querySelector('[data-service-table="'+id+'"]')?.getAttribute('transform')===value,
+    {id:f.table('2').id,value},{timeout:13000});
+   const originalList=await page.locator('#sf93Service [name="search"]').elementHandle();
+   const dayReads=()=>f.calls.filter(n=>n==='reservations_service_day').length;
+   const before=dayReads();
+   const first=await change(false);
+   assert.notEqual(first,startPlan);
+   await received(first);
+   assert(await originalList.evaluate(el=>el.isConnected));
+   assert.equal(dayReads(),before);
+   await checkRope(f.group.table_ids);
+   stage='CONFLIT_DEUX_APPAREILS';
+   await action('layout-open').tap();
+   await action('layout-original').tap();
+   const second=await change(false);
+   assert.notEqual(second,first);
+   await page.waitForFunction(()=>document.querySelector('.sf93-drag-hint')?.textContent.includes('changé ailleurs'));
+   assert.equal(await tbl.getAttribute('transform'),startPlan);
+   assert(await action('layout-lock').isDisabled());
+   assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,4);
+   await action('layout-cancel').tap();await accept();
+   await received(second);
+   stage='RETOUR_PLAN_INITIAL_DISTANT';
+   assert.equal(await change(true),startPlan);
+   await received(startPlan);
+   assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,5);
+   assert.equal(JSON.stringify(f.rows),members);assert.equal(JSON.stringify(f.b.state.data.elements),base);
+   await other.close();
+   result.etapes.push('DEUX_APPAREILS_PLAN_AUTOMATIQUE_CONFLIT_BROUILLON_PROTEGE_RETOUR_PLAN_INITIAL');
+  }
   await action('period').filter({hasText:'Tous'}).tap();
   result.etapes.push('CADENAS_SERVICE_CORDE_EN_DIRECT_MIDI_SOIR_RESTAURATION_SANS_CHANGER_PLACEMENTS');
  }
