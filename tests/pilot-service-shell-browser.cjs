@@ -95,15 +95,34 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    const now=await frame();
    assert(now.every((v,i)=>Math.abs(v-ref[i])<.01),'Cadrage modifié '+JSON.stringify({ref,now}));
   }
+  // A map-sized lock icon used to enlarge the button over table 25 on desktop.
+  async function checkLockBounds(editing){
+   await frame();
+   const info=await action(editing?'layout-lock':'layout-open').evaluate((button,tableId)=>{
+    const rect=n=>n.getBoundingClientRect();
+    const bar=rect(button.closest('.sf93-floor-heading')),btn=rect(button),icon=rect(button.querySelector('svg'));
+    const room=button.closest('.sf93-floor-panel'),plan=rect(room.querySelector('.sf93-plan'));
+    const table=room.querySelector('[data-service-table="'+tableId+'"]');
+    const t=rect(table.querySelector('.sf93-table-top'));
+    const inside=(inner,outer)=>inner.top>=outer.top-.5&&inner.bottom<=outer.bottom+.5&&inner.left>=outer.left-.5&&inner.right<=outer.right+.5;
+    const controls=[...room.querySelectorAll('.sf126-btn')].map(rect);
+    return {width:innerWidth,buttonHeight:btn.height,iconSize:[icon.width,icon.height],contained:inside(icon,btn)&&controls.every(b=>inside(b,bar)&&b.bottom<=plan.top+.5),
+     clear:controls.every(b=>b.right<=t.left||b.left>=t.right||b.bottom<=t.top||b.top>=t.bottom)};
+   },f.table('25').id);
+   assert(info.contained&&info.clear&&info.buttonHeight===44&&info.iconSize.every(n=>n===20),'Dimensions du cadenas '+JSON.stringify(info));
+   result.etapes.push('CADENAS_DANS_BANDEAU_TABLE_25_DEGAGEE_'+info.width+'_'+(editing?'OUVERT':'FERME'));
+  }
   // Tous stays locked. Its single lock explains how to select a service.
   stage='CADENAS_TOUS_INFORMATION';
   const explain=async mode=>{
    const initial=await frame(),writeCount=f.calls.filter(n=>n==='reservations_service_positions_save').length;
    const lock=action('layout-open'),info=page.locator('dialog.sf126-info');
    assert.equal(await lock.count(),1);
+   await checkLockBounds(false);
    assert.equal(await page.locator('[data-service-action="period"][data-id="tous"]').getAttribute('aria-pressed'),'true');
    await lock.locator('svg')[mode]();
    await info.waitFor({state:'visible'});
+   assert.equal((await info.locator('h2 svg').boundingBox()).height,20);
    assert.match(await info.textContent(),/Plan verrouillé.*Tous.*Midi.*Soir.*cadenas/);
    assert.equal(await page.locator('[data-sf126-surface]').count(),0);
    assert.equal(await page.locator('[data-service-action="period"][data-id="tous"]').getAttribute('aria-pressed'),'true');
@@ -112,14 +131,16 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    assert.equal(f.calls.filter(n=>n==='reservations_service_positions_save').length,writeCount);
   };
   if(engine==='chromium'){
-   await page.setViewportSize({width:1400,height:860});
+   await page.setViewportSize({width:1360,height:810});
    await explain('click');
    result.etapes.push('TOUS_CADENAS_EXPLIQUE_MIDI_SOIR_SANS_CHANGER_DE_SERVICE');
    stage='CADENAS_SOIR_SOURIS';
    await action('period').filter({hasText:'Soir'}).click();
+   await checkLockBounds(false);
    await action('layout-open').locator('svg').click();
    await page.locator('[data-sf126-surface]').waitFor();
    assert.match(await action('layout-lock').getAttribute('aria-label'),/soir/);
+   await checkLockBounds(true);
    for(const noCapture of [false,true]){
     const still=await frame(),rect=await seven.boundingBox();
     if(noCapture)await svg.evaluate(el=>{
@@ -141,6 +162,7 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    await action('period').filter({hasText:'Midi'}).tap();
    await action('layout-open').tap();await page.locator('[data-sf126-surface]').waitFor();
    assert.match(await action('layout-lock').getAttribute('aria-label'),/midi/);
+   await checkLockBounds(true);
    const still=await frame(),rect=await seven.boundingBox(),input=await ctx.newCDPSession(page);
    const moveTouch=(type,dx)=>input.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:type==='End'?[]:[{x:rect.x+rect.width/2+dx,y:rect.y+rect.height/2,id:31}]});
    await moveTouch('Start',0);await moveTouch('Move',rect.width*.8);await moveTouch('End',0);
@@ -153,7 +175,8 @@ async function scenario(engine,employee=false){const f=fixture();const browser=a
    });
    assert.equal(covered,null,'Bouton annuler accessible '+JSON.stringify(covered));
    await action('layout-undo').tap();
-   await page.setViewportSize({width:1024,height:768});await frame();
+   await page.setViewportSize({width:390,height:844});await checkLockBounds(true);
+   await page.setViewportSize({width:1024,height:768});await checkLockBounds(true);
    result.etapes.push('TOUS_EXPLICATION_PUIS_MIDI_DEPLACEMENT_TACTILE_900');
   }else{
    await explain('tap');await action('period').filter({hasText:'Midi'}).tap();await action('layout-open').tap();

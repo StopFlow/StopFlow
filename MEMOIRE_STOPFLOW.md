@@ -146,6 +146,7 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 - Le stockage privé n’accepte que les identifiants de tables et leurs coordonnées, avec contrôle du droit, des limites, du plan d’origine et de la révision du service. Un changement de version du plan permanent invalide les anciennes coordonnées. Recharger le service sur les autres appareils pour voir le résultat.
 - Migration `20261221123000_stopflow_service_positions.sql` et module `stopflow-126-service-layout.js`. Les fiches, couverts, jumelages et affectations de réservation restent inchangés. Tests ciblés avec trois groupes fictifs et simulation de conflit dans `tests/service-positions.cjs`. Vérifier le confort d’utilisation sur l’iPad de salle.
 - Ajustement du 21 décembre après retour de salle. Le plan possède ses gestes tactiles, y compris sous 950 px. Pendant l’édition, la navigation reste suspendue et le suivi de la table continue à la souris si le navigateur refuse la capture du pointeur. Essais prévus dans le contrôle du pilote sur données fictives, dont le message dans Tous, les deux services et le glissement avec et sans capture.
+- Cadenas du 21 décembre. La hauteur minimale de 200 px concerne uniquement la carte de la salle et le plan de l’éditeur. Les boutons du bandeau mesurent 44 px de haut et les icônes de cadenas 20 px, y compris dans le message de la vue Tous. Le test du navigateur contrôle le bandeau et la table 25 en vue verrouillée et en aménagement. Rendu Safari à confirmer sur le Mac de salle.
 
 ### Navigation et bords du plan · 21 décembre 2026
 

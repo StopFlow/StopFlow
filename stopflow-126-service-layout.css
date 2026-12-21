@@ -1,6 +1,7 @@
 /* A service has its own lock. The editor gear always addresses the permanent plan. */
-#sf93Service .sf93-floor-panel .sf126-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;min-width:44px;min-height:44px;line-height:1.15;padding:6px 12px;border:1px solid #bfcee4;background:#fff;color:#123963;border-radius:10px;font-size:14px;font-weight:700;touch-action:manipulation;white-space:nowrap}
-#sf93Service .sf93-floor-panel .sf126-btn svg{width:20px;height:20px;flex-shrink:0}
+#sf93Service .sf93-floor-panel .sf126-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;gap:7px;box-sizing:border-box;min-width:44px;height:44px;min-height:44px;max-height:44px;line-height:1.15;padding:6px 12px;border:1px solid #bfcee4;background:#fff;color:#123963;border-radius:10px;font-size:14px;font-weight:700;touch-action:manipulation;white-space:nowrap}
+/* Keep the lock inside its control, even when the room map is taller. */
+#sf93Service .sf93-floor-panel .sf126-btn svg,#sf93Service .sf126-info h2 svg{display:block;flex:0 0 20px;width:20px;height:20px;min-height:0;max-height:20px}
 #sf93Service .sf93-floor-panel .sf126-open{margin-left:auto;background:#edf4ff;border-color:#acc4e7;color:#154fa8}
 #sf93Service .sf93-floor-panel .sf126-save{background:#124faf;color:#fff;border-color:#124faf}
 #sf93Service .sf126-controls{display:flex;align-items:center;gap:6px;margin-left:auto}
@@ -25,7 +26,7 @@
 @media(max-width:930px){
  #sf93Service .sf126-editing .sf93-plan-choice{display:none!important}
  #sf93Service .sf126-editing .sf93-floor-heading .sf126-controls{position:absolute;inset:0;display:flex;flex-flow:row nowrap;justify-content:center;align-items:center;margin:0;gap:4px}
- #sf93Service .sf126-editing .sf126-controls>.sf126-btn{width:auto!important;height:44px;min-height:44px;max-height:44px;flex:none}
+ #sf93Service .sf126-editing .sf126-controls>.sf126-btn{width:auto!important}
  #sf93Service .sf93-floor-heading>.sf126-open span{display:none}
 }
 @media(max-width:425px){
@@ -46,6 +47,6 @@
 #sf93Service .sf126-editing .sf93-plan{touch-action:none;overscroll-behavior:contain}
 #sf93Service .sf93-floor-panel .sf126-all{background:#f2f5f9;color:#344d69;border-color:#bbc9d8}
 #sf93Service .sf126-info h2{display:flex;align-items:center;gap:10px;font-size:20px;line-height:1.25;margin:0 0 12px}
-#sf93Service .sf126-info h2 svg{color:#174fa7;flex:none}
+#sf93Service .sf126-info h2 svg{color:#174fa7}
 #sf93Service .sf126-info p{font-size:16px;line-height:1.5}
 #sf93Service .sf126-info strong{color:#144fa8}
