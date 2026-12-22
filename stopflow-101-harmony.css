@@ -293,3 +293,19 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
  #sf102Receipts .sf119-wide-control .sf110-status.done{color:#17643c!important;font-weight:700}
  #sf102Receipts .sf119-wide-control .sf125-damaged{display:block;color:#a8202b!important;font-size:11px;line-height:1.35;margin-top:3px;white-space:normal}
 }
+
+/* Article history. Keep times and amounts readable without a hover gesture. */
+#sf100Operations .sf119-scans{min-width:0;margin:16px 0;color:#15304d}
+#sf100Operations .sf119-scans h3{margin:0 0 5px}
+#sf100Operations .sf119-scans p{margin:4px 0 12px;color:#4f627d;font-size:14px}
+#sf100Operations .sf119-prices{margin:12px 0;background:white;max-width:100%;border:1px solid #d5dfed;border-radius:12px;overflow:hidden}
+#sf100Operations .sf119-prices figcaption{font-size:14px;font-weight:650;padding:13px 15px 3px}
+#sf100Operations .sf119-prices>div{overflow-x:auto;overscroll-behavior-x:contain}
+#sf100Operations .sf119-prices svg{display:block;min-width:100%;max-width:none;height:auto;max-height:225px;font-size:12px;fill:#183d68;font-variant-numeric:tabular-nums}
+#sf100Operations .sf119-scans ul{list-style:none;padding:0;margin:0 0 16px}
+#sf100Operations .sf119-scans li{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:12px;border-top:1px solid #dbe5f1;padding:13px 0;overflow-wrap:anywhere;font-size:15px}
+#sf100Operations .sf119-scans li :is(small,span,strong){display:block;font-variant-numeric:tabular-nums}
+#sf100Operations .sf119-scans li :is(small,span){margin-top:3px;font-size:13px;line-height:1.35;color:#475c76}
+#sf100Operations .sf119-scans li .sf119-ok{color:#116446}
+#sf100Operations .sf119-scans li .sf119-check{color:#834807}
+@media(max-width:680px){#sf100Operations .sf119-scans li{grid-template-columns:1fr;gap:6px}#sf100Operations .sf119-scans li .btn{justify-self:start}}

@@ -41,6 +41,15 @@
 
 ### Réception des marchandises · Cuisine et Salle
 
+#### Scanner et suivi des prix · 22 décembre 2026
+
+- Le scan IA est le seul choix pour une nouvelle lecture. Une relance payante exige une action explicite. Les résultats déjà enregistrés restent réutilisables et le budget du pilote reste de 5 $ US. L’ancien point d’entrée classique répond 410 sans déclencher de lecture.
+- Dans **Général → Articles**, ouvrir le nom ou la flèche. L’historique de chaque offre fournisseur distingue l’heure du scan en Belgique de la date du bon. En l’absence d’heure de lecture, « Enregistré le » désigne la capture. Les scans proviennent des lignes de bons contrôlés reliées à cette offre et accessibles à l’utilisateur.
+- Les prix lus ou calculés à titre indicatif restent distincts des prix confirmés. Un bon sans prix unitaire reste visible avec sa consigne ou son total éventuel. Les consignes ne donnent jamais un prix d’achat. Aucune modification rétroactive des prix ou du stock.
+- Contrôles de régression dans `tests/catalogue-scans.cjs`, `tests/inventory-reference-browser.cjs` et les parcours de réception avec fournisseur IA simulé.
+
+#### Parcours de contrôle
+
 1. **Un bon, un fournisseur, une ou plusieurs pages.** Identifier l’émetteur du bon, à distinguer du restaurant destinataire. Rattacher une correspondance unique et fiable. Créer une fiche si les droits le permettent. En cas d’ambiguïté, demander une seule décision pour le bon.
 2. **Lire les pages dans l’ordre.** Réutiliser les lectures compatibles avec l’empreinte et l’orientation. Sauvegarder chaque page avant de continuer. Une page de totaux seule peut contenir zéro article. Si aucune page ne montre les produits, demander la page détaillée. Aucune relance IA payante automatique. Réserver le suivi du coût à l’administration.
 3. **Séparer les marchandises des autres lignes.** Une remise METRO « Achetez plus, payez moins » ne déclenche aucun contrôle. Les articles manquants et les bacs ou consignes ont leurs propres rubriques. Garder l’original accessible via **Bon** sans encombrer la fiche.

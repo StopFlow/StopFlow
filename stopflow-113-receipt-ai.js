@@ -1,11 +1,11 @@
 /* Explicit paid scan only; no provider key or ledger credential reaches the browser. */
 (function(){'use strict';
  const H=()=>stopflowReceiptControl.host(),S=()=>H().S,flights=new Map(),attempts=new Map(),statusFlights=new Map();let dialogOpen=false,lastScope='';
- const unavailable = 'Le scan IA est indisponible. Vous pouvez utiliser le scan classique.';
+ const unavailable = 'Le scan IA est indisponible. Votre bon est conservé. Réessayez plus tard.';
  const text = {
   AI_SAVED_RESULT_ABSENT: 'Aucune lecture enregistrée pour cette orientation. Pour relire le bon, touchez « Scanner à nouveau ».',
   AI_NOT_CONFIGURED: unavailable,
-  AI_BUDGET_EXHAUSTED: 'Crédits insuffisants pour un nouveau scan IA. Vous pouvez utiliser le scan classique.',
+  AI_BUDGET_EXHAUSTED: 'Crédits insuffisants pour un nouveau scan IA. Votre bon et vos saisies sont conservés.',
   AI_DOCUMENT_LIMIT: unavailable,
   AI_PROVIDER_HTTP_401: unavailable,
   AI_RESULT_UNCERTAIN: 'Une analyse a déjà été lancée. Touchez « Actualiser l’état » pour vérifier son résultat.',
@@ -42,7 +42,8 @@
  }
  function bindUI(n){const s=S(),scope=s.actor+':'+s.dep+':'+s.doc?.id;if(scope!==lastScope){lastScope=scope;attempts.clear();}if(n.querySelector('[data-ai-attempt]')&&!s.busy&&!stopflowReceiptReading.reading&&!stopflowReceiptControl.state.running)void fetchAttempt();}
  async function retry(){if(dialogOpen||S().busy||stopflowReceiptReading.reading||stopflowReceiptControl.state.running)return;const s=S();if(s.intent?.current){H().status('Réconciliez l’envoi en attente avant une nouvelle analyse.',true);return;}dialogOpen=true;try{const c=current();if(!c)return;const actor=s.actor,dep=s.dep,doc=s.doc.id,key=storageKey(c.file,c.rotation),a=await fetchAttempt(true);if(a&&(a.state==='reserved'||a.superseded_by)){H().status('Scan en cours : aucun nouvel appel lancé.');return;}
- const accepted=await stopflowDialogs.confirm('Scanner à nouveau ce bon avec l’IA ? Votre photo et vos saisies seront conservées.');H().scopeStill(actor,dep);if(s.doc?.id!==doc||!accepted)return;
+ const accepted=await stopflowDialogs.confirm('Scanner à nouveau ce bon avec l’IA ? Votre photo et vos saisies seront conservées.');H().scopeStill(actor,dep);if(s.doc?.id!==doc||!accepted||['complete','legacy_received'].includes(s.doc.receipt_state))return;
+ if(s.dirty&&Array.isArray(s.data?.lines)){await stopflowReceiptReading.save();H().scopeStill(actor,dep);if(s.doc?.id!==doc||currentFile()?.id!==c.file.id)return;}
  const entry={request_id:crypto.randomUUID(),force:Boolean(a),mode:'paid',applied:false,...(a?{retry_of:a.id}:{})};localStorage.setItem(key,JSON.stringify(entry));
  const out=await stopflowReceiptReading.readAll({engine:'ai',force:true,onlyFile:c.file.id});if(out.can_start&&s.doc.receipt_state==='awaiting_control')await stopflowReceiptReading.start();
  }finally{dialogOpen=false;}}
