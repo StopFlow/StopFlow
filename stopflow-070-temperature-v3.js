@@ -29,7 +29,24 @@
     input.setAttribute('aria-label',description+' en degrés Celsius');
     input.type='text';input.inputMode='decimal';input.autocomplete='off';
     input.before(field);field.append(input,sign);
-    const reflect=()=>sign.setAttribute('aria-pressed',String(/^[-−]/.test(input.value.trim())));
+    // Some touch keyboards reset the caret to zero when focusing a lone sign.
+    const afterSign=()=>{
+      if(/^[-−]$/.test(input.value)&&input.selectionStart===0&&input.selectionEnd===0)input.setSelectionRange(1,1);
+    };
+    input.addEventListener('focus',afterSign);
+    input.addEventListener('beforeinput',afterSign);
+    let pending=false;
+    const reflect=()=>{
+      if(pending&&/^[\d.,]+[-−]$/.test(input.value)){
+        pending=false;
+        input.value='-'+input.value.slice(0,-1);
+        input.setSelectionRange(input.value.length,input.value.length);
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        return;
+      }
+      pending=/^[-−]$/.test(input.value);
+      sign.setAttribute('aria-pressed',String(/^[-−]/.test(input.value.trim())));
+    };
     input.addEventListener('input',reflect);reflect();
     sign.addEventListener('pointerdown',e=>e.preventDefault());
     sign.addEventListener('click',()=>{
@@ -43,6 +60,7 @@
       }else{
         input.focus({preventScroll:true});
         input.setSelectionRange(input.value.length,input.value.length);
+        requestAnimationFrame(()=>{if(input===document.activeElement)afterSign()});
       }
     });
   }
