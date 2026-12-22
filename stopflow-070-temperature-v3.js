@@ -12,7 +12,55 @@
   const dateTime=value=>{const d=new Date(value);return !value||Number.isNaN(d.getTime())?'—':d.toLocaleString('fr-BE',{dateStyle:'short',timeStyle:'short'})};
   const sessionName=()=>String(session?.name||[session?.prenom,session?.nom].filter(Boolean).join(' ')||'').trim()||'Utilisateur StopFlow';
 
-  const api=window.stopflow070TemperatureV3={active:true,state,open:openTemperature,reload:loadDashboard,setView};
+  const api=window.stopflow070TemperatureV3={active:true,state,open:openTemperature,reload:loadDashboard,setView,parseTemperature,prepareLimits};
+
+  // Both the equipment limits and the daily readings use the same signed decimal format.
+  function parseTemperature(value){
+    const text=String(value??'').trim().replace(/^−/,'-').replace(',','.');
+    return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)?Number(text):NaN;
+  }
+
+  function signedField(input,description){
+    if(!input||input.closest('.sf70-signed'))return;
+    const field=document.createElement('div'),sign=document.createElement('button');
+    field.className='sf70-signed';
+    sign.type='button';sign.className='sf70-sign';sign.textContent='±';
+    sign.title='Changer le signe';sign.setAttribute('aria-label','Changer le signe · '+description);
+    input.setAttribute('aria-label',description+' en degrés Celsius');
+    input.type='text';input.inputMode='decimal';input.autocomplete='off';
+    input.before(field);field.append(input,sign);
+    const reflect=()=>sign.setAttribute('aria-pressed',String(/^[-−]/.test(input.value.trim())));
+    input.addEventListener('input',reflect);reflect();
+    sign.addEventListener('pointerdown',e=>e.preventDefault());
+    sign.addEventListener('click',()=>{
+      if(input.disabled||state.saving)return;
+      const raw=input.value.trim();
+      input.value=/^[-−]/.test(raw)?raw.slice(1):'-'+raw.replace(/^\+/,'');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      if(input.classList.contains('sf70-tv3-value')&&window.stopflow070TemperatureV3MobileKeypad&&window.matchMedia('(max-width: 760px)').matches){
+        if(!Number.isFinite(parseTemperature(input.value)))window.stopflow070TemperatureV3MobileKeypad.open(input);
+      }else{
+        input.focus({preventScroll:true});
+        input.setSelectionRange(input.value.length,input.value.length);
+      }
+    });
+  }
+
+  function prepareLimits(min,max,type,existing){
+    signedField(min,'Température minimale');signedField(max,'Température maximale');
+    // Never replace a saved limit or a value already entered by the operator.
+    let untouched=!existing;
+    for(const input of [min,max])input.addEventListener('input',()=>{untouched=false});
+    const update=()=>{
+      if(!untouched)return;
+      const freezer=type.value==='freezer';
+      min.value=freezer?'':'0';max.value=freezer?'':'4';
+    };
+    type.addEventListener('change',update);
+    update();
+  }
+
 
   function injectStyles(){
     if(document.getElementById('sf70TemperatureV3Styles'))return;
@@ -20,6 +68,11 @@
     style.id='sf70TemperatureV3Styles';
     style.textContent=`
       #sf70TemperatureV3{max-width:1180px}
+      .sf70-signed{display:grid;grid-template-columns:minmax(0,1fr) 46px;gap:6px;min-width:0;width:100%}
+      .sf70-signed input,.sf70-signed .sf70-tv3-value-wrap{min-width:0;width:100%;box-sizing:border-box}
+      .sf70-sign{border:1px solid #aec5e8;border-radius:10px;background:#eff5ff;color:#154f9d;font-size:23px;font-weight:800;min-height:46px;touch-action:manipulation;cursor:pointer;padding:0}
+      .sf70-sign[aria-pressed="true"]{background:#154f9d;border-color:#154f9d;color:#fff}
+      .sf70-sign:focus-visible{outline:3px solid #72a8ec;outline-offset:2px}
       .sf70-tv3-back{border:0;background:transparent;color:var(--blue);font-weight:800;padding:4px 0 10px}
       .sf70-tv3-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}.sf70-tv3-head h2{margin:0 0 4px}
       .sf70-tv3-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 15px}.sf70-tv3-tab{min-height:42px;border:1px solid #cbd7e6;border-radius:10px;background:#fff;color:#28415c;padding:9px 13px;font-weight:800;touch-action:manipulation}.sf70-tv3-tab.active{background:#2463eb;border-color:#2463eb;color:#fff}
@@ -77,9 +130,10 @@
   function renderReadings(){
     const body=document.getElementById('sf70Tv3Body');if(!body)return;
     const active=state.equipment.filter(e=>e.active!==false);
-    const rows=active.map(e=>`<div class="sf70-tv3-reading" data-equipment-id="${esc(e.id)}" data-min="${e.min_allowed}" data-max="${e.max_allowed}"><div><span class="sf70-tv3-name">${esc(e.name)}</span><span class="sf70-tv3-meta">${esc(TYPE_LABELS[e.equipment_type]||'Équipement')}${e.location?' · '+esc(e.location):''} · limites ${e.min_allowed} à ${e.max_allowed} °C</span></div><div class="field"><label>Température °C</label><input class="input sf70-tv3-value" type="number" step="0.1" inputmode="decimal" placeholder="0,0"></div><div class="field"><label>Remarque</label><input class="input sf70-tv3-note" placeholder="Facultatif"></div></div>`).join('');
+    const rows=active.map(e=>`<div class="sf70-tv3-reading" data-equipment-id="${esc(e.id)}" data-min="${e.min_allowed}" data-max="${e.max_allowed}"><div><span class="sf70-tv3-name">${esc(e.name)}</span><span class="sf70-tv3-meta">${esc(TYPE_LABELS[e.equipment_type]||'Équipement')}${e.location?' · '+esc(e.location):''} · limites ${e.min_allowed} à ${e.max_allowed} °C</span></div><div class="field"><label>Température °C</label><input class="input sf70-tv3-value" type="text" inputmode="decimal" placeholder="0,0"></div><div class="field"><label>Remarque</label><input class="input sf70-tv3-note" placeholder="Facultatif"></div></div>`).join('');
     const rounds=state.rounds.slice(0,12).map(round=>{const detail=state.readings.filter(r=>r.round_id===round.id).map(r=>`<div class="sf70-tv3-history-line"><span><strong>${esc(r.equipment)}</strong>${r.equipment_location?' · '+esc(r.equipment_location):''}${String(r.note??'').trim()?`<span class="sf70-tv3-history-note">${esc(r.note)}</span>`:''}</span><span><strong>${esc(r.temperature)} °C</strong> · ${r.anomaly?'Hors limite':'Conforme'}</span></div>`).join('');return `<div class="sf70-tv3-round"><button type="button" class="sf70-tv3-round-head" style="width:100%;border:0;background:#fff;text-align:left" data-tv3-action="toggle-round"><span><strong>${dateTime(round.completed_at)}</strong><span class="sf70-tv3-meta">${esc(round.performed_by_name||'—')} · ${round.equipment_count} équipement${round.equipment_count>1?'s':''}</span></span><span class="sf70-tv3-badge ${round.anomaly_count?'alert':''}">${round.anomaly_count?round.anomaly_count+' anomalie'+(round.anomaly_count>1?'s':''):'Conforme'}</span></button><div class="sf70-tv3-round-detail">${detail||'<span class="muted">Détail non disponible.</span>'}</div></div>`}).join('');
     body.innerHTML=`<div class="card" style="margin-top:0"><div><h2>Relevé complet</h2><p class="muted">${active.length} équipement${active.length>1?'s':''} actif${active.length>1?'s':''}</p></div>${active.length?`<div class="sf70-tv3-list">${rows}</div><button type="button" class="btn primary" style="margin-top:12px" data-tv3-action="save-round">Enregistrer le relevé complet</button>`:`<div class="sf70-tv3-empty">Aucun équipement frigorifique actif n’est configuré.${canManage()?' Utilisez « Équipements frigorifiques » pour créer le premier équipement.':''}</div>`}</div><div class="card"><h2>Dernières sessions</h2><div class="sf70-tv3-list">${rounds||'<div class="sf70-tv3-empty">Aucune session de relevé enregistrée.</div>'}</div></div>`;
+    body.querySelectorAll('.sf70-tv3-value').forEach((input,index)=>signedField(input,'Relevé de '+active[index].name));
     // Decorate new rows before a native text field can receive its first tap.
     window.stopflow070TemperatureV3Visibility?.refresh?.();
     updateRoundSaveButton();
@@ -116,6 +170,7 @@
   function openEquipmentModal(equipment=null){
     const overlay=modalNode(),dialog=document.getElementById('sf70Tv3Dialog'),e=equipment||{};
     dialog.innerHTML=`<div class="flex between"><div><h2>${equipment?'Modifier':'Ajouter'} un équipement</h2><p class="muted">Cet équipement alimentera automatiquement les futurs relevés lorsqu’il est actif.</p></div><button type="button" class="btn ghost" data-tv3-modal="close">Fermer</button></div><div class="sf70-tv3-formgrid"><div class="field"><label>Nom *</label><input class="input" id="sf70Tv3Name" value="${esc(e.name||'')}"></div><div class="field"><label>Emplacement</label><input class="input" id="sf70Tv3Location" value="${esc(e.location||'')}"></div></div><div class="sf70-tv3-formgrid three"><div class="field"><label>Type</label><select class="input" id="sf70Tv3Type">${Object.entries(TYPE_LABELS).map(([value,label])=>`<option value="${value}" ${e.equipment_type===value?'selected':''}>${label}</option>`).join('')}</select></div><div class="field"><label>Minimum °C</label><input class="input" id="sf70Tv3Min" type="number" step="0.1" value="${e.min_allowed??0}"></div><div class="field"><label>Maximum °C</label><input class="input" id="sf70Tv3Max" type="number" step="0.1" value="${e.max_allowed??4}"></div></div><button type="button" class="btn primary" style="margin-top:14px" data-tv3-modal="save" data-id="${esc(e.id||'')}">Enregistrer</button>`;
+    prepareLimits(dialog.querySelector('#sf70Tv3Min'),dialog.querySelector('#sf70Tv3Max'),dialog.querySelector('#sf70Tv3Type'),equipment);
     overlay.classList.remove('hidden');
     dialog.querySelector('[data-tv3-modal="close"]').onclick=closeModal;
     dialog.querySelector('[data-tv3-modal="save"]').onclick=()=>saveEquipment(equipment);
@@ -123,7 +178,7 @@
   }
 
   async function saveEquipment(equipment){
-    const name=document.getElementById('sf70Tv3Name')?.value.trim()||'',location=document.getElementById('sf70Tv3Location')?.value.trim()||'',equipment_type=document.getElementById('sf70Tv3Type')?.value||'fridge',min_allowed=Number(document.getElementById('sf70Tv3Min')?.value),max_allowed=Number(document.getElementById('sf70Tv3Max')?.value);
+    const name=document.getElementById('sf70Tv3Name')?.value.trim()||'',location=document.getElementById('sf70Tv3Location')?.value.trim()||'',equipment_type=document.getElementById('sf70Tv3Type')?.value||'fridge',min_allowed=parseTemperature(document.getElementById('sf70Tv3Min')?.value),max_allowed=parseTemperature(document.getElementById('sf70Tv3Max')?.value);
     if(!name||!Number.isFinite(min_allowed)||!Number.isFinite(max_allowed)||max_allowed<min_allowed)return alert('Vérifiez le nom et les limites de température.');
     try{
       const query=equipment?supabaseClient.from('temperature_equipment').update({name,location,equipment_type,min_allowed,max_allowed}).eq('id',equipment.id):supabaseClient.from('temperature_equipment').insert({department:'cuisine',name,location,equipment_type,min_allowed,max_allowed,active:true,created_by:session.id,created_by_name:sessionName()});
@@ -140,7 +195,7 @@
   function updateRoundSaveButton(){
     const button=document.querySelector('#sf70TemperatureV3 [data-tv3-action="save-round"]');if(!button)return;
     const rows=[...document.querySelectorAll('#sf70TemperatureV3 .sf70-tv3-reading')];
-    const complete=rows.length>0&&rows.every(row=>Boolean(row.querySelector('.sf70-tv3-value')?.value.trim()));
+    const complete=rows.length>0&&rows.every(row=>Number.isFinite(parseTemperature(row.querySelector('.sf70-tv3-value')?.value)));
     button.disabled=state.saving||!complete;
     button.textContent=state.saving?'Enregistrement…':complete?'Enregistrer le relevé complet':'Complétez toutes les températures';
     button.setAttribute('aria-busy',String(state.saving));
@@ -150,7 +205,7 @@
     if(state.saving)return;
     const rows=[...document.querySelectorAll('#sf70TemperatureV3 .sf70-tv3-reading')];if(!rows.length)return;
     const readings=[];let missing=null;
-    rows.forEach(row=>{const input=row.querySelector('.sf70-tv3-value'),temperature=Number(input.value);if(input.value===''||!Number.isFinite(temperature)){missing=missing||row;return}readings.push({equipment_id:row.dataset.equipmentId,temperature,note:row.querySelector('.sf70-tv3-note')?.value.trim()||''})});
+    rows.forEach(row=>{const input=row.querySelector('.sf70-tv3-value'),temperature=parseTemperature(input.value);if(input.value===''||!Number.isFinite(temperature)){missing=missing||row;return}readings.push({equipment_id:row.dataset.equipmentId,temperature,note:row.querySelector('.sf70-tv3-note')?.value.trim()||''})});
     if(missing){missing.scrollIntoView({behavior:'smooth',block:'center'});missing.querySelector('.sf70-tv3-value')?.focus();return alert('Encodez la température de tous les équipements actifs avant d’enregistrer.')}
     state.saving=true;updateRoundSaveButton();
     try{const {data,error}=await supabaseClient.rpc('save_temperature_round_070',{p_readings:readings});if(error)throw error;await loadDashboard();const count=Number(data?.anomaly_count||0);alert(count?`Relevé enregistré : ${count} anomalie${count>1?'s':''}.`:'Relevé complet enregistré : toutes les températures sont conformes.')}catch(error){console.warn('StopFlow 0.7.0 — Températures V3 relevé',error);alert(error?.message||'Impossible d’enregistrer le relevé.')}
@@ -159,7 +214,7 @@
 
   function markReading(input){
     const row=input.closest('.sf70-tv3-reading');if(!row)return;row.classList.remove('ok','alert');if(input.value==='')return;
-    const value=Number(input.value),min=Number(row.dataset.min),max=Number(row.dataset.max);if(!Number.isFinite(value))return;row.classList.add(value<min||value>max?'alert':'ok');
+    const value=parseTemperature(input.value),min=Number(row.dataset.min),max=Number(row.dataset.max);if(!Number.isFinite(value))return;row.classList.add(value<min||value>max?'alert':'ok');
   }
 
   function performAction(button){

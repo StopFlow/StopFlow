@@ -29,7 +29,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-080-temperature-equipment-ux="0.8.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-080-temperature-equipment-ux.js?v=0800';
+  script.src='stopflow-080-temperature-equipment-ux.js?v=20261222-froid1';
   script.async=false;
   script.dataset.stopflow080TemperatureEquipmentUx='0.8.0';
   document.head.appendChild(script);

@@ -29,7 +29,7 @@
       .sf80-equipment-type:focus-visible{outline:3px solid #b8cdfb;outline-offset:2px}
       .sf80-equipment-page-range{padding:14px;border:1px solid #dfe7f0;border-radius:13px;background:#f8fafc}
       .sf80-equipment-page-range-title{font-size:13px;font-weight:900;color:#314a64;margin-bottom:10px}
-      .sf80-equipment-page-range-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .sf80-equipment-page-range-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       .sf80-equipment-page-hint{margin-top:8px;color:#718096;font-size:11px;line-height:1.45}
       .sf80-equipment-page-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid #e4eaf1}
       .sf80-equipment-page-actions .btn,.sf80-equipment-page-head .btn{min-height:48px}
@@ -46,18 +46,13 @@
         .sf80-equipment-page-actions{grid-template-columns:1fr;gap:8px}
         .sf80-equipment-page-actions .btn{width:100%}
       }
-      @media(max-width:380px){
+      @media(max-width:480px){
         .sf80-equipment-page-head{grid-template-columns:1fr}
         .sf80-equipment-page-head .btn{width:100%}
         .sf80-equipment-page-range-grid{grid-template-columns:1fr}
       }
     `;
     document.head.appendChild(style);
-  }
-
-  function parseDecimal(value){
-    const normalized=String(value??'').trim().replace(',','.');
-    return normalized===''?NaN:Number(normalized);
   }
 
   function equipmentById(id){
@@ -136,7 +131,7 @@
                 <input class="input" id="sf80EquipmentMax" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(String(value.max).replace('.',','))}">
               </div>
             </div>
-            <div class="sf80-equipment-page-hint">Virgule ou point acceptés. Exemple : -18 à -15 °C pour un congélateur.</div>
+            <div class="sf80-equipment-page-hint">Pour saisir −18, tapez 18 puis ±. Utilisez la virgule ou le point pour les décimales.</div>
           </div>
         </div>
         <div class="sf80-equipment-page-actions">
@@ -145,6 +140,7 @@
         </div>
       </div>`;
 
+    api().prepareLimits(page.querySelector('#sf80EquipmentMin'),page.querySelector('#sf80EquipmentMax'),page.querySelector('#sf80EquipmentType'),existing);
     page.querySelector('#sf80EquipmentPageClose').onclick=returnToEquipment;
     page.querySelector('#sf80EquipmentPageCancel').onclick=returnToEquipment;
     page.querySelector('#sf80EquipmentPageSave').onclick=saveEditor;
@@ -154,7 +150,7 @@
       button.onclick=()=>{
         const type=String(button.dataset.sf80EquipmentType||'fridge');
         const input=page.querySelector('#sf80EquipmentType');
-        if(input)input.value=type;
+        if(input&&input.value!==type){input.value=type;input.dispatchEvent(new Event('change',{bubbles:true}));}
         page.querySelectorAll('[data-sf80-equipment-type]').forEach(option=>{
           const selected=option===button;
           option.classList.toggle('active',selected);
@@ -206,8 +202,8 @@
     const name=String(page.querySelector('#sf80EquipmentName')?.value||'').trim();
     const location=String(page.querySelector('#sf80EquipmentLocation')?.value||'').trim();
     const equipment_type=String(page.querySelector('#sf80EquipmentType')?.value||'fridge');
-    const min_allowed=parseDecimal(page.querySelector('#sf80EquipmentMin')?.value);
-    const max_allowed=parseDecimal(page.querySelector('#sf80EquipmentMax')?.value);
+    const min_allowed=api().parseTemperature(page.querySelector('#sf80EquipmentMin')?.value);
+    const max_allowed=api().parseTemperature(page.querySelector('#sf80EquipmentMax')?.value);
 
     if(!name){
       page.querySelector('#sf80EquipmentName')?.focus();

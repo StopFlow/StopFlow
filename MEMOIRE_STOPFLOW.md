@@ -27,6 +27,12 @@
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
 
+#### Congélateurs · 22 décembre 2026
+
+- Dans **Cuisine → Températures → Équipements frigorifiques**, la touche **±** change le signe de chaque limite. Un congélateur neuf demande ses deux limites au lieu de préremplir celles d’un frigo. Les limites des appareils existants sont conservées.
+- Le relevé accepte aussi **±**, le signe moins au clavier et les décimales avec point ou virgule. Une saisie incomplète ne valide pas le relevé. Les contrôles de limites s’appliquent aux valeurs signées.
+- Vérification sur appareil fictif dans `tests/harmony-browser.cjs` avec création, réouverture, relevé, contrôle hors limite et relecture. Aucun relevé réel requis.
+
 #### Droits de relevé en cuisine · 20 décembre 2026
 
 - **Équipe → Cuisine** présente « Relever les températures » et « Gérer les appareils de froid ». Les deux cases sont indépendantes. La première autorise le relevé, la seconde la gestion des équipements. Le raccourci apparaît si au moins une des deux autorisations existe.

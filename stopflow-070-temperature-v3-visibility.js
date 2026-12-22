@@ -16,7 +16,7 @@
       #sf70TemperatureV3 .sf70-tv3-reading .sf70-tv3-name{display:block;font-size:18px;line-height:1.2;margin:0 0 5px;color:var(--text)}
       #sf70TemperatureV3 .sf70-tv3-reading .sf70-tv3-meta{font-size:11.5px;line-height:1.45;margin:0;color:var(--muted)}
       #sf70TemperatureV3 .sf70-tv3-limit-badge{display:inline-flex;align-items:center;white-space:nowrap;padding:6px 10px;border-radius:999px;background:#eef4fb;color:#315a7e;font-size:11px;font-weight:900}
-      #sf70TemperatureV3 .sf70-tv3-reading-fields{display:grid;grid-template-columns:minmax(190px,.55fr) minmax(280px,1.45fr);gap:18px;align-items:start}
+      #sf70TemperatureV3 .sf70-tv3-reading-fields{display:grid;grid-template-columns:minmax(220px,.55fr) minmax(280px,1.45fr);gap:18px;align-items:start}
       #sf70TemperatureV3 .sf70-tv3-reading .field{margin:0!important;min-width:0}
       #sf70TemperatureV3 .sf70-tv3-reading .field label{display:block;font-size:11px;font-weight:900;color:#42566d;margin:0 0 7px}
       #sf70TemperatureV3 .sf70-tv3-value-wrap{position:relative;display:flex;align-items:center}
@@ -54,7 +54,7 @@
     const input=row.querySelector('.sf70-tv3-value'),note=row.querySelector('.sf70-tv3-note');
     // Reparenting a focused field closes its native keyboard, including on Safari.
     if(!input||row.contains(document.activeElement))return;
-    input.placeholder='Ex. 4,2';if(note)note.placeholder='Facultatif — ex. porte restée ouverte';
+    input.placeholder=Number(row.dataset.max)<0?'−18,5':'4,2';if(note)note.placeholder='Facultatif — ex. porte restée ouverte';
 
     let info=row.firstElementChild;
     if(info&&!info.classList.contains('sf70-tv3-reading-head')){
@@ -84,14 +84,14 @@
     const input=row?.querySelector('.sf70-tv3-value'),status=row?.querySelector('.sf70-tv3-live-status');if(!input||!status)return;
     row.classList.remove('ok','alert');status.classList.remove('ok','alert');
     const raw=input.value.trim();if(raw===''){status.textContent='À relever';return}
-    const value=Number(raw.replace(',','.')),min=Number(row.dataset.min),max=Number(row.dataset.max);
+    const value=window.stopflow070TemperatureV3.parseTemperature(raw),min=Number(row.dataset.min),max=Number(row.dataset.max);
     if(!Number.isFinite(value)){status.textContent='Valeur à vérifier';status.classList.add('alert');return}
     const good=value>=min&&value<=max;row.classList.add(good?'ok':'alert');status.classList.add(good?'ok':'alert');status.textContent=good?'✓ Conforme':`! Hors limite — attendu ${numberText(min)} à ${numberText(max)} °C`;
   }
 
   function updateProgress(page){
     const rows=[...page.querySelectorAll('.sf70-tv3-reading')];if(!rows.length)return;
-    const total=rows.length,done=rows.filter(row=>row.querySelector('.sf70-tv3-value')?.value.trim()!=='').length;
+    const total=rows.length,done=rows.filter(row=>Number.isFinite(window.stopflow070TemperatureV3.parseTemperature(row.querySelector('.sf70-tv3-value')?.value))).length;
     const card=page.querySelector('#sf70Tv3Body > .card:first-child');if(!card)return;
     let progress=card.querySelector('.sf70-tv3-progress');
     if(!progress){progress=document.createElement('div');progress.className='sf70-tv3-progress';const list=card.querySelector('.sf70-tv3-list');if(list)card.insertBefore(progress,list);else card.appendChild(progress)}

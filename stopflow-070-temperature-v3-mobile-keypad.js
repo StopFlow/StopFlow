@@ -6,7 +6,7 @@
   const api=window.stopflow070TemperatureV3MobileKeypad={active:true,state,open:openPad,close:closePad};
 
   function isMobile(){return window.matchMedia?.('(max-width: 760px)').matches===true}
-  function displayText(value){return String(value||'').replace('.',',')}
+  function displayText(value){return String(value??'').trim().replace(/^−/,'-').replace('.',',')}
   function internalText(value){return String(value||'').replace(',','.')}
 
   function injectStyles(){
@@ -14,7 +14,7 @@
     const style=document.createElement('style');style.id='sf70TemperatureMobileKeypadStyles';style.textContent=`
       .sf70-temp-keypad-overlay{position:fixed;inset:0;z-index:220;background:rgba(4,15,28,.46);display:flex;align-items:flex-end;justify-content:center;padding:0}
       .sf70-temp-keypad-overlay.hidden{display:none!important}
-      .sf70-temp-keypad{width:min(520px,100%);background:#fff;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -16px 50px rgba(0,0,0,.22)}
+      .sf70-temp-keypad{box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain;width:min(520px,100%);background:#fff;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -16px 50px rgba(0,0,0,.22)}
       .sf70-temp-keypad-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
       .sf70-temp-keypad-title{font-size:14px;font-weight:900;color:#17324d}.sf70-temp-keypad-meta{font-size:11px;color:#718096;margin-top:2px}
       .sf70-temp-keypad-close{border:0;background:#eef2f6;color:#40546a;border-radius:999px;width:36px;height:36px;font-size:20px;font-weight:800}
@@ -23,7 +23,7 @@
       .sf70-temp-keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
       .sf70-temp-key{min-height:58px;border:1px solid #d6e0eb;border-radius:14px;background:#fff;font-size:22px;font-weight:900;color:#17324d;touch-action:manipulation;box-shadow:0 2px 4px rgba(25,50,80,.04)}
       .sf70-temp-key:active{background:#eaf2ff;transform:scale(.98)}
-      .sf70-temp-key.utility{background:#f3f6f9;font-size:18px}.sf70-temp-key.minus{font-size:26px}
+      .sf70-temp-key.utility{background:#f3f6f9;font-size:18px}.sf70-temp-key.minus{font-size:26px;background:#eff5ff;color:#154f9d}.sf70-temp-key.minus[aria-pressed="true"]{background:#154f9d;color:white}
       .sf70-temp-keypad-actions{display:grid;grid-template-columns:1fr 1.7fr;gap:9px;margin-top:10px}
       .sf70-temp-keypad-actions button{min-height:52px;border-radius:13px;font-weight:900;border:1px solid #d6e0eb}
       .sf70-temp-keypad-clear{background:#fff;color:#53687d}.sf70-temp-keypad-next{background:#2463eb!important;border-color:#2463eb!important;color:#fff!important}
@@ -41,19 +41,20 @@
           <button type="button" class="sf70-temp-key" data-key="1">1</button><button type="button" class="sf70-temp-key" data-key="2">2</button><button type="button" class="sf70-temp-key" data-key="3">3</button>
           <button type="button" class="sf70-temp-key" data-key="4">4</button><button type="button" class="sf70-temp-key" data-key="5">5</button><button type="button" class="sf70-temp-key" data-key="6">6</button>
           <button type="button" class="sf70-temp-key" data-key="7">7</button><button type="button" class="sf70-temp-key" data-key="8">8</button><button type="button" class="sf70-temp-key" data-key="9">9</button>
-          <button type="button" class="sf70-temp-key utility minus" data-key="minus">−</button><button type="button" class="sf70-temp-key" data-key="0">0</button><button type="button" class="sf70-temp-key utility" data-key="decimal">,</button>
+          <button type="button" class="sf70-temp-key utility minus" data-key="minus" aria-label="Changer le signe de la température" aria-pressed="false">±</button><button type="button" class="sf70-temp-key" data-key="0">0</button><button type="button" class="sf70-temp-key utility" data-key="decimal">,</button>
           <button type="button" class="sf70-temp-key utility" data-key="backspace" style="grid-column:1/-1">⌫ Effacer le dernier chiffre</button>
         </div>
         <div class="sf70-temp-keypad-actions"><button type="button" class="sf70-temp-keypad-clear" data-keypad-action="clear">Effacer</button><button type="button" class="sf70-temp-keypad-next" data-keypad-action="next">Valider et suivant</button></div>
       </div>`;
     document.body.appendChild(overlay);
-    overlay.addEventListener('pointerdown',handlePadPointer,true);
+    overlay.addEventListener('click',handlePadPointer,true);
     return overlay;
   }
 
   function currentRow(){return state.input?.closest('.sf70-tv3-reading')||null}
   function syncDisplay(){
     const node=document.getElementById('sf70TempKeypadValue');if(node)node.textContent=state.buffer===''?'—':displayText(state.buffer);
+    document.querySelector('#sf70TempKeypadOverlay [data-key="minus"]')?.setAttribute('aria-pressed',String(state.buffer.startsWith('-')));
     const row=currentRow(),title=document.getElementById('sf70TempKeypadTitle'),meta=document.getElementById('sf70TempKeypadMeta');
     if(title)title.textContent=row?.querySelector('.sf70-tv3-name')?.textContent?.trim()||'Température';
     if(meta)meta.textContent=row?`Limites : ${String(row.dataset.min).replace('.',',')} à ${String(row.dataset.max).replace('.',',')} °C`:'';
@@ -87,6 +88,10 @@
 
   function goNext(){
     const input=state.input;if(!input)return closePad();
+    if(state.buffer&&!Number.isFinite(window.stopflow070TemperatureV3.parseTemperature(state.buffer))){
+      document.getElementById('sf70TempKeypadMeta').textContent='Complétez la température avant de continuer.';
+      return;
+    }
     const inputs=[...document.querySelectorAll('#sf70TemperatureV3 .sf70-tv3-value')];const index=inputs.indexOf(input);
     const next=inputs.slice(index+1).find(item=>item.value.trim()==='')||inputs.slice(index+1)[0];
     if(next){state.input=next;state.buffer=displayText(next.value||'');next.scrollIntoView({behavior:'smooth',block:'center'});syncDisplay();return}
