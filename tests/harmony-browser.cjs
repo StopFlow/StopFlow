@@ -167,8 +167,12 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   await temp.locator('[data-view=readings]').tap();
   stage='RELEVE_NEGATIF';
   const reading=temp.locator('.sf70-tv3-value'),save=temp.locator('[data-tv3-action=save-round]'),pad=page.locator('#sf70TempKeypadOverlay');
-  await reading.tap();await pad.locator('[data-key=minus]').tap();
-  assert(await save.isDisabled());assert.equal(await reading.inputValue(),'-');
+  await reading.tap();await pad.waitFor();
+  assert.equal(await reading.inputValue(),'','PAVE_OUVERT_SANS_CHIFFRE');
+  assert(await save.isDisabled(),'CHAMP_VIDE');
+  await pad.locator('[data-key=minus]').tap();
+  assert.equal(await reading.inputValue(),'-');
+  assert(await save.isDisabled(),'SIGNE_SEUL');
   for(const key of ['1','8','decimal','5'])await pad.locator('[data-key="'+key+'"]').tap();
   await pad.locator('[data-keypad-action=next]').tap();
   assert.equal(await reading.inputValue(),'-18.5');assert(await save.isEnabled());
@@ -178,6 +182,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   await reading.fill('18,5');assert.equal(await temp.locator('.sf70-tv3-reading.alert').count(),1);
   await temp.locator('.sf70-sign').tap();assert.equal(await reading.inputValue(),'-18,5');
   assert.equal(await temp.locator('.sf70-tv3-reading.ok').count(),1);
+  stage='HISTORIQUE_CONGELATEUR';
   await save.tap();
   await temp.locator('.sf70-tv3-history-line').waitFor({state:'attached'});
   assert.equal(cold.writes,1);assert.match(await temp.locator('.sf70-tv3-history-line').textContent(),/-18[.,]5/);

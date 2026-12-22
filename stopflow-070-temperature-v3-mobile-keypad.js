@@ -114,9 +114,13 @@
 
   document.addEventListener('pointerdown',event=>{
     const input=event.target.closest?.('#sf70TemperatureV3 .sf70-tv3-value');if(!input||!isMobile())return;
+    // Prepare the native field immediately, but never place a key underneath an active touch.
+    input.readOnly=true;input.inputMode='none';input.dataset.mobileKeypad='1';
+  },true);
+  document.addEventListener('click',event=>{
+    const input=event.target.closest?.('#sf70TemperatureV3 .sf70-tv3-value');if(!input||!isMobile())return;
     event.preventDefault();event.stopPropagation();openPad(input);
   },true);
-  document.addEventListener('click',event=>{const input=event.target.closest?.('#sf70TemperatureV3 .sf70-tv3-value');if(input&&isMobile()){event.preventDefault();event.stopPropagation()}},true);
   window.addEventListener('resize',()=>{prepareInputs();if(state.open&&!isMobile())closePad()});
   document.addEventListener('pointerup',event=>{if(event.target.closest?.('#sf70TemperatureV3,[data-sf70-card="temperatures.use"]'))[0,80,220,500].forEach(delay=>setTimeout(prepareInputs,delay))},true);
   [0,300,900,1800,3000].forEach(delay=>setTimeout(prepareInputs,delay));
