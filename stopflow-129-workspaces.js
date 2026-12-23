@@ -52,7 +52,7 @@ async function uploadPhotos(s,who,user,storage){
 function lunch(s){
  const fixed=(key,title)=>s.fields[key]?.some(x=>x.trim())?`<section class="sf120-dishes sf120-fixed-dish" data-menu-section="${key}"><h3>${title}</h3>${s.fields[key].filter(x=>x.trim()).map(x=>`<p>${esc(x)}</p>`).join('')}</section>`:'';
  const taken=k=>!!(s.pendingPhotos[k]||s.photos[k]);
- const choose=(slot,title,camera=false)=>`<label class="${camera?'sf129-camera':'sf129-add'}">${icon(camera?'camera':'upload',camera?23:25)}${camera?'':title}<input type="file" aria-label="${camera?'Photographier':'Ajouter'} • ${title}" data-lunch-file="${slot}" accept="${Object.keys(formats).join(',')}" ${camera?'capture="environment"':''} ${s.busy||s.aiBusy?'disabled':''}></label>`;
+ const choose=(slot,title,camera=false)=>`<label class="${camera?'sf129-camera':'sf129-add'}">${icon('camera',camera?23:31)}${camera?'':title}<input type="file" aria-label="${camera?'Photographier':'Ajouter'} • ${title}" data-lunch-file="${slot}" accept="${Object.keys(formats).join(',')}" ${camera?'capture="environment"':''} ${s.busy||s.aiBusy?'disabled':''}></label>`;
  const cards=[1,2].map(n=>{
   const key='main'+n,keys=[key+'a',key+'b'],vacant=keys.find(k=>!taken(k)),value=s.fields[key]?.[0]||'';
   if(!s.editing&&!value&&!keys.some(taken))return '';
@@ -106,15 +106,19 @@ function bindLunch(node,s,refresh,user,rescue,waiting){
 const contactLabels={email:'E-mail de contact',order_email:'E-mail de commande',phone:'Téléphone',contact_name:'Personne de contact',address:'Adresse',vat_number:'N° de TVA'};
 const fold=s=>(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function emblem(name){
- const n=fold(name),i=['hls','vin','binchoise','cordier','bruy','metro'].findIndex(x=>n.includes(x));
- const glyphs=[
- '<path d="M4 13V6h4v7m2 0V4h4v9m2 0V6h4v7M2 13h20v8H2zM9 17h6"/>',
- '<path d="M5 3h4v6l2 4v8H3v-8l2-4zM3 14h8m3-7h7v4a3.5 3.5 0 0 1-7 0zM17.5 15v6M15 21h5"/>',
- '<path d="M6 3h12c4 5 4 13 0 18H6C2 16 2 8 6 3zM4 7h16M4 17h16M9 3q-3 9 0 18m6-18q3 9 0 18"/>',
- '<path d="M4 19c-2-9 5-15 17-16-1 13-7 20-17 16zM2 22 16 8m-6 7v-5m0 5h5"/>',
- '<path d="M3 21h18m-16-1-2-8h18l-2 8M5 12a4 4 0 0 1 4-6 4 4 0 0 1 7 0 4 4 0 0 1 3 6M9 15v3m6-3v3"/>',
- '<path d="M4 7h16l1 14H3L4 7zm4 2V6a4 4 0 0 1 8 0v3"/>'];
- return `<span class="sf129-mark" data-tint="${i}">${i<0?esc(name.slice(0,2).toUpperCase()):`<svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[i]}</svg>`}</span>`;
+ const n=fold(name),idx=['hls','vin','binchoise','cordier','bruy','metro'].findIndex(x=>n.includes(x));
+ if(idx<0)return `<span class="sf129-mark">${esc(name.slice(0,2).toUpperCase())}</span>`;
+ const bottle=x=>`<g transform="translate(${x} 12)"><path fill="#66c98e" d="M4 0h8v10c0 6 4 9 4 14v20H0V24c0-5 4-8 4-14z"/><path stroke="white" opacity=".8" d="M7 6v8l-3 9"/><rect x="3" y="0" width="10" height="4" rx="1" fill="#418bbf"/></g>`;
+ const crate=(color,side)=>`<path fill="${side}" d="M80 43l15-6v32l-15 9z"/><rect x="5" y="43" width="75" height="35" rx="3" fill="${color}"/><path d="M6 60h74l15-8M12 50v1m0 16v1m61-18v1m0 16v1"/><rect x="31" y="49" width="22" height="5" rx="2.5" fill="#243f58" stroke="none"/><path stroke="#fff" opacity=".5" d="M17 64h50"/>`;
+ const drawings=[
+  `<path fill="#4493cc" d="M5 43l14-6h76l-15 6z"/>`+[8,26,44,62].map(bottle).join('')+crate('#71b8f5','#3887c9'),
+  `<path fill="#2c6755" d="M28 8h12v18q0 5 5 10 5 4 5 14v26q-16 5-32 0V50q0-10 5-14 5-5 5-10z"/><path fill="#934263" d="M27 6h14v11H27z"/><path fill="#fff1d2" d="M18 45h32v22H18z"/><path d="M24 50h20m-16 11h12"/><path fill="#fff" d="M61 29h25l3 13q1 14-15 16-17-2-16-16z"/><path fill="#9d3456" d="M58 42h31q1 14-15 16-17-2-16-16z"/><path d="M74 58v18m-10 0h20"/>`+[[14,61],[22,62],[29,63],[18,69],[26,70],[22,76]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="#ac72bb"/>`).join(''),
+  `<path fill="#c47b39" d="M24 12h51q20 30 0 62H24Q4 44 24 12Z"/><ellipse fill="#edab58" cx="47" cy="43" rx="32" ry="31"/><path d="M35 16q-11 20-3 54m16-57q-6 28-2 60m13-58q7 25 2 56" stroke="#965023"/><path d="M19 24q32-4 62 0l3 8q-30-4-68 0zM16 57q36-4 68 0l-3 8q-31-4-62 0z" fill="#6b8190"/><path d="M47 48h18v13h-7v-6H47zM52 48v-9m-6 0h13" fill="#ffc44c"/>`,
+  `<path fill="#94d758" d="M24 49Q0 41 9 27q2-6 8-4 0-12 11-10 8-12 18 2 16-4 15 9 17 9-4 25z"/><path d="m22 27 16 17m3-23-3 23 14-13" stroke="#378242"/><path fill="#59b16d" d="m67 47-5-38 10 1 1 19 9-24 8 3-10 22 13-13 5 6-20 24z"/><path fill="#ff993d" d="m39 49 23-25q8-6 14 6L65 50z"/><circle cx="27" cy="41" r="13" fill="#fb6955"/><path stroke="#39763a" d="M19 30l7 3 2-8 2 7 6-2"/>`+crate('#f4ba73','#d99452'),
+  `<g transform="rotate(-22 29 44)"><rect x="12" y="15" width="35" height="55" rx="3" fill="#945033"/><path d="M12 33h35M12 51h35M29 15v55" stroke="#4e2c22"/></g><path fill="#fff0db" d="M31 51h57q-1 27-29 27T31 51z"/><ellipse fill="#8f4c2b" cx="59.5" cy="51" rx="28.5" ry="9"/><path d="M39 51q8-9 24 1t20-2" stroke="#e6a371"/><path d="M57 54Q46 42 79 21 66 54 57 54zm0 0 22-33"/><path stroke-width="7" d="m78 23 13-16"/><path stroke="#c0d0df" stroke-width="3" d="m78 23 13-16"/>`,
+  `<path fill="#efb25c" d="M29 56 10 18Q6 6 17 5q6-1 10 8l17 38Z"/><path stroke="#a8642a" d="m16 21 9-6m-4 17 9-6m-4 17 10-7"/><path d="M51 40V18h18v23" fill="white"/><path d="M49 17 58 7h12v10z" fill="#a5d7fe"/><path fill="#78b74b" d="M58 43q3-24 17-11 13-20 20-6L76 54Z"/><path fill="#e1a158" d="M9 35 73 43l15-8v39l-15 6-64-7z"/><path fill="#ffda98" d="M9 35 73 43v37L9 73z"/><path d="M29 47q0 25 23 4" stroke="#996332" stroke-width="4"/>`
+ ];
+ return `<svg class="sf129-illustration" aria-hidden="true" viewBox="0 0 104 86" fill="none" stroke="#17334b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${drawings[idx]}</svg>`;
 }
 function vendors(s,btn,labels){
  const list=s.context.suppliers,v=list.find(x=>x.id===s.vendorDetail),extra=v?`data-id="${esc(v.id)}"`:'';
@@ -144,7 +148,17 @@ function bindVendors(node,s,actor){
   const proposals=different(card);
   el.innerHTML=`<dl>${Object.entries(contactLabels).map(([k,label])=>`<dt>${label}</dt><dd>${esc(card[k]||(k==='order_email'&&card.email?'E-mail de contact par défaut':'Non renseigné'))}</dd>`).join('')}</dl>
    <p role="status">${esc(msg)}</p>${readOnly?'<button class="btn ghost" data-retry>Réessayer</button>':'<button type="button" class="btn ghost" data-contact-edit>Modifier les coordonnées</button>'}
-   ${proposals.length?`<div class="sf129-detected"><h3>Coordonnées relevées sur les bons</h3>${proposals.map((a,i)=>`<div><small>${esc(contactLabels[a.key])} · Bon ${esc(a.number||'')} du ${esc(a.day)}</small><strong>${esc(a.value)}</strong><button class="btn ghost" data-use="${i}">Vérifier</button></div>`).join('')}</div>`:''}`;
+   ${proposals.length?`<div class="sf129-detected"><h3>Coordonnées relevées sur les bons</h3>${proposals.map((a,i)=>`<div><small>${esc(contactLabels[a.key])} · Bon ${esc(a.number||'')} du ${esc(a.day)}</small><strong>${esc(a.value)}</strong><button class="btn ghost" data-use="${i}">Vérifier et corriger</button></div>`).join('')}</div>`:''}`;
+  const detected=el.querySelector('.sf129-detected');
+  if(detected){
+   const rows=[...detected.querySelectorAll('div')];
+   if(rows.length>1){
+    const others=document.createElement('details');
+    others.innerHTML='<summary>Autres propositions ('+(rows.length-1)+')</summary>';
+    others.append(...rows.slice(1));detected.append(others);
+   }
+   el.prepend(detected);
+  }
   if(readOnly){el.querySelector('[data-retry]').onclick=()=>request();return;}
   el.querySelector('[data-contact-edit]').onclick=()=>edit(card);
   el.querySelectorAll('[data-use]').forEach(n=>n.onclick=()=>edit(card,proposals[+n.dataset.use]));
@@ -196,9 +210,9 @@ function rooms(s,button,can){
   const count=s.data.tables.filter(t=>t.active&&t.room_id===r.id).length,used=s.data.usage?.[r.id],locked=r.active&&used!==0;
   const type=/étage/i.test(r.name)?'stairs':/restaurant/i.test(r.name)?'store':'tables';
   return `<section class="sf129-plan"><div class="sf129-head"><span class="sf129-mark">${icon(r.active?type:'archive',32)}</span><div><h3>${esc(r.name)}</h3>
-   <span>${count} table${count===1?'':'s'}${!r.active?' · Plan archivé':used==null?' · Réservations à vérifier':used===0?' · Aucune réservation à venir':` · ${used} réservation${used===1?'':'s'} en cours ou à venir`}</span></div></div>
-   <div class="sf129-tools">${r.active&&can('can_manage_layouts')?button('edit-plan','Modifier le plan',r.id):''}${r.active&&can('can_manage_tables')?button('room-tables','Tables',r.id):''}${r.active?button('edit-room','Nom et ordre',r.id):''}
-   ${locked?`<span class="sf129-locked">${icon('lock',18)} ${used==null?'Actualisez pour vérifier':'Plan utilisé'}</span>`:button('archive-room',r.active?'Archiver':'Réactiver',r.id)}</div></section>`;
+   <strong>${count===0?'Aucune table':count+' table'+(count===1?'':'s')}</strong><span>${!r.active?'Plan archivé':used==null?'Réservations à vérifier':used===0?'Aucune réservation à venir':`${used} réservation${used===1?'':'s'} en cours ou à venir`}</span></div></div>
+   <div class="sf129-tools">${r.active&&can('can_manage_layouts')?button('edit-plan','Modifier le plan',r.id):''}
+   ${locked?`<span class="sf129-locked">${icon('lock',18)} ${used==null?'Actualisez pour vérifier':'Plan utilisé'}</span>`:button('archive-room',r.active?'Archiver':'Réactiver',r.id)}</div>${r.active?`<details class="sf129-more"><summary>Options du plan</summary><div class="sf129-tools">${can('can_manage_tables')?button('room-tables','Gérer les tables',r.id):''}${button('edit-room','Nom et ordre',r.id)}</div></details>`:''}</section>`;
  }).join('')||`<p>${s.archives?'Aucun plan archivé.':'Aucun plan actif.'}</p>`}</div>
  <p class="sf129-foot">${icon('archive',19)} Un plan archivé disparaît du service. Ses tables et son historique sont conservés. Vous pouvez le réactiver dans Archives.</p>`;
 }

@@ -124,7 +124,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    return json(route,{anomaly_count:0});
   }if(name==='pilot_inventory'&&a.p_action==='catalogue')return json(route,{origins:{}});if(name==='pilot_inventory'&&a.p_action==='context')return json(route,{...ops.ctx,lists:[],groups:[],targets:[],packs:[],inventories:[]});if(name==='pilot_kitchen_menus'||name==='pilot_weekly_lunch')return json(route,[]);
  if(name==='pilot_room_usage')return json(route,{'plan-a':3,'plan-b':0});
- if(name==='reservations_read')return json(route,{rooms:[{id:'plan-a',name:'Plan A',active:true},{id:'plan-b',name:'Plan B',active:true},{id:'plan-c',name:'Plan C',active:false}],tables:[],layouts:[],elements:[]});
+ if(name==='reservations_read'&&stage==='PLANS_ACTIFS_ARCHIVES')return json(route,{rooms:[{id:'plan-a',name:'Plan A',active:true},{id:'plan-b',name:'Plan B',active:true},{id:'plan-c',name:'Plan C',active:false}],tables:[],layouts:[],elements:[]});
  if(name==='pilot_supplier_card'){
   const vendor=ops.ctx.suppliers.find(x=>x.id===a.p_supplier);assert(vendor);
   if(a.p_changes){assert.deepEqual(a.p_changes,{email:'contact@example.invalid'});assert.equal(a.p_version,vendor.version);Object.assign(vendor,a.p_changes);vendor.version++;}

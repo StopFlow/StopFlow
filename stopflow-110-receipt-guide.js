@@ -94,7 +94,7 @@ function lobby(){
  const card=({doc,data,view},done)=>{
   const p=data?G.counts(data.lines||[],s.context,view.supplier_id):doc.progress_summary||{},v=vendors.find(x=>x.id===view.supplier_id)?.name||view.supplier_candidate||'Fournisseur à vérifier';
   const file=doc.thumbnail_original||doc.files?.find(f=>f.purpose==='original');
-  const label=done?(doc.not_received?.length?'<small class="sf-not-received">Non reçu · '+esc(doc.not_received.join(', '))+'</small>':''):'<small class="sf129-pending">'+(doc.receipt_state==='pdf_pending'?'PDF à finaliser':p.total?esc((p.checked||0)+' sur '+p.total+' contrôlés'):'À compléter')+'</small>';
+  const label=done?(doc.not_received?.length?'<small class="sf-not-received">Non reçu · '+esc(doc.not_received.join(', '))+'</small>':''):'<small class="sf129-pending">'+(doc.receipt_state==='pdf_pending'?'PDF à finaliser':p.total?esc(p.checked>=p.total?'À clôturer':(p.total-(p.checked||0))+' article'+(p.total-(p.checked||0)>1?'s':'')+' à contrôler'):'À compléter')+'</small>';
   const pic=!done&&file?'<span class="sf110-thumb" data-private-thumb="'+esc(doc.id)+'">'+icon('draft',28)+'</span>':icon(done?'done':'draft',30);
   const trash=!done&&stopflowReceiptState.deletable(doc)?btn('guide-delete-draft',icon('bin'),'',`data-id="${esc(doc.id)}" aria-label="Supprimer le brouillon ${esc(view.document_number||v)}" title="Supprimer ce brouillon"`):'';
   return `<article class="sf129-slip"><button type="button" class="sf129-tap ${done?'sf129-done':'sf110-draft'}" data-receipt="open-document" data-id="${esc(doc.id)}">${pic}<span><strong>${esc(v)}${view.document_number?' · n° '+esc(view.document_number):''}</strong><small>${esc(scanTime(doc))}</small>${label}</span>${trash?'':icon('next')}</button>${trash}</article>`;

@@ -106,3 +106,19 @@
  #sf100Operations .sf129-detail dl{grid-template-columns:minmax(0,1fr);gap:5px}
  .sf129-detail dd{margin-bottom:7px}
 }
+.sf129-grid .sf129-illustration{width:63%;max-width:99px;max-height:54%;flex:0 1 auto}
+.sf129-detected details>div{display:grid;gap:6px;justify-items:start;padding:9px 0;border-top:1px solid #d5e0ed}
+.sf129-detected summary,.sf129-more summary{cursor:pointer;color:#215698;font-weight:650;padding:12px 0;min-height:44px}
+#sf102Receipts .sf129-tap .sf129-pending{background:#ffedc8;justify-self:start;padding:4px 8px;border-radius:8px;font-weight:600}
+#sf102Receipts .sf129-tap .sf-not-received{color:#955009;font-weight:650}
+#sf54Lunchs .sf120-weekly .sf120-fixed-dish{display:flex;flex-wrap:wrap;align-items:center;text-align:left;gap:12px;padding:8px 0}
+#sf54Lunchs .sf120-weekly .sf120-fixed-dish h3{margin:0;padding:0 14px 0 0;border-right:1px solid #afc0d3;font-size:17px}
+#sf54Lunchs .sf120-fixed-dish p{flex:1;min-width:120px}
+#sf54Lunchs .sf129-add{background:#eff6ff;aspect-ratio:3/2}
+.sf129-head{flex-direction:row-reverse;justify-content:space-between}
+.sf129-head>div>span,.sf129-head>div>strong{display:block;margin-top:8px}
+.sf129-head .sf129-mark{background:none}
+.sf129-head .sf129-mark svg{width:50px;height:50px}
+.sf129-more{border-top:1px solid #e1e9f4;font-size:14px}
+#sf91Reservations .sf129-plan [data-action=edit-plan]{flex:auto}
+#sf91Reservations .sf129-plan [data-action=archive-room]{color:#844100;background:#fff7e6;border-color:#f1ce84}
