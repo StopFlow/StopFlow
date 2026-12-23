@@ -45,6 +45,14 @@
 - **Cause et portée.** Le 20 décembre, 704 lectures de `checklist_suggestions` en moins d’une minute sur le pilote. Reproduction sur données fictives, y compris depuis l’accueil et les réservations. Les anciens menus et l’étiquette de version laissent désormais la main à la navigation active. Les suggestions en attente sont lues à l’ouverture des checklists, à l’actualisation ou après une décision, avec contrôle du compte et des permissions. Le démarrage prépare en parallèle les scripts de navigation, sans changer l’ordre d’exécution ni les contrôles de connexion.
 - **Vérification.** Lancer `node tests/pilot-release.cjs` et, sur une construction isolée avec le SDK épinglé, `node tests/pilot-startup-performance.cjs` avec Chromium. Le second scénario intercepte tout accès réseau et teste deux profils fictifs, la réouverture, les suggestions, une panne, la reprise et le passage dans Réservations. Contrôler aussi les scénarios d’authentification et de service. Les mesures sur navigateur émulé ne garantissent pas le temps de démarrage sur un appareil de salle.
 
+### Pilote · quatre espaces du 23 décembre 2026
+
+- Réception des marchandises. Deux piles par date de scan décroissante, recherches indépendantes et suppression confirmée des seuls brouillons admissibles. Les bons clôturés, les originaux et leurs PDF restent disponibles.
+- Lunch hebdomadaire. Deux fichiers par plat, 20 Mo par fichier dans un espace privé. Les originaux ne sont ni retraités ni transmis à l'IA des intitulés. Enregistrer avant de fermer la page. Retirer une photo du menu détache le fichier sans détruire l'original.
+- Fournisseurs. Tuiles et fiche avec propositions issues des bons clôturés accessibles. Chaque proposition se vérifie avant enregistrement. L'adresse distincte de commande est conservée. Aucun nouveau scan automatique.
+- Réservations → ⋯ → Gérer les plans de salle. Plans actifs et archives réversibles. Le blocage pour les réservations en cours ou à venir reste contrôlé côté serveur. Les placements par service restent séparés du plan de base.
+- Dépendances du pilote. Migration 20261223050000_stopflow_pilot_workspaces.sql, ressources stopflow-129-workspaces.js et .css, tests/pilot-workspaces.cjs. Aucun changement de plan ou de fiche lors du déploiement.
+
 ### Réception des marchandises · Cuisine et Salle
 
 #### Scanner et suivi des prix · 22 décembre 2026

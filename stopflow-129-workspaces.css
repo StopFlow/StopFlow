@@ -1,0 +1,108 @@
+/* Workspaces · keep touch controls and the content in the same reading order. */
+:is(.sf129-lobby,.sf129-directory,.sf129-manage,.sf129-dishes) [hidden]{display:none!important}
+.sf129-tools,.sf129-bar,.sf129-tabs,.sf129-head,.sf129-foot,.sf129-locked{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sf129-tools,.sf129-bar,.sf129-tabs{margin:12px 0}
+.sf129-mark,.sf129-stack header button,.sf129-photo button,.sf129-camera,.sf129-add{display:inline-grid;place-items:center;cursor:pointer;background:#eff5ff;color:#1855ba;border:0;border-radius:12px;min-height:44px;min-width:44px}
+.sf129-tools .btn,.sf129-bar .btn,.sf129-tabs .btn{min-height:44px;white-space:normal;max-width:100%}
+.sf129-plan,.sf129-detail,.sf129-slip,.sf129-dish,.sf129-grid .sf129-tile{background:white;border:1px solid #d5e0ed;color:#142e4e;border-radius:14px;min-width:0;box-sizing:border-box}
+.sf129-columns,.sf129-plans,.sf129-dishes,.sf129-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.sf129-bar label.btn,.sf129-camera,.sf129-add{position:relative;cursor:pointer;overflow:hidden}
+#sf102Receipts .sf129-bar label.btn{display:inline-flex!important;align-items:center;justify-content:center;gap:10px;font-size:16px!important;padding:12px 18px;margin:0}
+#sf102Receipts .sf129-bar input[type=file],#sf54Lunchs .sf129-dishes input[type=file]{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:0!important;cursor:pointer;display:block!important;z-index:1;margin:0!important;padding:0!important;min-width:0!important;min-height:0!important}
+.sf129-bar label:focus-within,.sf129-camera:focus-within,.sf129-add:focus-within{outline:3px solid #2f70c8}
+#sf102Receipts .sf129-lobby{margin:0 auto 15px;max-width:1250px}
+.sf129-stack{min-width:0;padding:14px;background:#f1f5fb;border-radius:16px;border:1px solid #dbe5f0}
+#sf102Receipts .sf129-stack>header{display:flex;align-items:center;gap:9px;margin:0 0 12px;padding:0}
+#sf102Receipts .sf129-stack h2{margin:0;font-size:clamp(17px,2.1vw,22px);color:#142e4e}
+.sf129-stack header b{background:#ffedc8;color:#834600;line-height:28px;min-width:28px;border-radius:20px;text-align:center;padding:0 6px}
+.sf129-stack[data-stack="1"] header b{background:#d6f5e5;color:#145c42}
+.sf129-stack header button{margin-left:auto;background:white;border:1px solid #ccdaeb}
+.sf129-stack>input{width:100%;margin-bottom:10px}
+.sf129-pile{display:grid;gap:10px;max-height:calc(100dvh - 315px);min-height:100px;overflow-y:auto;align-content:start;padding:2px}
+.sf129-slip{display:flex;align-items:center;gap:3px;padding:0 9px 0 0}
+.sf129-slip:hover,.sf129-tile:hover{border-color:#709bd0}
+#sf102Receipts .sf129-tap{display:flex;flex:1;align-items:center;gap:12px;min-width:0;min-height:86px;text-align:left;background:transparent;border:0;color:#142e4e;font:inherit;padding:12px;cursor:pointer;border-radius:12px;white-space:normal}
+.sf129-tap>svg,.sf129-tap .sf110-thumb{flex:none;color:#b96b09}
+.sf129-tap.sf129-done>svg{color:#16815b}
+#sf102Receipts .sf129-tap .sf110-thumb{display:grid;place-items:center;width:45px;height:53px;overflow:hidden}
+.sf129-tap .sf110-thumb img{width:100%;height:100%;object-fit:contain}
+.sf129-tap>span:not(.sf110-thumb){display:grid;gap:4px;overflow-wrap:anywhere;min-width:0;flex:1}
+#sf102Receipts .sf129-tap strong{font-size:16px;line-height:1.28}
+#sf102Receipts .sf129-tap small{font-size:14px;color:#516783}
+#sf102Receipts .sf129-tap .sf129-pending{color:#8f5100}
+#sf102Receipts .sf129-slip [data-receipt=guide-delete-draft]{background:#fff6f5;color:#af302c;border:0;border-radius:10px;padding:0;min-height:44px;min-width:44px;display:grid;place-items:center}
+.sf129-empty,.sf129-photo-note,.sf129-foot{color:#4b6580;text-align:center}
+#sf54Lunchs .sf120-menu.sf120-weekly{max-width:1070px}
+#sf54Lunchs .sf120-period:has([data-menu=save]){grid-template-columns:48px minmax(0,1fr) 48px auto}
+#sf54Lunchs .sf129-dish{padding:10px 16px 16px;background:#f8faff;min-width:0}
+#sf54Lunchs .sf129-dish h3{position:relative;display:block;text-align:center;line-height:46px;font-size:20px;font-weight:760;color:#132f54}
+.sf129-camera{position:absolute;left:calc(50% + 45px);top:0;background:#e4eeff}
+#sf54Lunchs .sf129-dish textarea{text-align:center;background:white}
+.sf129-photos{gap:10px;margin-top:12px}
+#sf54Lunchs .sf129-add,.sf129-photo{border-radius:11px;aspect-ratio:4/3;width:100%;min-width:0;box-sizing:border-box;position:relative;margin:0;overflow:hidden}
+#sf54Lunchs .sf129-add{display:grid;justify-items:center;align-content:center;gap:7px;background:white;border:2px dashed #bbd0ea;color:#2159a7;font-size:15px}
+.sf129-photo button[data-original]{position:absolute;inset:0;padding:0;width:100%;height:100%;overflow:hidden}
+.sf129-photo button[data-remove-photo]{position:absolute;right:4px;top:4px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #14365833}
+.sf129-photo img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.sf129-photo-note{display:block;font-size:14px;line-height:1.45}
+.sf129-viewer{background:#10263e;color:white;border:0;border-radius:14px;max-width:95vw;max-height:96dvh}
+.sf129-viewer::backdrop{background:#04172e9c}
+.sf129-viewer img{display:block;max-height:75dvh;max-width:100%;margin:8px auto}
+.sf129-viewer a{color:white;display:block;padding:12px}
+.sf129-viewer button{display:grid;place-items:center;width:44px;height:44px;margin-left:auto}
+.sf129-directory{display:grid;gap:18px;align-items:start}
+.sf129-chosen{grid-template-columns:minmax(0,1.35fr) minmax(326px,1fr)}
+.sf129-book{min-width:0}
+#sf100Operations .sf129-query{display:flex;align-items:center;gap:9px;border:1px solid #c9d8e9;background:white;border-radius:12px;margin:0 0 14px;padding:0 13px;color:#385778}
+.sf129-query input{border:0;flex:1;min-width:0;min-height:46px;font:inherit;background:transparent;padding:4px}
+.sf129-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:12px}
+.sf129-grid .sf129-tile{cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;width:100%;aspect-ratio:1;text-align:center;font:inherit;padding:10px;white-space:normal;overflow-wrap:anywhere}
+.sf129-grid .sf129-tile[aria-pressed=true]{border:2px solid #1e60c6;background:#f3f8ff;box-shadow:0 2px 6px #1659aa16}
+.sf129-tile strong{font-size:16px;line-height:1.2;max-width:100%}
+.sf129-tile small{font-size:13px;color:#506884}
+.sf129-mark{cursor:inherit;width:56px;height:56px;flex:none;border-radius:15px;font-size:20px;font-weight:750}
+.sf129-mark[data-tint="1"]{background:#fff0f4;color:#942f53}
+.sf129-mark[data-tint="2"],.sf129-mark[data-tint="4"]{background:#fff2df;color:#945621}
+.sf129-mark[data-tint="3"]{background:#e8f6ea;color:#22674a}
+#sf100Operations .sf129-detail{padding:16px;overflow-wrap:anywhere}
+.sf129-detail h2,.sf129-detail h3{margin:14px 0}
+#sf100Operations .sf129-detail dl{display:grid;grid-template-columns:minmax(92px,36%) minmax(0,1fr);gap:13px;padding:0;border:0;margin:18px 0}
+.sf129-detail dt{color:#526a86}
+.sf129-detail dd{font-weight:600}
+.sf129-detected{background:#eef5ff;padding:4px 14px 12px;margin-top:18px;border-radius:12px}
+.sf129-detected>div{display:grid;gap:5px;border-top:1px solid #d6e4f2;padding:11px 0;justify-items:start}
+.sf129-detected small{color:#415e83}
+.sf129-edit label{display:grid;gap:5px;margin:12px 0}
+.sf129-edit .input{width:100%;min-width:0}
+#sf91Reservations .sf129-manage{grid-template-columns:minmax(0,1fr)}
+.sf129-manage .sf91-section-heading{flex-wrap:wrap}
+#sf91Reservations .sf129-manage [data-action=new-room],#sf91Reservations .sf129-manage[data-archives=false] [data-action=active-plans],#sf91Reservations .sf129-manage[data-archives=true] [data-action=old-plans]{background:#1b58b7;color:white}
+.sf129-plan{display:flex;flex-direction:column;justify-content:space-between;padding:18px 16px 4px}
+.sf129-head{flex-wrap:nowrap;gap:14px;overflow-wrap:anywhere}
+.sf129-head h3{font-size:19px;margin:0 0 6px}
+.sf129-head>div>span,.sf129-foot{color:#506782;font-size:14px}
+.sf129-foot{justify-content:center;margin:20px 0 6px}
+.sf129-locked{color:#825006;gap:6px;min-height:42px}
+.sf129-plan .sf129-tools{gap:7px}
+#sf91Reservations .sf129-plan .btn{font-size:14px;padding:9px 11px}
+#sf91Reservations .sf129-plan [data-action=edit-plan]{color:#1454b2;background:#edf5ff;border-color:#c4dbf8}
+@media(max-width:900px){
+ .sf129-grid{grid-template-columns:repeat(auto-fill,minmax(min(130px,100%),1fr))}
+ .sf129-stack{padding:10px}
+ .sf129-columns,.sf129-plans,.sf129-dishes{gap:10px}
+ #sf54Lunchs .sf129-dish{padding:8px}
+ .sf129-plan{padding:12px}
+ .sf129-head{gap:9px}
+}
+@media(max-width:700px){
+ .sf129-columns,.sf129-plans,.sf129-chosen,.sf129-dishes{grid-template-columns:minmax(0,1fr)}
+ .sf129-chosen .sf129-book{display:none}
+ .sf129-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sf54Lunchs .sf120-weekly .sf120-restaurant{padding:10px}
+ #sf54Lunchs .sf120-weekly .sf120-period:has([data-menu=save]){grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+ #sf54Lunchs .sf120-period [data-menu=save]{grid-column:1/-1}
+ .sf129-pile{max-height:45dvh}
+ .sf129-bar{display:grid;grid-template-columns:minmax(0,1fr)}
+ #sf100Operations .sf129-detail dl{grid-template-columns:minmax(0,1fr);gap:5px}
+ .sf129-detail dd{margin-bottom:7px}
+}

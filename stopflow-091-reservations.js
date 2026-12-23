@@ -87,12 +87,17 @@
     state.busy=value;root()?.setAttribute('aria-busy',String(value));
     root()?.querySelectorAll('fieldset,select[data-filter],button[data-action]').forEach(node=>{/** @type {HTMLFieldSetElement|HTMLSelectElement|HTMLButtonElement} */(node).disabled=value||node.hasAttribute('data-layout-readonly')});
   }
+  async function roomUsage(data,est){
+    if(!state.manage||!allowed('can_manage_rooms'))return;
+    try{data.usage=await rpc('pilot_room_usage',{p_establishment_id:est});}catch{data.usage=null;}
+  }
   async function load(discardAfter=false){
     if(!state.establishmentId||state.busy)return;
     const sequence=++state.sequence,who=actor(),est=state.establishmentId;
     busy(true);
     try{
       const data=await rpc('reservations_read',{p_establishment_id:est});
+      await roomUsage(data,est);
       if(sequence!==state.sequence||who!==actor()||est!==state.establishmentId)return;
       state.data=data;state.loaded=true;state.message='';state.error=false;if(discardAfter)clearEditor();
       if(!activeRoom())state.roomId=data.rooms.find(r=>r.active)?.id||'';
@@ -210,26 +215,26 @@
 
   function management(){
     const room=activeRoom();
-    let html='<div class="sf91-management" aria-label="Gestion des salles et tables">';
+    let html=`<div class="sf91-management sf129-manage" data-archives="${!!state.archives}" aria-label="Gestion des plans de salle">`;
     if(allowed('can_manage_rooms')){
       const r=state.data.rooms.find(r=>r.id===state.roomEdit);
-      html+=`<div class="card"><div class="sf91-section-heading"><h2>Salles</h2>${button('new-room','Créer une salle')}</div>${state.roomForm?`<form id="sf91RoomForm" class="sf91-form" data-id="${esc(r?.id||'')}" data-version="${esc(r?.version||'')}"><fieldset><legend>${r?'Modifier la salle':'Nouvelle salle'}</legend><label>Nom<input class="input" name="name" required maxlength="120" value="${esc(r?.name||'')}"></label><label>Description<textarea class="input" name="description" rows="2" maxlength="2000">${esc(r?.description||'')}</textarea></label><label>Ordre d’affichage<input class="input" name="sort_order" type="number" required min="0" max="10000" step="1" value="${esc(r?.sort_order??0)}"></label><div class="sf91-form-actions"><button class="btn primary" type="submit">Enregistrer la salle</button>${button('cancel-room','Annuler')}</div></fieldset></form>`:''}<ul class="sf91-list">${state.data.rooms.map(r=>`<li><span>${esc(r.name)}${r.active?'':' · archivée'}</span><div class="sf91-row-actions">${button('edit-room','Modifier',r.id)}${button('archive-room',r.active?'Archiver':'Réactiver',r.id)}</div></li>`).join('')}</ul></div>`;
+      html+=`<div class="card"><div class="sf91-section-heading"><h2>Gérer les plans de salle</h2>${button('new-room','+ Nouveau plan')}</div>${state.roomForm?`<form id="sf91RoomForm" class="sf91-form" data-id="${esc(r?.id||'')}" data-version="${esc(r?.version||'')}"><fieldset><legend>${r?'Modifier la salle':'Nouvelle salle'}</legend><label>Nom<input class="input" name="name" required maxlength="120" value="${esc(r?.name||'')}"></label><label>Description<textarea class="input" name="description" rows="2" maxlength="2000">${esc(r?.description||'')}</textarea></label><label>Ordre d’affichage<input class="input" name="sort_order" type="number" required min="0" max="10000" step="1" value="${esc(r?.sort_order??0)}"></label><div class="sf91-form-actions"><button class="btn primary" type="submit">Enregistrer la salle</button>${button('cancel-room','Annuler')}</div></fieldset></form>`:''}${window.stopflow129.rooms(state,button,allowed)}</div>`;
     }
-    if(allowed('can_manage_tables')){
+    if(allowed('can_manage_tables')&&(!allowed('can_manage_rooms')||(state.showTables&&!state.archives&&room))){
       const t=state.data.tables.find(t=>t.id===state.tableEdit&&t.room_id===room?.id);
       html+=`<div class="card"><div class="sf91-section-heading"><h2>${room?`Tables — ${esc(room.name)}`:'Tables'}</h2>${room?button('new-table','Ajouter une table'):''}</div>${!room?'<p>Sélectionnez une salle active pour gérer ses tables.</p>':`${state.tableForm?`<form id="sf91TableForm" class="sf91-form" data-id="${esc(t?.id||'')}" data-version="${esc(t?.version||'')}"><fieldset><legend>${t?'Modifier la table':'Nouvelle table'}</legend><label>Numéro ou libellé<input class="input" name="label" required maxlength="40" value="${esc(t?.label||'')}"></label><div class="sf91-form-row"><label>Capacité en couverts<input class="input" name="capacity" type="number" required min="1" max="1000" step="1" value="${esc(t?.capacity??2)}"></label><label>Forme<select class="input" name="shape">${Object.entries(shapeNames).map(([key,value])=>`<option value="${key}" ${t?.shape===key?'selected':''}>${value}</option>`).join('')}</select></label></div><div class="sf91-form-actions"><button class="btn primary" type="submit">Enregistrer la table</button>${button('cancel-table','Annuler')}</div></fieldset></form>`:''}<ul class="sf91-list">${state.data.tables.filter(t=>t.room_id===room.id).map(t=>`<li><span>${esc(t.label)} · ${esc(t.capacity)} couverts · ${esc(shapeNames[t.shape])}${t.active?'':' · archivée'}</span><div class="sf91-row-actions">${button('edit-table','Modifier',t.id)}${button('archive-table',t.active?'Archiver':'Réactiver',t.id)}</div></li>`).join('')}</ul>`}</div>`;
     }
     return html+'</div>';
   }
   function viewSwitch(){
-    return `<div class="sf91-views" role="group" aria-label="Vue Réservations"><button type="button" class="btn ${state.booking?'primary':'ghost'}" data-action="view-agenda">${window.stopflowService?.active?'Service':'Agenda journalier'}</button><button type="button" class="btn ${!state.manage&&!state.booking?'primary':'ghost'}" data-action="view-plan">Consulter le plan</button>${allowed('can_manage_rooms')||allowed('can_manage_tables')?`<button type="button" class="btn ${state.manage?'primary':'ghost'}" data-action="manage">Gérer les salles et les tables</button>`:''}</div>`;
+    return `<div class="sf91-views" role="group" aria-label="Vue Réservations"><button type="button" class="btn ${state.booking?'primary':'ghost'}" data-action="view-agenda">${window.stopflowService?.active?'Service':'Agenda journalier'}</button><button type="button" class="btn ${!state.manage&&!state.booking?'primary':'ghost'}" data-action="view-plan">Consulter le plan</button>${allowed('can_manage_rooms')||allowed('can_manage_tables')?`<button type="button" class="btn ${state.manage?'primary':'ghost'}" data-action="manage">Gérer les plans de salle</button>`:''}</div>`;
   }
   function render(){
     const node=ensurePage(),viewport=node.querySelector('.sf91-plan-viewport'),scroll=viewport?{left:viewport.scrollLeft,top:viewport.scrollTop}:null;
     if(!actor()){node.innerHTML='<h1>Réservations — Plan de salle</h1><p>Une connexion Supabase authentifiée est requise. Aucune donnée de démonstration ni sauvegarde locale ne remplace la base.</p>';return}
     if(!allowed('can_manage_rooms')&&!allowed('can_manage_tables')){state.manage=false;state.roomForm=false;state.tableForm=false}
     const rooms=state.data.rooms.filter(r=>r.active);
-    node.innerHTML=`<h1 class="sf91-sr-only">${state.booking?'Agenda des réservations':'Plan de salle'}</h1><div id="sf91Status" class="sf91-status" role="status" aria-live="polite"></div>${state.accessError?`<p>${esc(state.accessError)}</p>${button('access','Réessayer')}`:!state.establishments.length?'<p>Aucun établissement autorisé. Une appartenance et des droits doivent être attribués par un administrateur habilité.</p>':`<div class="card sf91-filters"><label>Établissement<select class="input" data-filter="establishment">${state.establishments.map(e=>`<option value="${esc(e.id)}" ${e.id===state.establishmentId?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>${state.booking?'':`<label>Salle ou zone<select class="input" data-filter="room"><option value="">Choisir une salle</option>${rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===state.roomId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}${button('refresh','Actualiser')}${button('home','Accueil')}</div>${viewSwitch()}${!state.loaded?'<p>Les données n’ont pas encore été chargées.</p>':state.booking?(window.stopflowService?.active?'<section id="sf93Service" aria-label="Service et plan commun"></section>':'<section id="sf92Bookings" aria-label="Agenda des réservations"></section>'):state.manage?management():activeRoom()?editorPlan(activeRoom()):`<div class="card"><h2>Aucune salle active</h2><p>Créez une salle pour enregistrer ses tables.</p>${allowed('can_manage_rooms')?button('create-room','Créer une salle'):''}</div>`}`}`;
+    node.innerHTML=`<h1 class="sf91-sr-only">${state.booking?'Agenda des réservations':'Plan de salle'}</h1><div id="sf91Status" class="sf91-status" role="status" aria-live="polite"></div>${state.accessError?`<p>${esc(state.accessError)}</p>${button('access','Réessayer')}`:!state.establishments.length?'<p>Aucun établissement autorisé. Une appartenance et des droits doivent être attribués par un administrateur habilité.</p>':`<div class="card sf91-filters"><label>Établissement<select class="input" data-filter="establishment">${state.establishments.map(e=>`<option value="${esc(e.id)}" ${e.id===state.establishmentId?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>${state.booking||(state.manage&&allowed('can_manage_rooms'))?'':`<label>Salle ou zone<select class="input" data-filter="room"><option value="">Choisir une salle</option>${rooms.map(r=>`<option value="${esc(r.id)}" ${r.id===state.roomId?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`}${button('refresh','Actualiser')}${button('home','Accueil')}</div>${viewSwitch()}${!state.loaded?'<p>Les données n’ont pas encore été chargées.</p>':state.booking?(window.stopflowService?.active?'<section id="sf93Service" aria-label="Service et plan commun"></section>':'<section id="sf92Bookings" aria-label="Agenda des réservations"></section>'):state.manage?management():activeRoom()?editorPlan(activeRoom()):`<div class="card"><h2>Aucune salle active</h2><p>Créez une salle pour enregistrer ses tables.</p>${allowed('can_manage_rooms')?button('create-room','Créer une salle'):''}</div>`}`}`;
     message(state.message,state.error);busy(state.busy);if(window.stopflowService?.active)window.stopflowService.mount();else window.stopflowBookingsV1?.mount?.();
     if(scroll){const next=node.querySelector('.sf91-plan-viewport');if(next){next.scrollLeft=scroll.left;next.scrollTop=scroll.top}}
   }
@@ -242,6 +247,7 @@
       const saved=await rpc(name,{p_establishment_id:est,...args});accepted=true;
       if(who!==actor()||est!==state.establishmentId||sequence!==state.sequence)return;
       const data=await rpc('reservations_read',{p_establishment_id:est});
+      await roomUsage(data,est);
       if(who!==actor()||est!==state.establishmentId||sequence!==state.sequence)return;
       state.data=data;state.loaded=true;state.roomForm=false;state.tableForm=false;state.roomEdit='';state.tableEdit='';
       if(name==='reservations_save_room'&&!args.p_id&&data.rooms.some(r=>r.id===saved?.id&&r.active))state.roomId=saved.id;
@@ -288,7 +294,7 @@
     if(action==='home'){if(await leaveDraft())window.stopflow070CardNavigation?.openHome();return}
     if(action==='refresh'){if(await leaveDraft())void load();return}
     if(action==='reconcile-plan'){if(await window.stopflowDialogs.confirm('Relire le plan enregistré et abandonner le brouillon seulement si la lecture réussit ?'))void load(true);return}
-    if(action==='edit-plan'){if(window.stopflowPlanEditor&&window.stopflowService?.openEditor){if(!await leaveDraft())return;state.booking=true;state.manage=false;render();void window.stopflowService.openEditor(state.roomId);return;}beginEdit();return}
+    if(action==='edit-plan'){if(id){if(!state.data.rooms.some(r=>r.active&&r.id===id)||!allowed('can_manage_layouts')||!await leaveDraft())return;state.roomId=id;state.manage=false;}if(window.stopflowPlanEditor&&window.stopflowService?.openEditor){if(!await leaveDraft())return;state.booking=true;state.manage=false;render();void window.stopflowService.openEditor(state.roomId);return;}beginEdit();return}
     if(action==='save-plan')return void savePlan();
     if(action==='cancel-plan'){if(await leaveDraft()){render();message('Brouillon annulé. Le dernier plan enregistré est affiché.')}return}
     if(action==='zoom-in'||action==='zoom-out'){editor.zoom=Math.max(0.5,Math.min(3,editor.zoom+(action==='zoom-in'?0.25:-0.25)));render();return}
@@ -296,9 +302,18 @@
     if(action==='select-layout-table'){state.selectedTable=id;render();return}
     if(['manage','view-plan','new-room','create-room','edit-room','new-table','edit-table','archive-room','archive-table'].includes(action)&&!await leaveDraft())return;
     if(action==='access')return void refreshAccess();
-    if(action==='manage'&&(allowed('can_manage_rooms')||allowed('can_manage_tables'))){state.booking=false;state.manage=true;}
+    if(action==='manage'&&(allowed('can_manage_rooms')||allowed('can_manage_tables'))){
+      state.booking=false;state.manage=true;state.archives=false;state.showTables=false;state.roomForm=false;state.tableForm=false;
+      state.data.usage=null;render();return void load();
+    }
+    if(['active-plans','old-plans','room-tables'].includes(action)){
+      if(!await leaveDraft())return;
+      state.archives=action==='old-plans';state.roomForm=false;state.tableForm=false;state.showTables=action==='room-tables';
+      if(state.showTables&&allowed('can_manage_tables')&&state.data.rooms.some(r=>r.id===id&&r.active))state.roomId=id;
+      render();if(state.showTables)root()?.querySelector('.sf129-manage>.card:nth-child(2)')?.scrollIntoView?.({block:'start'});return;
+    }
     if(action==='view-plan'){state.booking=false;state.manage=false;state.roomForm=false;state.tableForm=false;state.roomEdit='';state.tableEdit=''}
-    if((action==='create-room'||action==='new-room')&&allowed('can_manage_rooms')){state.manage=true;state.roomForm=true;state.tableForm=false;state.roomEdit=''}
+    if((action==='create-room'||action==='new-room')&&allowed('can_manage_rooms')){state.manage=true;state.archives=false;state.showTables=false;state.roomForm=true;state.tableForm=false;state.roomEdit=''}
     if(action==='edit-room'&&allowed('can_manage_rooms')){state.roomForm=true;state.tableForm=false;state.roomEdit=id}
     if(action==='new-table'&&allowed('can_manage_tables')&&activeRoom()){state.tableForm=true;state.roomForm=false;state.tableEdit=''}
     if(action==='edit-table'&&allowed('can_manage_tables')&&activeRoom()){state.tableForm=true;state.roomForm=false;state.tableEdit=id}
@@ -307,7 +322,9 @@
     if(action==='properties')state.selectedTable=id;
     if(action==='close-properties')state.selectedTable='';
     if(action==='archive-room'&&allowed('can_manage_rooms')){
-      const r=state.data.rooms.find(r=>r.id===id);if(!r||!await window.stopflowDialogs.confirm(r.active?'Archiver cette salle sans supprimer ses tables ?':'Réactiver cette salle ?'))return;
+      const r=state.data.rooms.find(r=>r.id===id);if(!r||r.active&&state.data.usage?.[r.id]!==0)return;
+      if(!await window.stopflowDialogs.confirm(r.active?'Archiver le plan « '+r.name+' » ? Il ne sera plus proposé en service. Les tables et les réservations passées seront conservées.':'Réactiver le plan « '+r.name+' » ?'))return;
+      state.showTables=false;
       return void write('reservations_save_room',{p_id:r.id,p_expected_version:r.version,p_name:r.name,p_description:r.description,p_sort_order:r.sort_order,p_active:!r.active});
     }
     if(action==='archive-table'&&allowed('can_manage_tables')){
