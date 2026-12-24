@@ -1,4 +1,5 @@
-import * as M from './modele.mjs?v=20261224-2'
+import {station} from './station.mjs?v=20261224-3'
+import * as M from './modele.mjs?v=20261224-3'
 import {icon} from './icons.mjs'
 
 const {fr,clock,duration,motives,outcomes,colors}=M
@@ -24,10 +25,11 @@ function savedSettings(key){
  }catch{}
  return s
 }
-const message=e=>({401:'Ta session a expiré. Reconnecte-toi à StopFlow.',403:'L’accès au journal est réservé à l’administrateur de L’Union.',404:'Cet appel n’est plus disponible.',409:'Le suivi a changé depuis l’ouverture. Ferme la fiche et actualise le journal avant de réessayer.',429:'Trop de demandes. Réessaie dans un instant.'})[e.status]||'Journal indisponible. Vérifie la connexion puis réessaie.'
-export async function mount({root,call,signal,leave,user}){
+const message=e=>({401:'Ta session a expiré. Reconnecte-toi à StopFlow.',403:'Tu ne disposes pas de cet accès.',404:'Cet appel n’est plus disponible.',409:'Le suivi a changé depuis l’ouverture. Ferme la fiche et actualise le journal avant de réessayer.',429:'Trop de demandes. Réessaie dans un instant.'})[e.status]||'Journal indisponible. Vérifie la connexion puis réessaie.'
+export async function mount({root,call,signal,leave,user,rights:P}){
+ if(!P?.journal&&!P?.training)return leave()
  const style=document.createElement('link')
- style.rel='stylesheet';style.href=new URL('teo.css?v=20261224-2',import.meta.url).href
+ style.rel='stylesheet';style.href=new URL('teo.css?v=20261224-3',import.meta.url).href
  await new Promise((ok,fail)=>{style.onload=ok;style.onerror=fail;root.append(style)})
  if(signal.aborted)return
  const $=(s,node=root)=>node.querySelector(s), $$=(s,node=root)=>Array.from(node.querySelectorAll(s))
@@ -39,8 +41,9 @@ export async function mount({root,call,signal,leave,user}){
     <div class="sfbrand"><svg width="35" height="35" viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="20" stroke="#a9d8ff" stroke-width="3.3"/><path d="M15 32L32 15M21 15h11v11" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>StopFlow</div>
     <div class="business"><span data-ico="store"></span>L’Union<span class="town"> · Nivelles</span></div>
     <div class="account">
-      <button class="demo" data-action="leave">‹ Retour à StopFlow</button>
-      <button id="bell" class="bell iconbtn" data-action="tasks" aria-label="Appels à traiter"></button>
+      <button class="demo" data-action="leave">‹ Retour<span class="desktop">à StopFlow</span></button>
+      ${P.owner?'<button class="demo" data-action="access"><span data-ico="shield"></span>Accès</button>':''}
+      <button ${P.journal?'':'hidden'} id="bell" class="bell iconbtn" data-action="tasks" aria-label="Appels à traiter"></button>
     </div>
   </div>
 </header>
@@ -49,30 +52,45 @@ export async function mount({root,call,signal,leave,user}){
     <h1>Assistant téléphonique</h1>
     <div class="actions">
       <button class="btn datebtn" id="period" data-action="period"></button>
-      <button class="btn primary" data-action="sim"><span data-ico="phoneplus"></span>Simuler un appel</button>
+      ${P.training?'<button class="btn primary" data-action="sim"><span data-ico="phoneplus"></span>Essai écrit</button>':''}
     </div>
   </div>
   <nav id="nav" class="tabs" aria-label="Assistant téléphonique"></nav>
   <div id="sourceBar"></div>
   <div id="view"></div>
-  <footer><span data-ico="shield"></span><span id="storageMsg">StopFlow · Accès administrateur · Les simulations écrites sont exclues des statistiques.</span></footer>
+  <footer><span data-ico="shield"></span><span id="storageMsg">StopFlow · ${P.owner?'Propriétaire · Les exercices sont séparés des appels clients.':P.journal?'Journal en lecture seule · Les accès sont propres à ton compte.':'Entraînement uniquement · Utilise des données fictives.'}</span></footer>
 </main>
 <dialog id="panel" aria-labelledby="modalName"></dialog>
 <div id="toast" aria-live="polite" role="status"></div>
 `
  root.replaceChildren(style,screen)
  const dataKey='sf-teo-preferences-v1:'+user
- let state=savedSettings(dataKey),local=true
+ let state=P.owner?savedSettings(dataKey):M.defaults(),local=true
  let {date:day,time:now}=M.localTime()
  let all=[],source='line',received=false,busy=false,partial=false,error='',synced='',detailSeq=0,current=null
  let clippedFrom=null
- let page='home',period=7,filter='',kind='',search='',offset=0,lastFocus=null,toastTimer
+ let page=P.owner?'home':P.journal?'calls':'training',period=7,filter='',kind='',search='',offset=0,lastFocus=null,toastTimer
  const periodLabels={1:'Aujourd’hui',7:'7 derniers jours',14:'14 derniers jours'}
- const pages={home:['grid','Vue d’ensemble'],calls:['phone','Journal d’appels'],hours:['clock','Horaires'],rules:['rule','Consignes'],costs:['wallet','Coûts']}
+ const pages={
+  ...(P.owner?{home:['grid','Vue d’ensemble']}:{}),
+  ...(P.journal?{calls:['phone','Journal d’appels']}:{}),
+  ...(P.training?{training:['phoneplus','Entraînement']}:{}),
+  ...(P.owner?{hours:['clock','Horaires'],rules:['rule','Consignes']}:{}),
+  ...(P.costs?{costs:['wallet','Coûts']}:{})
+ }
  const panel=$('#panel'),view=$('#view')
  const getRows=()=>M.records(all,day,period)
  const notice=(msg)=>{clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3600)}
- const persist=()=>{try{localStorage.setItem(dataKey,JSON.stringify(state));local=true}catch{local=false}}
+ const persist=()=>{
+  if(!P.owner)return
+  try{
+   const prefs={...state}
+   for(const k of ['rate','extra','currency','orange'])delete prefs[k]
+   localStorage.setItem(dataKey,JSON.stringify(prefs));local=true
+  }catch{local=false}
+ }
+ // Migrate old browser preferences. Never cache real amounts or tariff inputs on a shared device.
+ if(P.owner&&P.costs){try{if(localStorage.getItem(dataKey))persist()}catch{}}
  const statusBadge=key=>token(esc(outcomes[key]||'À vérifier'),({booked:'green',answered:'blue',todo:'amber',closed:'lilac',done:'slate',team:'blue',no:'slate',active:'green',ended:'blue',cancelled:'red',reported:'amber'})[key]||'slate')
  const badges=c=>{
    const separate=['cancelled','booked','reported'].includes(c.original)&&c.status!==c.original
@@ -80,7 +98,7 @@ export async function mount({root,call,signal,leave,user}){
  }
  const refreshTime=()=>{const t=M.localTime();day=t.date;now=t.time}
  async function refresh(silent=false){
-  if(busy||signal.aborted)return
+  if(!P.journal||busy||signal.aborted)return
   busy=true;error='';refreshTime()
   if(!silent)draw()
   try{
@@ -101,13 +119,14 @@ export async function mount({root,call,signal,leave,user}){
    if(e.status===401||e.status===403){all=[];received=false;hide()}
   }finally{
    busy=false
-   if(!signal.aborted && (!silent||(!panel.open&&page==='home')))draw()
+   if(!signal.aborted && !['training','access'].includes(page) && (!silent||(!panel.open&&page==='home')))draw()
   }
  }
  function strip(){
+  if(['training','access'].includes(page)){$('#sourceBar').replaceChildren();return}
   const localPage=['hours','rules'].includes(page)
   $('#sourceBar').innerHTML=localPage?`<div class="notice">${icon('tube',19)}<span><b>Réglages du simulateur.</b> Ces choix restent sur cet appareil et ne changent ni la ligne téléphonique ni les consignes en ligne de Téo.</span></div>`:
-   `<div class="sourceRow"><select aria-label="Source des appels" data-change="source" ${busy?'disabled':''}>${Object.entries(sources).map(([v,n])=>opt(v,source,n)).join('')}</select>
+   `<div class="sourceRow">${P.owner?`<select aria-label="Source des appels" data-change="source" ${busy?'disabled':''}>${Object.entries(sources).map(([v,n])=>opt(v,source,n)).join('')}</select>`:'<b>Appels entrants</b>'}
     <span class="sub">${source==='line'?'Ligne Vapi de Téo':'Essais séparés de la ligne'} · ${busy?'Actualisation…':synced?'Actualisé à '+clock(synced):'Bruxelles'}</span>
     <button class="link" data-action="refresh" ${busy?'disabled':''}>${icon('undo',16)}Actualiser</button></div>
     ${error?`<div class="notice warn" role="alert">${esc(error)}${received?' Dernières données chargées conservées à l’écran.':''}</div>`:''}
@@ -129,9 +148,19 @@ function show(name,body,wide='',caption=''){
  if(!panel.open)panel.showModal()
  $('.modalbody',panel).scrollTop=0
 }
-function hide(){detailSeq++;current=null;if(panel.open)panel.close();panel.replaceChildren();screen.classList.remove('opened');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})}
-panel.addEventListener('cancel',e=>{e.preventDefault();hide()})
-panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)hide()}})
+function hide(){
+ desk.cancel();detailSeq++;current=null
+ if(panel.open)panel.close()
+ panel.replaceChildren();screen.classList.remove('opened')
+ if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})
+}
+function dismiss(){
+ const refresh=page==='training'&&($('#rateForm')||$('#micState'))
+ hide()
+ if(refresh)desk.exercises()
+}
+panel.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismiss()}})
 function wave(){
  let curves=''
  for(let i=0;i<34;i++){
@@ -166,7 +195,7 @@ function statsBox(rows){
  ['booked','book','green',source==='line'?'Confirmées':'Réservations',a.booked,a.reported?a.reported+' à vérifier':a.guests===null?'Couverts inconnus':a.guests+' couvert'+(a.guests===1?'':'s')],
  ['duration','timer','lilac','Durée moyenne',duration(a.avg),a.timed?durationFr(a.talk)+' au total':'Durée inconnue'],
  ['costs','wallet','amber','Coût Vapi',usd(a.cost),a.priced&&a.priced===a.n?usd(a.mean)+' / appel':a.priced?a.priced+' sur '+a.n+' chiffrés':'Non chiffré']]
- return `<div class="stats">${stats.map(([id,ic,tone,title,value,extra])=>`<button class="card kpi" data-action="${id}"><span class="khead">${ico(ic,tone)}${title}</span><span class="krow"><strong>${value}</strong><span>${extra}</span></span></button>`).join('')}</div>`
+ return `<div class="stats">${stats.filter(([id])=>P.costs||id!=='costs').map(([id,ic,tone,title,value,extra])=>`<button class="card kpi" data-action="${id}"><span class="khead">${ico(ic,tone)}${title}</span><span class="krow"><strong>${value}</strong><span>${extra}</span></span></button>`).join('')}</div>`
 }
 function chart(rows) {
  const nums=Object.keys(motives).map(k=>[k,rows.filter(r=>r.kind===k).length])
@@ -185,16 +214,16 @@ function chart(rows) {
  </section>`
 }
 function table(rows,full=false) {
- if(!rows.length&&!getRows().length)return `<div class="empty">${ico('incoming')}<b>Aucun appel sur cette période</b><span>${period===14?'Change de source pour consulter les essais.':'Choisis une période plus longue pour consulter les appels précédents.'}</span>${period!==14?fab('period','Changer de période','cal'):''}</div>`
+ if(!rows.length&&!getRows().length)return `<div class="empty">${ico('incoming')}<b>Aucun appel sur cette période</b><span>${period===14?(P.owner?'Change de source pour consulter les essais.':'Aucun appel disponible dans les 14 derniers jours.'):'Choisis une période plus longue pour consulter les appels précédents.'}</span>${period!==14?fab('period','Changer de période','cal'):''}</div>`
  if(!rows.length)return `<div class="empty">${ico('search')}<b>Aucun appel trouvé</b><span>Essaie un autre nom ou retire un filtre.</span>${fab('clear','Effacer les filtres','')}</div>`
  const showDay=period!==1
- return `<div class="callslist ${full?'full':''} ${showDay?'withdate':''}">
- <div class="callrow rhead"><span>${showDay?'Date et heure':'Heure'}</span><span>Client</span><span>Motif</span><span>Durée</span>${full?'<span>Coût Vapi</span>':''}<span>Résultat</span><span></span></div>
+ return `<div class="callslist ${full?'full':''} ${!P.costs?'operational':''} ${showDay?'withdate':''}">
+ <div class="callrow rhead"><span>${showDay?'Date et heure':'Heure'}</span><span>Client</span><span>Motif</span><span>Durée</span>${full&&P.costs?'<span>Coût Vapi</span>':''}<span>Résultat</span><span></span></div>
  ${rows.map(c=>`<button class="callrow item" data-action="detail" data-id="${esc(c.id)}">
  <span class="ctime">${showDay?'<small>'+fr(c.date,{day:'2-digit',month:'2-digit'})+'</small> ':''}${c.time}</span>
  <span class="person">${avatar(c.name)}<span>${esc(c.name)}${full?`<small>${esc(c.caller)}</small>`:''}</span></span>
  <span class="cmotive">${motives[c.kind]}${full&&c.party?' · '+Number(c.party)+' pers.':''}</span>
- <span class="ctime cduration">${duration(c.secs)}</span>${full?`<span class="price">${usd(c.usd)}</span>`:''}
+ <span class="ctime cduration">${duration(c.secs)}</span>${full&&P.costs?`<span class="price">${usd(c.usd)}</span>`:''}
  <span class="cstatus">${badges(c)}</span>${icon('more',17)}</button>`).join('')}</div>`
 }
 function overview(){
@@ -211,9 +240,15 @@ function draw(){
  const n=M.summary(getRows(),state).pending
  $('#bell').innerHTML=icon('bell',22)+(n?`<span>${n}</span>`:'')
  $('#bell').setAttribute('aria-label',n+' appel'+(n===1?'':'s')+' à traiter')
- $('#period').hidden=['rules','hours'].includes(page)
+ $('#period').hidden=['rules','hours','training','access'].includes(page)
+ const sim=$('[data-action="sim"]')
+ if(sim)sim.hidden=page==='access'
+ $('#nav').style.setProperty('--tabcount',Object.keys(pages).length)
+ $('#nav').classList.toggle('many',Object.keys(pages).length>4)
  $('#period').innerHTML=icon('cal',18)+`<span>${periodLabels[period]}${period===1?'<span class="dt">, '+fr(day,{day:'numeric',month:'short'})+'</span>':''}</span>`+icon('dow',16)
- $('#nav').innerHTML=Object.entries(pages).map(([id,[ic,name]])=>`<button data-action="${id}" class="${page===id?'selected':''}" ${page===id?'aria-current="page"':''}>${icon(ic,19)}<span class="navwide">${name}</span><span class="navshort">${({home:'Accueil',calls:'Appels',hours:'Horaires',rules:'Consignes',costs:'Coûts'})[id]}</span></button>`).join('')
+ $('#nav').innerHTML=Object.entries(pages).map(([id,[ic,name]])=>`<button data-action="${id}" class="${page===id?'selected':''}" ${page===id?'aria-current="page"':''}>${icon(ic,19)}<span class="navwide">${name}</span><span class="navshort">${({home:'Accueil',calls:'Appels',training:'Essais',hours:'Horaires',rules:'Consignes',costs:'Coûts'})[id]}</span></button>`).join('')
+ if(page==='access'&&P.owner)return desk.team()
+ if(page==='training'&&P.training)return desk.exercises()
  if(!received&&!['rules','hours'].includes(page)){
   view.innerHTML=`<section class="card empty" role="status">${busy?'Chargement des appels de Téo…':'Données non disponibles. Relance l’actualisation.'}</section>`
   return
@@ -225,6 +260,7 @@ function draw(){
  if(!local)$('#storageMsg').textContent='Les préférences du simulateur restent limitées à cette session.'
 }
 function navigate(id,condition='',motive=''){
+ if(!Object.hasOwn(pages,id)&&!(id==='access'&&P.owner))return
  hide();page=id;filter=condition;kind=motive;search='';offset=0;draw();screen.scrollTo({top:0,behavior:'instant'})
  const nav=$('#nav'),act=$('.selected',nav)
  if(act)nav.scrollLeft=act.offsetLeft-nav.offsetLeft-9
@@ -232,50 +268,50 @@ function navigate(id,condition='',motive=''){
 function journal(){
  return `<section class="card journal">
  ${sectionHead('Journal d’appels',`<button class="btn small ${filter==='todo'?'highlight':''}" data-action="pending">${icon('alert',17)}À traiter (${M.summary(getRows(),state).pending})</button>`)}
- <div class="filterrow"><label class="searchfield">${icon('search')}<input type="search" id="search" value="${esc(search)}" placeholder="Nom, note ou fin du numéro" aria-label="Rechercher un client"></label>
+ <div class="filterrow"><label class="searchfield">${icon('search')}<input type="search" id="search" value="${esc(search)}" placeholder="${P.owner?'Nom, note ou fin du numéro':'Nom ou fin du numéro'}" aria-label="Rechercher un client"></label>
  <select aria-label="Motif" data-change="kind">${opt('',kind,'Tous les motifs')+Object.entries(motives).map(([i,n])=>opt(i,kind,n)).join('')}</select>
  <select aria-label="Résultat" data-change="filter">${opt('',filter,'Tous les résultats')+Object.entries(outcomes).filter(([k])=>!['team','answered','closed','no'].includes(k)).map(([i,n])=>opt(i,filter,n)).join('')}</select>${fab('clear','Effacer','')}</div>
  <div id="list"></div></section>`
 }
 function renderLog(){
  const norm=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s.]/g,'')
- const rows=getRows().filter(c=>(!kind||c.kind===kind)&&M.matchesOutcome(c,filter)&&norm(c.name+c.caller+' '+c.memo).includes(norm(search)))
+ const rows=getRows().filter(c=>(!kind||c.kind===kind)&&M.matchesOutcome(c,filter)&&norm(c.name+c.caller+' '+(c.memo||'')).includes(norm(search)))
  if(offset>=rows.length)offset=0
  $('#list').innerHTML=table(rows.slice(offset,offset+9),true)+`<div class="pager"><span class="sub">${rows.length?`${offset+1} – ${Math.min(rows.length,offset+9)} sur ${rows.length}`:'0 résultat'}</span><button class="btn small" data-action="prev" ${!offset?'disabled':''}>Précédent</button><button class="btn small" data-action="next" ${offset+9>=rows.length?'disabled':''}>Suivant</button></div>`
 }
 async function detail(id){
  const seq=++detailSeq
- show('Détail de l’appel','<p role="status">Lecture de la conversation…</p>','drawer')
+ show('Détail de l’appel','<p role="status">Ouverture de la fiche…</p>','drawer')
  try{
   const {rows}=await call({action:'detail',source,id})
   if(seq!==detailSeq||signal.aborted||!panel.open)return
   const c=M.normalize(rows[0]);current=c
   all=all.map(row=>row.id===id?M.listEntry(c):row)
   draw()
-  const contact=c.phone?`<details><summary>Voir le numéro</summary><b>${esc(c.phone)}</b></details>`:esc(c.caller||'Non communiqué')
+  const contact=P.conversation&&c.phone?`<details><summary>Voir le numéro</summary><b>${esc(c.phone)}</b></details>`:esc(c.caller||'Non communiqué')
   const b=c.bookingAt?M.localTime(c.bookingAt):null
   const proof=c.original==='cancelled'?'Réservation annulée dans StopFlow':c.verified?'Réservation vérifiée dans StopFlow':c.original==='reported'?'Création signalée par Vapi. Vérifie son état dans Réservations. Elle est exclue des confirmations tant que le lien manque.':c.booked?'Création confirmée dans cet exercice.':'Aucune confirmation vérifiable'
   const follow=c.status==='todo', done=c.status==='done'
   show('Détail de l’appel',`<div class="contact">${avatar(c.name)}<div><h3>${esc(c.name)}</h3><div class="sub">${contact}</div></div><span class="cstatus">${badges(c)}</span></div>
-  <div class="info3"><div>Motif estimé<b>${motives[c.kind]}</b></div><div>Durée<b>${duration(c.secs)}</b></div><div>Coût Vapi<b>${usd(c.usd)}</b></div></div>
-  ${c.callback?'<div class="notice warn">Le client semble avoir demandé un rappel. Vérifie la conversation.</div>':''}
+  <div class="info3 ${P.costs?'':'twovalues'}"><div>Motif estimé<b>${motives[c.kind]}</b></div><div>Durée<b>${duration(c.secs)}</b></div>${P.costs?`<div>Coût Vapi<b>${usd(c.usd)}</b></div>`:''}</div>
+  ${c.callback?'<div class="notice warn">Le client semble avoir demandé un rappel.</div>':''}
   <h3>Résumé de l’appel</h3><p class="explain">${esc(c.note||'Résumé indisponible pour cet appel.')}</p>
   ${c.kind==='table'||c.booked||c.verified||c.original==='reported'?`<div class="notice ${c.original==='cancelled'?'danger':''}">${icon('cal',19)}<span>${esc(proof)}${b?'<br>'+fr(b.date)+' à '+clock(b.time):''}${c.party?' · '+Number(c.party)+' pers.':''}</span></div>`:''}
-  <label class="field"><span>Note de suivi interne</span><textarea rows="3" id="memo" maxlength="600" placeholder="Ex. Demande transmise à la salle">${esc(c.memo)}</textarea></label>
+  ${P.owner?`<label class="field"><span>Note de suivi interne</span><textarea rows="3" id="memo" maxlength="600" placeholder="Ex. Demande transmise à la salle">${esc(c.memo)}</textarea></label>
   ${c.changedAt?`<p class="sub">Suivi modifié le ${fr(M.localTime(c.changedAt).date)} à ${clock(M.localTime(c.changedAt).time)}</p>`:''}
   <div class="followActions">
   ${follow||done?'<button class="btn" data-action="note">Enregistrer la note</button>':''}
   <button class="btn primary" data-action="resolve">${icon(follow?'check':'undo',18)}${follow?'Marquer comme traité':done?'Remettre à traiter':'Ajouter au suivi'}</button>
   </div>
   <div id="followError" role="alert" class="error"></div>
-  <p class="sub">Le suivi ne modifie aucune réservation et n’envoie aucun message.</p>
-  <h3>Conversation</h3>${c.lines?.length?bubbles(c.lines):'<p class="explain">Transcription indisponible pour cet appel.</p>'}
+  <p class="sub">Le suivi ne modifie aucune réservation et n’envoie aucun message.</p>`:'<p class="sub readhint">Consultation uniquement. Pour modifier le suivi, adresse-toi au responsable.</p>'}
+  ${P.conversation?`<h3>Conversation</h3>${c.lines?.length?bubbles(c.lines):'<p class="explain">Transcription indisponible pour cet appel.</p>'}`:''}
   <div class="bottom"><button class="btn" data-action="close">Fermer</button></div>`,'drawer',fr(c.date)+' · '+clock(c.time)+' · '+sources[source])
  }catch(e){if(seq===detailSeq&&panel.open&&!signal.aborted)show('Détail de l’appel','<p role="alert">'+esc(message(e))+'</p>','drawer')}
 }
 async function followUp(noteOnly){
  const c=current
- if(!c||!panel.open)return
+ if(!P.owner||!c||!panel.open)return
  const state=noteOnly?c.status:c.status==='todo'?'done':'todo'
  const buttons=$$('.followActions button')
  buttons.forEach(b=>b.disabled=true)
@@ -377,7 +413,7 @@ function costsPage(){
  <label class="range">Jours par mois <output id="daysLabel"></output><input type="range" min="1" max="31" name="days" value="30"></label>
  <div class="projection" id="projection" aria-live="polite"></div>
  <p class="sub">Simulation locale sans paiement. Ces hypothèses ne changent pas les montants en dollars transmis par Vapi.</p></section>
- </div>${savebar('Enregistrer les tarifs')}</form>`
+ </div>${savebar('Appliquer pour cette session')}</form>`
 }
 function calcCost(){
  const f=$('#costForm'),fd=new FormData(f),n=k=>Number(fd.get(k)),count=n('count')*n('days'),mins=count*n('lengthSec')/60,usd=mins*(n('rate')+n('extra')+n('orange')/n('currency'))
@@ -437,12 +473,17 @@ function runSim(){
 function changePeriod(){
  show('Période affichée',`<div class="stack selection">${[1,7,14].map(n=>`<button class="choice ${period===n?'chosen':''}" data-action="setperiod" data-n="${n}">${ico('cal')}<span><b>${periodLabels[n]}</b><small>${n===1?fr(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fr(M.add(day,1-n))+' – '+fr(day)}</small></span>${period===n?icon('check'):''}</button>`).join('')}<p class="sub">Vapi fournit 14 jours d’historique sur ce compte. La vue sur 30 jours est indisponible.</p></div>`,'little')
 }
+const desk=station({root,view,panel,show,hide,signal,P,call,icon,esc,fr,clock,bubbles,usd,notice,active:()=>page,message})
 function doAction(b){
  const {action:a,id,key,n}=b.dataset
  if(Object.hasOwn(pages,a))return navigate(a)
+ if(a==='access'&&P.owner)return navigate('access')
+ if(a.startsWith('desk-'))return desk.handle(b)
+ if(!P.training&&['sim','preset'].includes(a))return
+ if(!P.journal&&['period','setperiod','detail','refresh','tasks','duration','booked'].includes(a))return
  switch(a){
   case 'leave':leave();break
-  case 'close':hide();break
+  case 'close':dismiss();break
   case 'refresh':refresh();break
   case 'setperiod':period=Number(n);offset=0;hide();draw();break
   case 'period':changePeriod();break
@@ -480,7 +521,7 @@ root.addEventListener('change',e=>{
  const el=e.target
  switch(el.dataset.change){
   case 'source':
-   if(!busy&&Object.hasOwn(sources,el.value)){
+   if(P.owner&&!busy&&Object.hasOwn(sources,el.value)){
     source=el.value;all=[];clippedFrom=null;partial=false;received=false;synced='';kind=filter=search='';offset=0;refresh()
    }
    break
@@ -499,7 +540,9 @@ root.addEventListener('input',e=>{
 root.addEventListener('submit',e=>{
  e.preventDefault()
  const f=e.target,fd=new FormData(f)
- if(f.id==='simForm')return runSim(f)
+ if(['grantForm','rateForm'].includes(f.id))return desk.save(f)
+ if(f.id==='simForm')return P.training&&runSim(f)
+ if(!P.owner&&!(f.id==='costForm'&&P.costs))return
  if(f.id==='hoursForm'){
    const s=readHours()
    if(hourError(s)){notice(hourError(s));return}
@@ -518,13 +561,13 @@ root.addEventListener('submit',e=>{
    const keep=['lengthSec','days','count'].map(k=>[k,fd.get(k)])
    draw();for(const [k,v] of keep)$('#costForm').elements[k].value=v;calcCost()
  }else draw()
- notice(local?'Préférences enregistrées sur cet appareil':'Réglages appliqués à cette session')
+ notice(f.id==='costForm'?'Tarifs appliqués à cette session':local?'Préférences enregistrées sur cet appareil':'Réglages appliqués à cette session')
 })
 
 $$('[data-ico]').forEach(x=>x.innerHTML=icon(x.dataset.ico))
 const timer=setInterval(()=>{
  if(!document.hidden&&!panel.open&&page==='home'&&source==='line'&&!busy&&root.activeElement?.tagName!=='SELECT')refresh(true)
 },90000)
-signal.addEventListener('abort',()=>{clearInterval(timer);clearTimeout(toastTimer);all=[];current=null;root.replaceChildren()},{once:true})
-refresh()
+signal.addEventListener('abort',()=>{clearInterval(timer);clearTimeout(toastTimer);desk.cancel();all=[];current=null;root.replaceChildren()},{once:true})
+if(P.journal)refresh();else draw()
 }

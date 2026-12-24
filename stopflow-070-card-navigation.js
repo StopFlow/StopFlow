@@ -178,8 +178,8 @@
     const visibleZones=OPERATIONAL.filter(zone=>zoneVisible(zone));
     const cards=[...visibleZones.map(zone=>({
       id:`zone:${zone}`,title:ZONES[zone].label,description:({cuisine:"Préparations, relevés et commandes",salle:"Service, comptage et suivi",nettoyage:"Nettoyage, contrôles et produits"})[zone],icon:ZONES[zone].icon,tone:ZONES[zone].tone
-    })),...(window.stopflowReservations?.canOpen()?[{id:'zone:reservations',title:'Réservations',description:'Salles, tables et plan de salle',icon:'▦',tone:'green'}]:[]),...(isAdminUser() && window.stopflowTeo?.canOpen() ? [{
-      id:'assistant-telephone',title:'Assistant téléphonique',description:'Téo · Appels, suivi et statistiques',icon:'☎',tone:'blue'
+    })),...(window.stopflowReservations?.canOpen()?[{id:'zone:reservations',title:'Réservations',description:'Salles, tables et plan de salle',icon:'▦',tone:'green'}]:[]),...(window.stopflowTeo?.canOpen() ? [{
+      id:'assistant-telephone',title:'Assistant téléphonique',description:'Téo · Ouvrir mon espace',icon:'☎',tone:'blue'
     }] : []),{id:"zone:general",title:"Général",description:"Équipe, suivi et gestion",icon:ZONES.general.icon,tone:ZONES.general.tone}];
     const banner=activeBanner();
     pageNode.innerHTML=`
@@ -376,7 +376,7 @@
     const entries=[{id:"home",label:"Accueil",icon:"⌂"}];
     OPERATIONAL.forEach(zone=>{if(zoneVisible(zone))entries.push({id:zone,label:ZONES[zone].label,icon:ZONES[zone].icon})});
     if(window.stopflowReservations?.canOpen())entries.push({id:'reservations',label:'Réservations',icon:'▦'});
-    if(isAdminUser() && window.stopflowTeo?.canOpen())entries.push({id:'assistant-telephone',label:'Assistant téléphonique',icon:'☎'});
+    if(window.stopflowTeo?.canOpen())entries.push({id:'assistant-telephone',label:'Assistant téléphonique',icon:'☎'});
     entries.push({id:"general",label:"Général",icon:ZONES.general.icon});
     return entries;
   }

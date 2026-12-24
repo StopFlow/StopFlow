@@ -219,7 +219,7 @@ dialog.little{width:min(420px,94vw)}
  .teopic{width:85px;height:85px}.herotext p{font-size:.91rem}
  .modefield select{font-size:.86rem;padding-left:34px}.modefield svg{left:10px}
  .rightcol{grid-template-columns:1fr 1fr}.chartbox{gap:10px}
- .full .callrow{grid-template-columns:.72fr 1.45fr 1.65fr .7fr 1.25fr 10px}.full .callrow>*:nth-child(5){display:none}
+ .full .callrow{grid-template-columns:.72fr 1.45fr 1.65fr .7fr 1.25fr 10px}.full:not(.operational) .callrow>*:nth-child(5){display:none}
  .filterrow{grid-template-columns:1fr 1fr auto;padding-inline:16px;gap:9px}.searchfield{grid-column:1/-1}
  #view{gap:15px}
 }
@@ -348,3 +348,54 @@ dialog.little{width:min(420px,94vw)}
 .drawer .contact .cstatus{margin-left:auto;align-items:flex-end}
 .cstatus .token{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:680px){.callrow .cstatus{align-items:flex-end}.callrow .cstatus .token{font-size:.72rem}}
+
+/* Per-person access and voice practice */
+#screen [hidden]{display:none!important}
+.info3.twovalues{grid-template-columns:1.3fr 1fr}
+@media(min-width:711px){.full.operational .callrow{grid-template-columns:.87fr 1.6fr 1.8fr .87fr 1.4fr 17px}}
+@media(max-width:900px){.tabs{gap:15px}.tabs button{font-size:.84rem;gap:5px}}
+@media(max-width:680px){
+ #nav{display:grid;grid-template-columns:repeat(var(--tabcount),minmax(0,1fr));gap:0}
+ #nav.many{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #nav.many button{height:51px;font-size:.8rem}
+ .account .demo .desktop,.account .demo [data-ico]{display:none}
+}
+@media(max-width:390px){.headrow .sfbrand{font-size:1.04rem;gap:4px}.headrow .sfbrand svg{width:24px}.account .demo{padding:7px}.account{gap:5px}}
+.accessRow{display:grid;width:100%;text-align:left;align-items:center;gap:16px;grid-template-columns:minmax(0,1fr) auto 18px;padding:17px 20px;border-top:1px solid var(--line);line-height:1.38}
+.accessRow:hover{background:#f5f8ff}.accessRow>svg{width:17px;color:var(--muted)}
+.accessRow:focus-visible{outline-offset:-3px}
+#roster .accessRow{padding-inline:9px}
+.staffName{min-width:0}.staffName b,.staffName small,.permission small{display:block}
+.staffName b{overflow-wrap:anywhere;font-size:.95rem}
+.staffName small,.permission small{font-size:.84rem;color:var(--muted);margin-top:5px;line-height:1.45}
+.staffName small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rightsTags{display:flex;flex-wrap:wrap;justify-content:end;gap:6px}
+.permission{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.permission input{margin:0 2px 0 auto;accent-color:var(--blue);width:22px;height:22px;flex-shrink:0;cursor:pointer}
+.permission:has(input:disabled){opacity:.66;cursor:default}
+.permission input:disabled{cursor:default}
+.practiceLayout{display:grid;grid-template-columns:minmax(350px,425px) minmax(0,1fr);align-items:start;gap:22px}
+.practiceTitle,.listening{display:flex;align-items:center;gap:16px}
+.practiceTitle img{height:68px;width:68px;object-fit:cover;border-radius:50%;background:#dfebff}
+.practiceTitle .sub{margin-top:4px}
+.practiceStart .primary{min-height:48px}
+.practiceResults .link{font-size:.86rem}
+.scenarios{display:grid;gap:10px;font-size:.95rem;color:#374d6d;margin:13px 0 5px}
+.scenarios p{background:var(--pale);padding:11px 15px;border-radius:12px}
+.wrapButtons{display:flex;flex-wrap:wrap}
+.listening{justify-content:center;color:var(--blue);min-height:120px;background:var(--pale);border-radius:18px}
+.stars{border:0;margin:0;padding:0;min-width:0}.stars legend{font-weight:600;padding:0 0 12px}
+.stars>div{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.stars label{position:relative}
+.stars input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.stars span{display:block;text-align:center;padding:11px 0;border:1px solid var(--line);border-radius:9px;color:var(--link);font-weight:600}
+.stars input:checked+span{background:var(--blue);color:#fff}.stars input:focus-visible+span{outline:3px solid #679aff;outline-offset:1px}
+@media(max-width:850px){.practiceLayout{grid-template-columns:minmax(0,1fr);gap:15px}}
+@media(max-width:680px){
+ .accessRow{grid-template-columns:minmax(0,1fr) 16px;gap:9px;padding:15px}
+ .accessRow>svg{grid-column:2;grid-row:1/3}
+ .rightsTags{grid-column:1;justify-content:start}
+ .wrapButtons>.btn{flex:1}
+ .practiceResults .sectionhead{flex-wrap:wrap;gap:10px}
+ .practiceTitle img{width:55px;height:55px}
+}
