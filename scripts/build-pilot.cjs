@@ -30,6 +30,13 @@ function run(env, output) {
   const origins=JSON.parse(env.STOPFLOW_APP_ORIGINS||'[]');
   if(!Array.isArray(origins))throw new Error('PILOT_ORIGINS_REQUIRED');
   const result = build({...env,STOPFLOW_APP_ORIGINS:JSON.stringify([...new Set([...origins,publicOrigin])])}, output);
+  // Only release the reviewed, static assistant assets. No directory copy or credentials.
+  for (const asset of Object.keys(delivery.assets).filter(k=>k.startsWith('teo/'))) {
+    if (!/^teo\/(?:fonts\/)?[\w.-]+\.(?:mjs|css|webp|woff|txt)$/.test(asset)) throw Error('TEO_ASSET_INVALID');
+    const dest=path.join(result.directory,asset);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.copyFileSync(path.join(__dirname,'..',asset),dest,fs.constants.COPYFILE_EXCL);
+  }
   const config = fs.readFileSync(path.join(result.directory, 'stopflow-environment-config.js'), 'utf8');
   if (!config.includes(target) || config.includes('service_role') || config.includes('sb_secret_'))
     throw new Error('PILOT_PUBLIC_CONFIGURATION_DIFFERENT');
@@ -87,6 +94,15 @@ if (require.main === module) {
         const file=path.join(result.directory,'pilot-release.json'),release=JSON.parse(fs.readFileSync(file,'utf8'));
         const browserReport=fixture.report.tests?.[0]||fixture.report;release.ui_validation={resultat:fixture.report.resultat,navigateur:browserReport.navigateur,interaction:browserReport.interaction,backend:'RPC_SIMULES',rapport:'/pilot-touch/resultat.json'};
         fs.writeFileSync(file,JSON.stringify(release,null,2)+'\n');
+      }
+      if(process.env.VERCEL_ENV==='preview'){
+        // Signed read-only connectivity check. Never expose a call, ID or customer in the logs.
+        try{
+          const service=require('../lib/teo-journal.cjs');
+          const payload={source:'line',from:new Date(Date.now()-7*86400000).toISOString(),to:new Date().toISOString(),probe:true};
+          if(!service.enabled(process.env) || !(await service.provider(process.env,payload)).ok)throw Error('READ_CHECK');
+          console.log('TEO_SIGNED_PROVIDER_READ_OK');
+        }catch{ console.warn('TEO_SIGNED_PROVIDER_UNAVAILABLE'); }
       }
       console.log(JSON.stringify(result));
     } catch {console.error('PILOT_BUILD_REFUSED');process.exitCode=1;}

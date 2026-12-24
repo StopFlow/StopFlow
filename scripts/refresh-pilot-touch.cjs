@@ -7,6 +7,7 @@ files.push('stopflow-121-inventory-model.js','stopflow-121-inventory.js','stopfl
 files.push('stopflow-122-feedback-model.js','stopflow-122-feedback.js','stopflow-122-feedback.css','stopflow-060-ideas-wording.js');
 files.push('stopflow-123-clients.js','stopflow-123-clients.css');
 files.push('stopflow-051-iphone-fix.js','stopflow-052-mobile.js','stopflow-053-desktop.js','stopflow-080-admin-permissions-audit.js');
+files.push('stopflow-130-teo.js','teo/fonts/Inter_400Regular.woff','teo/fonts/Inter_700Bold.woff','teo/fonts/OFL.txt','teo/icons.mjs','teo/modele.mjs','teo/module.mjs','teo/police.css','teo/teo.css','teo/teo.webp');
 const assets=Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
 const manifest=path.join(root,'tools/pilot/touch-release.json');
 const {edition,r3_reference}=JSON.parse(fs.readFileSync(manifest,'utf8'));

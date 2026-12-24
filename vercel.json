@@ -88,6 +88,9 @@
   "buildCommand": "node scripts/build-pilot.cjs",
   "outputDirectory": ".stopflow-dist",
   "functions": {
+    "api/teo-journal.js": {
+      "maxDuration": 45
+    },
     "api/receipt-control-pdf.js": {
       "maxDuration": 60
     },

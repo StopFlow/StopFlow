@@ -17,6 +17,8 @@ async function verify(){
   const executable=path.join(browserEnv.PLAYWRIGHT_BROWSERS_PATH,'chromium-1248/chrome-linux64/chrome');
   const deps=spawnSync('ldd',[executable],{env:browserEnv,encoding:'utf8'});
   console.log('BROWSER_NATIVE_LIBRARIES '+JSON.stringify({unresolved:(deps.stdout||'').split('\n').filter(l=>l.includes('not found')).map(l=>l.trim()),uid:process.getuid?.(),package_manager:['dnf','yum','apt-get','rpm2cpio'].filter(n=>spawnSync('which',[n],{env:clean}).status===0)}));
+  run(process.execPath,[path.resolve(__dirname,'../tests/teo-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_PLAYWRIGHT_MODULE:'playwright-core',CHROMIUM_PATH:executable},65000);
+  console.log('TEO_JOURNAL_UI_CHECK_OK');
   run(process.execPath,[path.resolve(__dirname,'../tests/pilot-plan-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_PLAYWRIGHT_MODULE:'playwright-core',STOPFLOW_UI_OUTPUT:out,STOPFLOW_PLAN_ENGINES:'chromium',DEBUG:'pw:browser'},150000);
   const authOutput=path.join(out,'auth');
   run(process.execPath,[path.resolve(__dirname,'../tests/pilot-auth-startup-browser.cjs')],{...browserEnv,NODE_PATH:path.join(temp,'node_modules'),STOPFLOW_AUTH_DIRECTORY:path.resolve(__dirname,'../.stopflow-dist'),STOPFLOW_AUTH_OUTPUT:authOutput,STOPFLOW_AUTH_ENGINES:'chromium'},150000);
