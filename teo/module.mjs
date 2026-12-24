@@ -129,7 +129,7 @@ function show(name,body,wide='',caption=''){
  if(!panel.open)panel.showModal()
  $('.modalbody',panel).scrollTop=0
 }
-function hide(){detailSeq++;current=null;if(panel.open)panel.close();screen.classList.remove('opened');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})}
+function hide(){detailSeq++;current=null;if(panel.open)panel.close();panel.replaceChildren();screen.classList.remove('opened');if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true})}
 panel.addEventListener('cancel',e=>{e.preventDefault();hide()})
 panel.addEventListener('click',e=>{if(e.target===panel){const b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)hide()}})
 function wave(){

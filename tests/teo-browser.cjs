@@ -57,9 +57,10 @@ let supabaseClient={auth:{getSession:async()=>({data:{session:{user:{id:'local'}
   await click('booked');assert.equal(await p.locator('.callrow.item').count(),1);
   await click('detail');await p.locator('#memo').waitFor();
   await click('close');
+  assert.equal(await p.locator('#panel #memo').count(),0);
   assert.equal(await p.locator('.callrow.item').count(),0);
   await p.locator('[data-change="filter"]').selectOption('cancelled');
-  await p.locator('.cstatus .red').waitFor();
+  await p.locator('.callrow.item .cstatus .red').waitFor();
   assert.match(await p.locator('.callrow.item .cstatus').innerText(),/Annulée/);
   assert.match(await p.locator('.callrow.item .cstatus').innerText(),/Traité/);
   await check('annulation');
