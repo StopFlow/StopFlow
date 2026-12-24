@@ -42,9 +42,9 @@ test('note, concurrent et état refusé',async()=>{
  await assert.rejects(service.run(env,token,{...save,state:'cancelled'},conflict),returns(400))
  await assert.rejects(service.run(env,token,{...save,memo:'a'.repeat(601)},conflict),returns(400))
 })
-test('Bruxelles, minuit et fenêtres de 1, 7 et 30 jours',()=>{
- const rows=['2026-12-23T23:01Z','2026-12-23T22:59Z','2026-12-17T23:00Z','2026-12-17T22:59Z','2026-11-24T23:00Z','2026-11-24T22:59Z'].map(at=>M.normalize({at}))
- assert.deepEqual([1,7,30].map(n=>M.records(rows,'2026-12-24',n).length),[1,3,5])
+test('Bruxelles, minuit et fenêtres de 1, 7 et 14 jours',()=>{
+ const rows=['2026-12-23T23:01Z','2026-12-23T22:59Z','2026-12-17T23:00Z','2026-12-17T22:59Z','2026-12-10T23:00Z','2026-12-10T22:59Z'].map(at=>M.normalize({at}))
+ assert.deepEqual([1,7,14].map(n=>M.records(rows,'2026-12-24',n).length),[1,3,5])
  assert.equal(M.localTime('2026-07-14T22:05:00Z').time,'00:05')
 })
 test('inconnus exclus des moyennes, zéro réel inclus, suivi distinct du résultat',()=>{
@@ -65,4 +65,51 @@ test('essais locaux, fermeture et relais sans accès au journal',()=>{
  assert.equal(M.simulate(s,{...v,when:'2026-12-31'}).status,'closed')
  assert.equal(M.simulate(s,v).status,'booked')
  assert.ok(!('demos' in s))
+})
+
+test('les périodes respectent la limite Vapi, même quand les horloges changent',async()=>{
+ const dec=Date.parse('2026-12-24T12:15:00Z');
+ assert.equal(service.journalWindow(dec).from,'2026-12-10T23:00:00.000Z');
+ assert.equal(service.journalWindow(Date.parse('2026-07-14T08:00:00Z')).from,'2026-06-30T22:00:00.000Z');
+ assert.equal(service.journalWindow(Date.parse('2026-10-25T22:40:00Z')).clipped,true);
+ assert.equal(service.journalWindow(Date.parse('2026-03-29T21:59:59Z')).clipped,false);
+ assert.throws(()=>service.journalWindow(dec,'2026-11-18T21:00:00Z'),returns(400));
+ assert.throws(()=>service.journalWindow(dec,'2026-12-24T12:20:00Z'),returns(400));
+ const req=async(url,p)=>{
+  const payload=JSON.parse(p.body)
+  if(url.includes('supabase.co'))return Response.json({allowed:true})
+  const start=Date.parse(payload.from);
+  assert.ok(Date.now()-start<14*86400000&&start<Date.now()-12*86400000)
+  assert.equal(payload.source,'legacy')
+  return Response.json({rows:[]})
+ }
+ assert.deepEqual((await service.run(env,token,{...user,source:'legacy'},req)).rows,[])
+})
+test('un suivi ne masque pas une annulation, un rappel ou une création à rapprocher',async()=>{
+ let check={},callback=false
+ const req=async(url,p)=>{
+  if(url.includes('supabase.co'))return Response.json(JSON.parse(p.body).p_action==='access'?{allowed:true}:{[id]:check})
+  return Response.json({rows:[{id,source:'line',status:'booked',kind:'table',confirmed:true,callback,at:new Date().toISOString(),party:3}]})
+ }
+ const read=async()=> (await service.run(env,token,user,req)).rows[0]
+ const missing=await read()
+ assert.equal(missing.booked,false);assert.equal(missing.status,'todo')
+ assert.equal(M.matchesOutcome(missing,'reported'),true)
+ assert.equal(M.summary([missing]).reported,1)
+ check={booking:'confirmed',covers:3};callback=true
+ const live=await read();assert.equal(live.status,'todo');assert.equal(live.booked,true)
+ assert.equal(M.summary([live]).guests,3)
+ check={booking:'cancelled',state:'done'}
+ const cancelled=await read()
+ assert.ok(M.matchesOutcome(cancelled,'cancelled')&&M.matchesOutcome(cancelled,'done'))
+ assert.equal(M.matchesOutcome(cancelled,'booked'),false)
+ assert.equal(M.summary([cancelled]).booked,0)
+ const cleaned=M.listEntry({...cancelled,lines:['private'],phone:'private'})
+ assert.deepEqual(cleaned,cancelled)
+})
+test('durée moyenne à la seconde sans arrondir chaque ligne, coûts incomplets et zéro',()=>{
+ const r=M.summary([{secs:40.9,usd:.106},{secs:69.6,usd:.1545},{secs:null,usd:null}])
+ assert.equal(r.avg,55);assert.equal(r.talk,111);assert.equal(r.priced,2)
+ assert.equal(r.cost,.2605);assert.equal(M.duration(59.99),'01:00')
+ assert.equal(M.duration(null),'—')
 })

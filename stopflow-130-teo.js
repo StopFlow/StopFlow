@@ -36,7 +36,7 @@
     if(!res.ok)throw Object.assign(Error('journal'),{status:res.status});
     return res.json();
    };
-   const {mount}=await import('./teo/module.mjs?v=20261224-1');
+   const {mount}=await import('./teo/module.mjs?v=20261224-2');
    if(actor()!==user||signal.aborted)return leave();
    await mount({root,call,signal,leave,user});
   }catch{

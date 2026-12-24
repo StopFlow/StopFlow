@@ -1,11 +1,11 @@
-import * as M from './modele.mjs'
+import * as M from './modele.mjs?v=20261224-2'
 import {icon} from './icons.mjs'
 
 const {fr,clock,duration,motives,outcomes,colors}=M
-const sources={line:'Appels entrants',web:'Essais web de Téo',exercise:'Exercices V2.2',candidate:'Essais de la version candidate'}
+const sources={line:'Appels entrants',web:'Essais vocaux de Téo',exercise:'Exercices V2.2',candidate:'Essais de la version candidate',legacy:'Premiers essais de Charlotte'}
 const esc=v=>String(v??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
 const money=(n,u='€')=>Number.isFinite(n)?n.toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+u:'—'
-const usd=n=>money(n,'$')
+const usd=n=>Number.isFinite(n)?n.toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:4})+' $':'—'
 const num=n=>String(n).replace('.',',')
 const durationFr=s=>s==null?'—':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s'
 const opt=(v,sel,title)=>`<option value="${esc(v)}" ${v==sel?'selected':''}>${esc(title)}</option>`
@@ -27,7 +27,7 @@ function savedSettings(key){
 const message=e=>({401:'Ta session a expiré. Reconnecte-toi à StopFlow.',403:'L’accès au journal est réservé à l’administrateur de L’Union.',404:'Cet appel n’est plus disponible.',409:'Le suivi a changé depuis l’ouverture. Ferme la fiche et actualise le journal avant de réessayer.',429:'Trop de demandes. Réessaie dans un instant.'})[e.status]||'Journal indisponible. Vérifie la connexion puis réessaie.'
 export async function mount({root,call,signal,leave,user}){
  const style=document.createElement('link')
- style.rel='stylesheet';style.href=new URL('teo.css',import.meta.url).href
+ style.rel='stylesheet';style.href=new URL('teo.css?v=20261224-2',import.meta.url).href
  await new Promise((ok,fail)=>{style.onload=ok;style.onerror=fail;root.append(style)})
  if(signal.aborted)return
  const $=(s,node=root)=>node.querySelector(s), $$=(s,node=root)=>Array.from(node.querySelectorAll(s))
@@ -65,14 +65,19 @@ export async function mount({root,call,signal,leave,user}){
  let state=savedSettings(dataKey),local=true
  let {date:day,time:now}=M.localTime()
  let all=[],source='line',received=false,busy=false,partial=false,error='',synced='',detailSeq=0,current=null
+ let clippedFrom=null
  let page='home',period=7,filter='',kind='',search='',offset=0,lastFocus=null,toastTimer
- const periodLabels={1:'Aujourd’hui',7:'7 derniers jours',30:'30 derniers jours'}
+ const periodLabels={1:'Aujourd’hui',7:'7 derniers jours',14:'14 derniers jours'}
  const pages={home:['grid','Vue d’ensemble'],calls:['phone','Journal d’appels'],hours:['clock','Horaires'],rules:['rule','Consignes'],costs:['wallet','Coûts']}
  const panel=$('#panel'),view=$('#view')
  const getRows=()=>M.records(all,day,period)
  const notice=(msg)=>{clearTimeout(toastTimer);$('#toast').textContent=msg;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3600)}
  const persist=()=>{try{localStorage.setItem(dataKey,JSON.stringify(state));local=true}catch{local=false}}
- const statusBadge=key=>token(esc(outcomes[key]||'À vérifier'),({booked:'green',answered:'blue',todo:'amber',closed:'lilac',done:'slate',team:'blue',no:'slate',active:'green',ended:'blue',cancelled:'red'})[key]||'slate')
+ const statusBadge=key=>token(esc(outcomes[key]||'À vérifier'),({booked:'green',answered:'blue',todo:'amber',closed:'lilac',done:'slate',team:'blue',no:'slate',active:'green',ended:'blue',cancelled:'red',reported:'amber'})[key]||'slate')
+ const badges=c=>{
+   const separate=['cancelled','booked','reported'].includes(c.original)&&c.status!==c.original
+   return separate?statusBadge(c.original)+statusBadge(c.status):statusBadge(c.status)
+ }
  const refreshTime=()=>{const t=M.localTime();day=t.date;now=t.time}
  async function refresh(silent=false){
   if(busy||signal.aborted)return
@@ -80,16 +85,17 @@ export async function mount({root,call,signal,leave,user}){
   if(!silent)draw()
   try{
    const byId=new Map()
-   let cursor=null,more=false
+   let cursor=null,more=false,from=null
    for(let i=0;i<18;i++){
     const r=await call({action:'list',source,cursor})
     if(signal.aborted)return
-    for(const entry of r.rows)byId.set(entry.id,M.normalize(entry))
+    if(r.clippedFrom)from=r.clippedFrom
+    for(const entry of r.rows)byId.set(entry.id,M.normalize(M.listEntry(entry)))
     more=!!(r.partial||r.next)
     if(!r.next||r.next===cursor)break
     cursor=r.next
    }
-   partial=more;all=Array.from(byId.values());received=true;synced=M.localTime().time
+   clippedFrom=from;partial=more;all=Array.from(byId.values());received=true;synced=M.localTime().time
   }catch(e){
    error=message(e)
    if(e.status===401||e.status===403){all=[];received=false;hide()}
@@ -105,6 +111,7 @@ export async function mount({root,call,signal,leave,user}){
     <span class="sub">${source==='line'?'Ligne Vapi de Téo':'Essais séparés de la ligne'} · ${busy?'Actualisation…':synced?'Actualisé à '+clock(synced):'Bruxelles'}</span>
     <button class="link" data-action="refresh" ${busy?'disabled':''}>${icon('undo',16)}Actualiser</button></div>
     ${error?`<div class="notice warn" role="alert">${esc(error)}${received?' Dernières données chargées conservées à l’écran.':''}</div>`:''}
+    ${clippedFrom&&period===14?'<div class="notice warn">Historique partiel le '+fr(M.localTime(clippedFrom).date)+' avant '+clock(M.localTime(clippedFrom).time)+'.</div>':''}
     ${partial?'<div class="notice warn">Liste incomplète. Les chiffres portent uniquement sur les appels récupérés.</div>':''}`
  }
 const ico=(k,tone='blue')=>`<span class="icobox ${tone}">${icon(k,22)}</span>`
@@ -156,7 +163,7 @@ function statsBox(rows){
  const a=M.summary(rows)
  const stats=[
  ['calls','incoming','blue',source==='line'?'Appels reçus':'Essais',a.n,a.pending?a.pending+' à traiter':a.n?'Aucun en attente':'Sur la période'],
- ['booked','book','green','Réservations',a.booked,a.guests===null?'Couverts inconnus':a.guests+' couvert'+(a.guests===1?'':'s')],
+ ['booked','book','green',source==='line'?'Confirmées':'Réservations',a.booked,a.reported?a.reported+' à vérifier':a.guests===null?'Couverts inconnus':a.guests+' couvert'+(a.guests===1?'':'s')],
  ['duration','timer','lilac','Durée moyenne',duration(a.avg),a.timed?durationFr(a.talk)+' au total':'Durée inconnue'],
  ['costs','wallet','amber','Coût Vapi',usd(a.cost),a.priced&&a.priced===a.n?usd(a.mean)+' / appel':a.priced?a.priced+' sur '+a.n+' chiffrés':'Non chiffré']]
  return `<div class="stats">${stats.map(([id,ic,tone,title,value,extra])=>`<button class="card kpi" data-action="${id}"><span class="khead">${ico(ic,tone)}${title}</span><span class="krow"><strong>${value}</strong><span>${extra}</span></span></button>`).join('')}</div>`
@@ -178,7 +185,7 @@ function chart(rows) {
  </section>`
 }
 function table(rows,full=false) {
- if(!rows.length&&!getRows().length)return `<div class="empty">${ico('incoming')}<b>Aucun appel sur cette période</b><span>${period===30?'Change de source pour consulter les essais.':'Choisis une période plus longue pour consulter les appels précédents.'}</span>${period!==30?fab('period','Changer de période','cal'):''}</div>`
+ if(!rows.length&&!getRows().length)return `<div class="empty">${ico('incoming')}<b>Aucun appel sur cette période</b><span>${period===14?'Change de source pour consulter les essais.':'Choisis une période plus longue pour consulter les appels précédents.'}</span>${period!==14?fab('period','Changer de période','cal'):''}</div>`
  if(!rows.length)return `<div class="empty">${ico('search')}<b>Aucun appel trouvé</b><span>Essaie un autre nom ou retire un filtre.</span>${fab('clear','Effacer les filtres','')}</div>`
  const showDay=period!==1
  return `<div class="callslist ${full?'full':''} ${showDay?'withdate':''}">
@@ -188,7 +195,7 @@ function table(rows,full=false) {
  <span class="person">${avatar(c.name)}<span>${esc(c.name)}${full?`<small>${esc(c.caller)}</small>`:''}</span></span>
  <span class="cmotive">${motives[c.kind]}${full&&c.party?' · '+Number(c.party)+' pers.':''}</span>
  <span class="ctime cduration">${duration(c.secs)}</span>${full?`<span class="price">${usd(c.usd)}</span>`:''}
- <span class="cstatus">${statusBadge(c.status)}</span>${icon('more',17)}</button>`).join('')}</div>`
+ <span class="cstatus">${badges(c)}</span>${icon('more',17)}</button>`).join('')}</div>`
 }
 function overview(){
  const rows=getRows(),next=M.nextSlot(state,day,now)
@@ -232,7 +239,7 @@ function journal(){
 }
 function renderLog(){
  const norm=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s.]/g,'')
- const rows=getRows().filter(c=>(!kind||c.kind===kind)&&(!filter||(filter==='booked'?c.booked:c.status===filter))&&norm(c.name+c.caller+' '+c.memo).includes(norm(search)))
+ const rows=getRows().filter(c=>(!kind||c.kind===kind)&&M.matchesOutcome(c,filter)&&norm(c.name+c.caller+' '+c.memo).includes(norm(search)))
  if(offset>=rows.length)offset=0
  $('#list').innerHTML=table(rows.slice(offset,offset+9),true)+`<div class="pager"><span class="sub">${rows.length?`${offset+1} – ${Math.min(rows.length,offset+9)} sur ${rows.length}`:'0 résultat'}</span><button class="btn small" data-action="prev" ${!offset?'disabled':''}>Précédent</button><button class="btn small" data-action="next" ${offset+9>=rows.length?'disabled':''}>Suivant</button></div>`
 }
@@ -243,15 +250,17 @@ async function detail(id){
   const {rows}=await call({action:'detail',source,id})
   if(seq!==detailSeq||signal.aborted||!panel.open)return
   const c=M.normalize(rows[0]);current=c
-  all=all.map(row=>row.id===id?{...row,status:c.status,memo:c.memo,revision:c.revision}:row)
+  all=all.map(row=>row.id===id?M.listEntry(c):row)
+  draw()
   const contact=c.phone?`<details><summary>Voir le numéro</summary><b>${esc(c.phone)}</b></details>`:esc(c.caller||'Non communiqué')
   const b=c.bookingAt?M.localTime(c.bookingAt):null
-  const proof=c.original==='cancelled'?'Réservation annulée dans StopFlow':c.verified?'Réservation vérifiée dans StopFlow':c.booked?'Création confirmée pendant l’appel. Statut actuel à vérifier dans Réservations.':'Aucune confirmation vérifiable'
+  const proof=c.original==='cancelled'?'Réservation annulée dans StopFlow':c.verified?'Réservation vérifiée dans StopFlow':c.original==='reported'?'Création signalée par Vapi. Vérifie son état dans Réservations. Elle est exclue des confirmations tant que le lien manque.':c.booked?'Création confirmée dans cet exercice.':'Aucune confirmation vérifiable'
   const follow=c.status==='todo', done=c.status==='done'
-  show('Détail de l’appel',`<div class="contact">${avatar(c.name)}<div><h3>${esc(c.name)}</h3><div class="sub">${contact}</div></div>${statusBadge(c.status)}</div>
+  show('Détail de l’appel',`<div class="contact">${avatar(c.name)}<div><h3>${esc(c.name)}</h3><div class="sub">${contact}</div></div><span class="cstatus">${badges(c)}</span></div>
   <div class="info3"><div>Motif estimé<b>${motives[c.kind]}</b></div><div>Durée<b>${duration(c.secs)}</b></div><div>Coût Vapi<b>${usd(c.usd)}</b></div></div>
+  ${c.callback?'<div class="notice warn">Le client semble avoir demandé un rappel. Vérifie la conversation.</div>':''}
   <h3>Résumé de l’appel</h3><p class="explain">${esc(c.note||'Résumé indisponible pour cet appel.')}</p>
-  ${c.kind==='table'||c.booked||c.verified?`<div class="notice ${c.original==='cancelled'?'danger':''}">${icon('cal',19)}<span>${esc(proof)}${b?'<br>'+fr(b.date)+' à '+clock(b.time):''}${c.party?' · '+Number(c.party)+' pers.':''}</span></div>`:''}
+  ${c.kind==='table'||c.booked||c.verified||c.original==='reported'?`<div class="notice ${c.original==='cancelled'?'danger':''}">${icon('cal',19)}<span>${esc(proof)}${b?'<br>'+fr(b.date)+' à '+clock(b.time):''}${c.party?' · '+Number(c.party)+' pers.':''}</span></div>`:''}
   <label class="field"><span>Note de suivi interne</span><textarea rows="3" id="memo" maxlength="600" placeholder="Ex. Demande transmise à la salle">${esc(c.memo)}</textarea></label>
   ${c.changedAt?`<p class="sub">Suivi modifié le ${fr(M.localTime(c.changedAt).date)} à ${clock(M.localTime(c.changedAt).time)}</p>`:''}
   <div class="followActions">
@@ -356,7 +365,7 @@ function costsPage(){
  <h2>Coûts Vapi · ${periodLabels[period].toLowerCase()}</h2>
  <div class="total"><strong>${usd(a.cost)}</strong><span>${a.priced?'≈ '+money(a.cost*s.currency):'Aucun coût disponible'}</span></div>
  <div class="billing"><div>Appels chiffrés<b>${a.priced} sur ${a.n}</b></div><div>Durée connue<b>${a.timed?durationFr(a.talk):'—'}</b></div><div>Coût moyen par appel chiffré<b>${usd(a.mean)}</b></div><div>Coût de renvoi Orange<b>Non fourni</b></div></div>
- <p class="sub">Les montants en dollars proviennent de Vapi. Les appels sans coût disponible sont exclus de la moyenne. La conversion utilise le taux indicatif ci-dessous. Les frais externes de l’opérateur et les abonnements restent à vérifier.</p></section>
+ <p class="sub">Les montants en dollars proviennent de Vapi. ${source==='line'?'Seuls les appels entrants de la ligne sont inclus.':'Ces montants concernent le côté assistant des essais. Le coût du client simulé est exclu.'} Les appels sans coût disponible sont exclus de la moyenne. La conversion utilise le taux indicatif ci-dessous. Les frais externes de l’opérateur et les abonnements restent à vérifier.</p></section>
 <section class="card pad stack"><h2>Hypothèses du simulateur</h2>
  <div class="twofields">${field('Assistant ($/min)',number('rate',s.rate,0,10,0.0001))}${field('Téléphonie ($/min)',number('extra',s.extra??'',0,10,0.0001).replace('required','placeholder="Inconnu"'))}</div>
  <div class="twofields">${field('Renvoi Orange (€/min)',number('orange',s.orange??'',0,20,0.0001).replace('required','placeholder="Inconnu"'))}${field('Valeur de 1 $ en euros',number('currency',s.currency,0.01,10,0.0001))}</div>
@@ -426,7 +435,7 @@ function runSim(){
  <div class="bottom"><button class="btn" data-action="close">Fermer</button><button class="btn primary" data-action="sim">Nouvel essai</button></div></div>`,'simbox','Aucune action réelle')
 }
 function changePeriod(){
- show('Période affichée',`<div class="stack selection">${[1,7,30].map(n=>`<button class="choice ${period===n?'chosen':''}" data-action="setperiod" data-n="${n}">${ico('cal')}<span><b>${periodLabels[n]}</b><small>${n===1?fr(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fr(M.add(day,1-n))+' – '+fr(day)}</small></span>${period===n?icon('check'):''}</button>`).join('')}</div>`,'little')
+ show('Période affichée',`<div class="stack selection">${[1,7,14].map(n=>`<button class="choice ${period===n?'chosen':''}" data-action="setperiod" data-n="${n}">${ico('cal')}<span><b>${periodLabels[n]}</b><small>${n===1?fr(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'}):fr(M.add(day,1-n))+' – '+fr(day)}</small></span>${period===n?icon('check'):''}</button>`).join('')}<p class="sub">Vapi fournit 14 jours d’historique sur ce compte. La vue sur 30 jours est indisponible.</p></div>`,'little')
 }
 function doAction(b){
  const {action:a,id,key,n}=b.dataset
@@ -472,7 +481,7 @@ root.addEventListener('change',e=>{
  switch(el.dataset.change){
   case 'source':
    if(!busy&&Object.hasOwn(sources,el.value)){
-    source=el.value;all=[];partial=false;received=false;synced='';kind=filter=search='';offset=0;refresh()
+    source=el.value;all=[];clippedFrom=null;partial=false;received=false;synced='';kind=filter=search='';offset=0;refresh()
    }
    break
   case 'kind':kind=el.value;offset=0;renderLog();break

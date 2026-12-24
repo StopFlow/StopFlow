@@ -34,7 +34,7 @@ let supabaseClient={auth:{getSession:async()=>({data:{session:{user:{id:'local'}
      const q=r.request().postDataJSON();
      if(q.action==='save'){follow=q.state;memo=q.memo;revision++;return r.fulfill({json:{state:follow,memo,revision}})}
      const rows=[{id,name:'Client test',at:new Date(Date.now()-86400e3).toISOString(),kind:'group',secs:77,usd:0.23,status:follow,source:'line',caller:'••• •• 1234',memo,revision,note:'Demande de groupe <script>',lines:[['Client','Une table pour 22 ?']],party:22},
-      {id:id2,name:'Visiteur',at:new Date(Date.now()-86500e3).toISOString(),kind:'table',secs:53,usd:null,booked:true,status:'booked',source:'line',caller:'',party:4,memo:'',note:''}];
+      {id:id2,name:'Visiteur',at:new Date(Date.now()-86500e3).toISOString(),kind:'table',secs:53,usd:null,booked:q.action!=='detail',original:q.action==='detail'?'cancelled':'booked',status:q.action==='detail'?'done':'booked',source:'line',caller:'',party:4,memo:'',note:''}];
      return r.fulfill({json:{rows:q.source==='line'?rows.filter(x=>!q.id||x.id===q.id):[],partial:false,next:null}})
     }
     const f=path.join(root,file);
@@ -55,13 +55,21 @@ let supabaseClient={auth:{getSession:async()=>({data:{session:{user:{id:'local'}
   };
   await check('home');
   await click('booked');assert.equal(await p.locator('.callrow.item').count(),1);
+  await click('detail');await p.locator('#memo').waitFor();
+  await click('close');
+  assert.equal(await p.locator('.callrow.item').count(),0);
+  await p.locator('[data-change="filter"]').selectOption('cancelled');
+  await p.locator('.cstatus .red').waitFor();
+  assert.match(await p.locator('.callrow.item .cstatus').innerText(),/Annulée/);
+  assert.match(await p.locator('.callrow.item .cstatus').innerText(),/Traité/);
+  await check('annulation');
   await click('clear');await p.locator('#search').fill('1234');assert.equal(await p.locator('.callrow.item').count(),1);
   await check('journal');await click('detail');await p.locator('#memo').fill('Transmis en salle');
   await check('fiche');await click('resolve');
   await p.locator('#panel').waitFor({state:'hidden'});assert.equal(follow,'done');assert.ok(memo);
   await click('detail');await click('resolve');await p.locator('#panel').waitFor({state:'hidden'});assert.equal(follow,'todo');
   await click('period');await p.locator('[data-n="1"]').click();await p.locator('.empty').waitFor();
-  await click('period');await p.locator('[data-n="30"]').click();
+  await click('period');await p.locator('[data-n="14"]').click();
   await click('costs');await check('couts');assert.doesNotMatch(await p.locator('#costForm').innerText(),/NaN|Infinity|undefined/);
   await click('hours');await check('horaires');await click('rules');await check('regles');
   const before=reads;

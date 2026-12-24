@@ -99,7 +99,8 @@ if (require.main === module) {
         // Signed read-only connectivity check. Never expose a call, ID or customer in the logs.
         try{
           const service=require('../lib/teo-journal.cjs');
-          const payload={source:'line',from:new Date(Date.now()-7*86400000).toISOString(),to:new Date().toISOString(),probe:true};
+          const {from,to}=service.journalWindow();
+          const payload={source:'line',from,to,probe:true};
           if(!service.enabled(process.env) || !(await service.provider(process.env,payload)).ok)throw Error('READ_CHECK');
           console.log('TEO_SIGNED_PROVIDER_READ_OK');
         }catch{ console.warn('TEO_SIGNED_PROVIDER_UNAVAILABLE'); }

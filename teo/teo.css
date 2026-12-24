@@ -342,3 +342,9 @@ dialog.little{width:min(420px,94vw)}
  .titlebar h1{font-size:1.55rem}
  .sourceRow .link{font-size:.8rem}
 }
+
+/* Keep the reservation result visible alongside the follow-up. */
+.cstatus{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.drawer .contact .cstatus{margin-left:auto;align-items:flex-end}
+.cstatus .token{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:680px){.callrow .cstatus{align-items:flex-end}.callrow .cstatus .token{font-size:.72rem}}

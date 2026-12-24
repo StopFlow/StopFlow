@@ -14,13 +14,13 @@ const defaults=()=>({
   rate:0.14, extra:null, orange:null, currency:0.92,
 })
 const motives={table:'Réservation',info:'Renseignement',group:'Groupe',change:'Modification',other:'À préciser'}
-const outcomes={booked:'Confirmée',cancelled:'Annulée',ended:'Terminé',active:'En cours',answered:'Renseigné',todo:'À traiter',closed:'Autre date proposée',done:'Traité',team:'Pris par l’équipe',no:'Sans suite'}
+const outcomes={booked:'Confirmée',cancelled:'Annulée',reported:'À vérifier',ended:'Terminé',active:'En cours',answered:'Renseigné',todo:'À traiter',closed:'Autre date proposée',done:'Traité',team:'Pris par l’équipe',no:'Sans suite'}
 const colors={table:'#2564e9',info:'#19b99c',group:'#ffab42',change:'#9266e6',other:'#9baac0'}
 const add=(d,delta)=>{let t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+delta);return t.toISOString().slice(0,10)}
 const weekday=d=>new Date(d+'T12:00:00Z').getUTCDay()
 const fr=(d,fmt={day:'numeric',month:'long'})=>new Date(d+'T12:00:00Z').toLocaleDateString('fr-FR',{...fmt,timeZone:'UTC'})
 const clock=t=>t.replace(':',' h ')
-const duration=seconds=>seconds==null?"—":String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
+const duration=seconds=>seconds==null?'—':String(Math.floor(Math.round(seconds)/60)).padStart(2,'0')+':'+String(Math.round(seconds)%60).padStart(2,'0')
 function route(s,date,time,missed=false) {
   const holiday=s.closed.includes(date), onDuty=s.days.includes(weekday(date))
   const shift=onDuty&&((time>=s.from1&&time<s.to1)||(time>=s.from2&&time<s.to2))
@@ -87,15 +87,23 @@ function records(calls,day,period) {
 }
 function summary(rows) {
  const durations=rows.filter(c=>Number.isFinite(c.secs)), priced=rows.filter(c=>Number.isFinite(c.usd))
- const talk=durations.reduce((n,c)=>n+c.secs,0),cost=priced.reduce((n,c)=>n+c.usd,0)
+ const rawTalk=durations.reduce((n,c)=>n+c.secs,0),cost=priced.reduce((n,c)=>n+c.usd,0)
  const booked=rows.filter(c=>c.booked)
- return {n:rows.length,pending:rows.filter(c=>c.status==='todo').length,talk,
-  timed:durations.length,avg:durations.length?Math.round(talk/durations.length):null,
+ return {n:rows.length,pending:rows.filter(c=>c.status==='todo').length,talk:Math.round(rawTalk),reported:rows.filter(c=>c.original==='reported').length,
+  timed:durations.length,avg:durations.length?Math.round(rawTalk/durations.length):null,
   priced:priced.length,cost:priced.length?cost:null,mean:priced.length?cost/priced.length:null,
   booked:booked.length,guests:booked.every(x=>Number.isInteger(x.party))?booked.reduce((n,x)=>n+x.party,0):null}
 }
+function matchesOutcome(c,filter){
+ if(!filter)return true
+ if(filter==='booked')return c.booked
+ if(filter==='cancelled'||filter==='reported')return c.original===filter
+ return c.status===filter
+}
+// Never keep phone numbers and transcripts from a detail view in the list.
+function listEntry({phone,lines,...entry}){return entry}
 function normalize(row){
  const {date,time}=localTime(row.at)
  return {...row,date,time,name:row.name||(row.source!=='line'?'Essai en ligne':row.caller?'Appelant '+row.caller.slice(-4):'Numéro masqué')}
 }
-export {defaults,add,weekday,fr,clock,duration,route,slots,nextSlot,nextOpen,simulate,motives,outcomes,colors,records,summary,normalize,localTime}
+export {matchesOutcome,listEntry,defaults,add,weekday,fr,clock,duration,route,slots,nextSlot,nextOpen,simulate,motives,outcomes,colors,records,summary,normalize,localTime}
