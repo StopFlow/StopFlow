@@ -182,9 +182,12 @@
     const btn=event.target.closest('button[data-home-go]'),s=state;
     if(!btn||!s||!shown()||actor()!==s.user)return;
     let go=btn.dataset.homeGo;
-    if(go==='home'||go==='modules'){
-      const dest=go==='home'?shown():shown().querySelector('.sf70-home-intro');
-      dest?.scrollIntoView({block:'start'});if(go==='modules')dest?.focus({preventScroll:true});return;
+    if(go==='home'){
+      shown().scrollTop=0;return;
+    }
+    if(go==='modules'){
+      const dest=shown().querySelector('.sf70-home-intro');
+      dest?.scrollIntoView({block:'start'});dest?.focus({preventScroll:true});return;
     }
     if(go==='retry')return renew();
     if(go==='teo')return window.stopflowTeo?.open();
@@ -250,7 +253,9 @@
     const teo=Boolean(home.querySelector('[data-sf70-card="assistant-telephone"]'));
     const offline=navigator.onLine===false;
     const key=JSON.stringify([user,est,day,director,temp,offline]);
+    const entering=!document.body.classList.contains('sf131-on');
     document.body.classList.add('sf131-on');
+    if(entering)home.scrollTop=0;
     if(state?.key===key){
       state.teo=teo;
       if(state.journal!==journal()){

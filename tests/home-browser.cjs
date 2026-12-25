@@ -113,7 +113,18 @@ async function exercise(browser,profile){
     await go('modules');
     await wait(400);
     assert(await page.locator('#sf70Home .sf70-card-grid').evaluate(n=>n.getBoundingClientRect().top<innerHeight-100));
+    const headerClear=()=>page.evaluate(()=>{
+      const bar=document.querySelector('#sfPilotToolbar').getBoundingClientRect();
+      const title=document.querySelector('#sf70Home .sf131-top').getBoundingClientRect();
+      return title.top>=bar.bottom-1&&title.bottom<innerHeight;
+    });
     await go('home');await wait(300);
+    assert(await headerClear(),'Le titre du service doit rester sous la barre après un défilement');
+    await go('modules');await wait(400);
+    await page.locator('#sf70Home [data-sf70-card="zone:'+dep+'"]').tap();
+    await page.waitForSelector('#sf70ZonePage:not(.hidden)');
+    await back();await wait(350);
+    assert(await headerClear(),'Le titre du service doit rester visible au retour du menu');
     if(canView){
       assert.equal(await total(),'48');
       await go('soir');await go('new');

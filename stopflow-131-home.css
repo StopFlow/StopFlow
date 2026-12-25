@@ -178,7 +178,6 @@ body.sf131-on #sf70Home button:focus-visible{outline:3px solid #1971ff;outline-o
   body.sf131-on #sfPilotToolbar .sf131-profile .sf131-icon{width:30px;height:30px}
   body.sf131-on #sfPilotToolbar .sf131-profile small{display:block!important;font-size:11px;color:var(--muted131);font-weight:500;margin-top:3px}
   body.sf131-on #sfPilotToolbar [data-pilot-tools]{gap:3px}
-  body.sf131-on #sf70Home:not(.hidden){padding-bottom:calc(105px + env(safe-area-inset-bottom,0px));scroll-margin-top:68px}
   #sf70Home .sf131-top{gap:4px;justify-content:space-between;margin:10px 0}
   #sf70Home .sf131-top h1{font-size:clamp(16px,4.6vw,21px);flex:1}
   #sf70Home .sf131-shifts{padding:3px}
@@ -285,10 +284,17 @@ body.sf131-on #sf70Home .sf101-establishment strong{margin:0}
   #sf70Home .sf131-shifts button{padding:0 6px}
 }
 @media(max-width:700px){
+  /* Only the dashboard scrolls between the toolbar and the bottom navigation.
+     The menu we just left may have its own scroll offset. */
   body.sf101-harmony.sf131-on #app>main.main{
     height:calc(100dvh - 69px - env(safe-area-inset-bottom,0px));
     max-height:calc(100dvh - 69px - env(safe-area-inset-bottom,0px))!important;
-    overflow-y:auto!important;overflow-anchor:none;scroll-padding-top:calc(66px + env(safe-area-inset-top,0px));
+    display:flex;flex-direction:column;overflow:hidden!important;overflow-anchor:none;
   }
-  body.sf131-on #sf70Home:not(.hidden){padding-bottom:24px;flex-shrink:0}
+  body.sf101-harmony.sf131-on #sfPilotToolbar{flex:none}
+  body.sf131-on #sf70Home:not(.hidden){
+    box-sizing:border-box;flex:1 1 0;min-height:0;width:100%;padding:0 var(--pad131) 24px;
+    overflow-y:auto;overflow-anchor:none;scroll-margin-top:0;
+  }
+  body.sf131-on #sf70Home :is(.sf131-top,.sf131-hero,.sf131-panel,.sf101-quick,.sf70-home-intro,.sf70-card-grid,.sf70-home-banner,.sf70-hidden-panel){flex-shrink:0}
 }
