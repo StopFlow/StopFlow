@@ -29,7 +29,7 @@ const message=e=>({401:'Ta session a expiré. Reconnecte-toi à StopFlow.',403:'
 export async function mount({root,call,signal,leave,user,rights:P}){
  if(!P?.journal&&!P?.training)return leave()
  const style=document.createElement('link')
- style.rel='stylesheet';style.href=new URL('teo.css?v=20261225-ux2',import.meta.url).href
+ style.rel='stylesheet';style.href=new URL('teo.css?v=20261225-tools5',import.meta.url).href
  await new Promise((ok,fail)=>{style.onload=ok;style.onerror=fail;root.append(style)})
  if(signal.aborted)return
  const $=(s,node=root)=>node.querySelector(s), $$=(s,node=root)=>Array.from(node.querySelectorAll(s))
@@ -44,6 +44,7 @@ export async function mount({root,call,signal,leave,user,rights:P}){
       <button class="demo" data-action="leave">‹ Retour<span class="desktop">à StopFlow</span></button>
       ${P.owner?'<button class="demo" data-action="access"><span data-ico="shield"></span>Accès</button>':''}
       <button ${P.journal?'':'hidden'} id="bell" class="bell iconbtn" data-action="tasks" aria-label="Appels à traiter"></button>
+      <slot name="feedback"></slot>
     </div>
   </div>
 </header>

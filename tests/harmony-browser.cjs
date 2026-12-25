@@ -100,6 +100,24 @@ async function checkInstalledHome(page, context) {
               return icon.bottom<=name.top+1 || icon.right<=name.left+1;
             });
         }), 'MENU_COLLISION '+label);
+        if(width===402 && zone==='general'){
+          const codes=page.locator('#sf70ZonePage [data-sf70-card=installation]');
+          await codes.scrollIntoViewIfNeeded();
+          await settled();
+          await page.waitForFunction(()=>Date.now()-(window.stopflow070MobileCardTouch?.state?.recentScrollAt||0)>250);
+          await codes.tap();
+          const qr=page.locator('dialog.sf125QR[open]');
+          await qr.locator('[data-fb-bug]').waitFor({state:'visible'});
+          assert(await qr.evaluate(d=>{
+            const bug=d.querySelector('[data-fb-bug]'),r=bug.getBoundingClientRect();
+            const p=d.querySelector('p').getBoundingClientRect();
+            return r.width>=44 && r.height>=44 && r.bottom<=p.top+1 &&
+              d.querySelector('h2').getBoundingClientRect().right<=r.left &&
+              bug.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+          }),'QR_BUTTON_OBSCURED');
+          await qr.locator('[data-q=close]').tap();
+          await qr.waitFor({state:'detached'});
+        }
         if(width===390 && zone==='general'){
           const team=page.locator('#sf70ZonePage [data-sf70-card=users]');
           await team.scrollIntoViewIfNeeded();

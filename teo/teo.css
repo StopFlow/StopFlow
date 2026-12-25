@@ -407,3 +407,9 @@ dialog.little{width:min(420px,94vw)}
 #screen .savebar{flex-wrap:wrap}
 #screen .savebar .btn{min-width:0;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
 @media(max-width:480px){#screen .savebar .btn{flex:1 0 100%}}
+
+/* Distinguer la cloche et le signalement, même si le bandeau change de largeur. */
+.headrow .account{flex:none}
+@media(max-width:820px){.headrow .town{display:none}}
+@media(max-width:710px){.headrow .business,.headrow .demo .desktop,.headrow .demo [data-ico]{display:none}}
+@media(max-width:355px){.headrow .sfbrand svg{display:none}}

@@ -156,3 +156,17 @@ body.sf101-harmony #sf93Service .sf94-add-menu{flex-wrap:wrap}
   body.sf101-harmony #sf93Service .sf94-editor .sf94-workspace{position:relative}
   body.sf101-harmony #sf93Service .sf94-editor .sf94-properties{top:0;max-height:none;overflow-y:auto}
 }
+
+/* Le signalement appartient à la fenêtre au premier plan, même lorsque
+   le bandeau de la page précédente a défilé hors de l’écran. */
+#sfTeo [slot=feedback].sf122-over-dialog{position:static!important;margin:0}
+dialog.sfPilotDialog>h2{max-width:calc(100% - 48px);min-height:36px;line-height:1.25;overflow-wrap:anywhere}
+dialog.sfPilotDialog>.sf122-over-dialog{
+  position:absolute!important;top:10px!important;right:10px!important;left:auto!important
+}
+#sf73MobileActionSheet:not(.open)>.sf122-over-dialog{display:none!important}
+#sf73MobileActionSheet.open>.sf122-over-dialog{
+  position:absolute!important;top:26px!important;right:68px!important;left:auto!important
+}
+#sf73MobileActionSheet .sf73-mobile-sheet-head>div{min-width:0;padding-right:52px;overflow-wrap:anywhere}
+#sf73MobileActionSheet .sf73-mobile-sheet-close{flex:none}
