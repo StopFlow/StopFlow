@@ -65,6 +65,59 @@ async function run(browser) {
     assert.equal(await box(read).isChecked(),expected.includes(read));
     assert.equal(await box(manage).isChecked(),expected.includes(manage));
   }
+  // Les huit commandes sont locales au formulaire et ne changent jamais le rôle.
+  await load([inventory,alias]);
+  const groups=form.locator('.sfPilotPermissionGrid section');
+  assert.equal(await groups.count(),8);
+  const cuisine=groups.nth(0),booking=groups.nth(7);
+  const master=section=>section.locator('[data-pilot-all]');
+  const checkState=async(section,n,total)=>{
+    const actual=await master(section).evaluate(el=>[el.checked,el.indeterminate]);
+    assert.deepEqual(actual,[n===total,n>0&&n<total]);
+    assert.equal(await section.locator('[data-pilot-count]').innerText(),n+' / '+total);
+  };
+  await checkState(cuisine,1,9);
+  await checkState(booking,2,6);
+  for(let i=1;i<7;i++){
+    const section=groups.nth(i),n=await section.locator('[data-pilot-permission]').count();
+    await master(section).tap();
+    await checkState(section,n,n);
+    await checkState(cuisine,1,9);
+    assert.equal(await form.locator('[data-pilot-permission]:checked').count(),n+1);
+    await master(section).tap();
+    await checkState(section,0,n);
+  }
+  await master(cuisine).tap();
+  await checkState(cuisine,9,9);
+  await box('lunchs.view').uncheck();
+  assert.equal(await box('lunchs.manage').isChecked(),false);
+  await checkState(cuisine,7,9);
+  await box('lunchs.manage').check();
+  await checkState(cuisine,9,9);
+  await box(manage).uncheck();
+  await checkState(cuisine,8,9);
+  await master(booking).tap();
+  await checkState(booking,6,6);
+  await booking.locator('[data-pilot-reservation=can_view]').uncheck();
+  await checkState(booking,0,6);
+  await booking.locator('[data-pilot-reservation=can_manage_bookings]').check();
+  await checkState(booking,3,6);
+  await master(booking).tap();
+  await checkState(booking,6,6);
+  assert.equal(await page.evaluate(()=>window.calls),0);
+  assert.equal(await form.locator('select').inputValue(),'employe');
+  await form.locator('button[type="submit"]').tap();
+  await page.locator('#sfPilotReview[data-version="2"]').waitFor();
+  await checkState(cuisine,8,9);
+  await checkState(booking,6,6);
+  assert.equal(await box(manage).isChecked(),false);
+  assert.equal(await form.locator('[data-pilot-permission]:checked').count(),8);
+  assert.equal(await page.evaluate(()=>row.permissions.every(x=>x.scope==='cuisine')),true);
+  await load([alias]);
+  await master(cuisine).tap();
+  await master(cuisine).tap();
+  await checkState(cuisine,0,9);
+  await save([]);
   for(const role of ['employe','responsable']){
     await load([inventory,alias,read],role);
     await box(history).check();
@@ -93,11 +146,12 @@ async function run(browser) {
   assert.match(await page.locator('#sfPilotTeamStatus').textContent(),/non confirmé/);
   assert.equal(await form.locator('button[type="submit"]').isDisabled(),true);
   assert.equal(await box(read).isChecked(),true);
+  assert.equal(await master(cuisine).isDisabled(),true);
   assert.deepEqual(errors,[]);
   const calls=await page.evaluate(()=>window.calls);
-  assert.equal(calls,12);
+  assert.equal(calls,14);
   return {resultat:'PASS',donnees:'FICTIVES',navigateur:'Chromium',decisions_simulees:calls,
-    controles:['historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
+    controles:['huit modules indépendants','sélection partielle','dépendances','relecture des exceptions','historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chromium',headless:true});

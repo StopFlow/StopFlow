@@ -104,7 +104,7 @@
   const load=()=>{
     if(document.querySelector('script[data-stopflow-070-card-personalization-ux-fix="0.7.0"]'))return;
     const script=document.createElement("script");
-    script.src="stopflow-070-card-personalization-ux-fix.js?v=20261222-froid1";
+    script.src="stopflow-070-card-personalization-ux-fix.js?v=20261225-ux2";
     script.async=false;
     script.dataset.stopflow070CardPersonalizationUxFix="0.7.0";
     document.head.appendChild(script);

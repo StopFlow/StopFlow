@@ -29,7 +29,7 @@ const message=e=>({401:'Ta session a expiré. Reconnecte-toi à StopFlow.',403:'
 export async function mount({root,call,signal,leave,user,rights:P}){
  if(!P?.journal&&!P?.training)return leave()
  const style=document.createElement('link')
- style.rel='stylesheet';style.href=new URL('teo.css?v=20261224-3',import.meta.url).href
+ style.rel='stylesheet';style.href=new URL('teo.css?v=20261225-ux2',import.meta.url).href
  await new Promise((ok,fail)=>{style.onload=ok;style.onerror=fail;root.append(style)})
  if(signal.aborted)return
  const $=(s,node=root)=>node.querySelector(s), $$=(s,node=root)=>Array.from(node.querySelectorAll(s))

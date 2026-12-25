@@ -175,6 +175,7 @@
     document.documentElement.dataset.sf73GenericTapOwner='1';
 
     window.addEventListener('pointerdown',event=>{
+      state.suppress=null;
       if(!isMobile()||event.pointerType==='mouse'||(event.button!=null&&event.button!==0))return;
       const action=genericAction(event.target);
       if(!action)return;
@@ -199,13 +200,12 @@
       event.stopImmediatePropagation();
       const action=genericAction(event.target);
       const tap=!gesture.moved&&action===gesture.action&&Date.now()-gesture.startedAt<1500;
-      if(!tap)return;
-      event.preventDefault();
-      state.synthetic=gesture.action;
-      state.suppress=gesture.action;
-      state.suppressUntil=Date.now()+1100;
-      gesture.action.click();
-      state.synthetic=null;
+      // Ne pas remplacer le DOM avant le clic natif. Un geste annulé reste sans effet.
+      if(!tap){
+        state.suppress=gesture.action;
+        state.suppressUntil=Date.now()+1100;
+        event.preventDefault();
+      }
     },true);
 
     window.addEventListener('pointercancel',event=>{
@@ -219,7 +219,7 @@
       const action=genericAction(event.target);
       if(!action)return;
       if(state.synthetic===action)return;
-      if(state.suppress===action&&Date.now()<state.suppressUntil){
+      if(event.detail>0&&state.suppress===action&&Date.now()<state.suppressUntil){
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation();

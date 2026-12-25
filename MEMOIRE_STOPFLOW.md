@@ -27,6 +27,12 @@
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
 
+#### Ergonomie et sélection des droits · 25 décembre 2026
+
+- [Relevé et contrôles](docs/pilot/ergonomie-20261225.md) du bandeau, des gestes, du parcours Réservations, des fiches et des formulaires. Vérifications locales sur Chromium et WebKit avec données fictives. Garder la validation sur iPhone physique comme point ouvert.
+- Dans **Général → Équipe**, chaque bloc dispose de **Tout le module** et d’un compteur. Une sélection partielle se complète en un appui. Un bloc coché se vide en un appui. Cuisine et Gestion — Cuisine restent deux blocs indépendants, comme pour les autres départements. Les droits ne sont envoyés qu’avec l’action d’enregistrement existante. Les choix dépendants suivent les droits de lecture nécessaires. Pas de modification de rôle, de schéma ni de droits réels lors des essais.
+- La navigation des cartes utilise le clic natif après contrôle du geste. Conserver un seul calcul des marges système. Le pied du plan s’adapte à la largeur du panneau. Les ressources et leurs chargeurs utilisent la version 20261225-ux2. En cas de retour arrière, restaurer ensemble code, styles, chargeurs, index, tests et manifeste. La révision précédente de référence est `7ad09ee`.
+
 #### Accueil du service · 25 décembre 2026
 
 - Sur ordinateur, tablette et GSM, le carnet du jour suit l’heure de Bruxelles. Le service du soir commence à 16 h 30. On peut basculer entre Midi et Soir et ouvrir le plan, une arrivée ou le formulaire de réservation avec les droits du compte.

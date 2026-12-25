@@ -6,7 +6,7 @@
   const TOUCH_MOVE_THRESHOLD=4;
   const SCROLL_THRESHOLD=1;
   const RECENT_SCROLL_GUARD=220;
-  const state={gesture:null,suppressCard:null,suppressUntil:0,recentScrollAt:0};
+  const state={gesture:null,pending:null,recentScrollAt:0};
   window.stopflow070MobileCardTouch={active:true,state};
 
   const isMobile=()=>window.matchMedia?.('(max-width: 950px)').matches===true;
@@ -15,37 +15,13 @@
     return event.target.closest?.('.sf70-action-card[data-sf70-card]')||null;
   }
 
-  function activate(card,event){
-    if(!card||card.closest('.sf70-personalizing'))return false;
-    const key=card.dataset.sf70Card||'';
-
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-    event?.stopImmediatePropagation?.();
-
-    if(key==='temperatures.use'&&typeof window.stopflow070TemperatureV3?.open==='function'){
-      window.stopflow070TemperatureV3.open();
-      return true;
-    }
-
-    if(typeof card.onclick==='function'){
-      card.onclick.call(card,event||new Event('click'));
-      return true;
-    }
-    return false;
-  }
-
-  function rememberSyntheticClick(card){
-    state.suppressCard=card;
-    state.suppressUntil=Date.now()+1100;
-  }
-
   function cancelGestureForScroll(){
     state.recentScrollAt=Date.now();
     if(state.gesture)state.gesture.moved=true;
   }
 
-  document.addEventListener('pointerdown',event=>{
+  window.addEventListener('pointerdown',event=>{
+    state.pending=null;
     if(!isMobile()||(event.button!=null&&event.button!==0))return;
     const card=cardFromEvent(event);
     if(!card||card.closest('.sf70-personalizing'))return;
@@ -94,26 +70,26 @@
     const sameCard=gesture.card===cardFromEvent(event)||gesture.card.contains(event.target);
     const isTap=!gesture.moved&&!fingerMoved&&!pageMoved&&!recentScroll&&sameCard&&Date.now()-gesture.startedAt<1000;
 
-    rememberSyntheticClick(gesture.card);
-    if(isTap)activate(gesture.card,event);
+    state.pending={card:gesture.card,ok:isTap,until:Date.now()+1000};
   },true);
 
   document.addEventListener('pointercancel',event=>{
     const gesture=state.gesture;
     if(!gesture||gesture.pointerId!==event.pointerId)return;
-    rememberSyntheticClick(gesture.card);
+    state.pending={ok:false,until:Date.now()+1000};
     state.gesture=null;
   },true);
 
   document.addEventListener('scroll',cancelGestureForScroll,true);
 
-  /* Sur le mobile 0.7.0, seul pointerup peut ouvrir une carte. Le click Safari est toujours absorbé. */
-  document.addEventListener('click',event=>{
-    if(!isMobile())return;
-    const card=cardFromEvent(event);
-    if(!card||card.closest('.sf70-personalizing'))return;
+  // Laisser le clic natif choisir la destination une seule fois, y compris pour
+  // les vues déléguées (Équipe, températures) et la navigation au clavier.
+  window.addEventListener('click',event=>{
+    const tap=state.pending;
+    if(!tap||!event.isTrusted||event.detail===0||Date.now()>tap.until)return;
+    state.pending=null;
+    if(tap.ok&&tap.card===cardFromEvent(event))return;
     event.preventDefault();
-    event.stopPropagation();
     event.stopImmediatePropagation();
   },true);
 })();

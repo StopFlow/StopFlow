@@ -121,7 +121,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-073-mobile-responsive-standard="0.7.3"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-073-mobile-responsive-standard.js?v=0730';
+  script.src='stopflow-073-mobile-responsive-standard.js?v=20261225-ux2';
   script.async=false;
   script.dataset.stopflow073MobileResponsiveStandard='0.7.3';
   document.head.appendChild(script);

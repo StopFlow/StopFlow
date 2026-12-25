@@ -399,3 +399,11 @@ dialog.little{width:min(420px,94vw)}
  .practiceResults .sectionhead{flex-wrap:wrap;gap:10px}
  .practiceTitle img{width:55px;height:55px}
 }
+
+/* Zones d’appui des commandes dans le composant isolé. */
+#screen :is(button,select,.demo,.link,.iconbtn),.sfbar button{min-height:44px;min-width:44px}
+@media(pointer:coarse){#screen :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:16px}}
+#screen .range input{height:44px}
+#screen .savebar{flex-wrap:wrap}
+#screen .savebar .btn{min-width:0;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:480px){#screen .savebar .btn{flex:1 0 100%}}

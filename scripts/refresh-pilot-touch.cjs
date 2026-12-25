@@ -10,6 +10,7 @@ files.push('stopflow-051-iphone-fix.js','stopflow-052-mobile.js','stopflow-053-d
 files.push('stopflow-125-checklists.js','stopflow-125-service.css','stopflow-126-service-layout.js','stopflow-126-service-layout.css','stopflow-127-plan-camera.js','stopflow-128-service-sync.js','stopflow-080-temperature-equipment-ux.js','stopflow-070-temperature-v3-mobile-keypad.js','stopflow-080-runtime-bridge.js','stopflow-070-preview-label.js','stopflow-070-temperature-v3-visibility.js','stopflow-129-workspaces.js','stopflow-129-workspaces.css');
 files.push('stopflow-130-teo.js','teo/fonts/Inter_400Regular.woff','teo/fonts/Inter_700Bold.woff','teo/fonts/OFL.txt','teo/icons.mjs','teo/modele.mjs','teo/module.mjs','teo/police.css','teo/teo.css','teo/teo.webp','teo/pcm.mjs','teo/station.mjs','teo/voice.mjs');
 files.push('stopflow-131-home-model.js','stopflow-131-home.js','stopflow-131-home.css');
+files.push('stopflow-070-mobile-card-touch.js','stopflow-073-mobile-responsive-standard.js','stopflow-073-mobile-actions.js','stopflow-132-responsive.css');
 const assets=Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
 const manifest=path.join(root,'tools/pilot/touch-release.json');
 const {edition,r3_reference}=JSON.parse(fs.readFileSync(manifest,'utf8'));

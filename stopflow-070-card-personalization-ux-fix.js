@@ -135,7 +135,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-mobile-card-touch="0.7.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-070-mobile-card-touch.js?v=0704';
+  script.src='stopflow-070-mobile-card-touch.js?v=20261225-ux2';
   script.async=false;
   script.dataset.stopflow070MobileCardTouch='0.7.0';
   document.head.appendChild(script);
@@ -165,7 +165,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-preview-label="0.7.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-070-preview-label.js?v=20261222-froid1';
+  script.src='stopflow-070-preview-label.js?v=20261225-ux2';
   script.async=false;
   script.dataset.stopflow070PreviewLabel='0.7.0';
   document.head.appendChild(script);
@@ -185,7 +185,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-073-mobile-actions="0.7.3"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-073-mobile-actions.js?v=0733';
+  script.src='stopflow-073-mobile-actions.js?v=20261225-ux2';
   script.async=false;
   script.dataset.stopflow073MobileActions='0.7.3';
   document.head.appendChild(script);

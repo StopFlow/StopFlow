@@ -21,7 +21,11 @@ try {
   assert.equal(release.pilot_commit, env.STOPFLOW_PILOT_COMMIT);
   assert.equal(release.project_ref, 'mmrdpyhoawwoplbzqwag');
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
-  for (const asset of ['stopflow-pilot-team.js','stopflow-129-workspaces.js','stopflow-129-workspaces.css','stopflow-110-receipt-guide.js','stopflow-100-operations.js','stopflow-091-reservations.js']) {
+  for (const asset of ['stopflow-pilot-team.js','stopflow-101-harmony.js','stopflow-132-responsive.css']) {
+    assert(index.includes(asset+'?v=20261225-ux2'));
+    assert(release.source_assets[asset]);
+  }
+  for (const asset of ['stopflow-129-workspaces.js','stopflow-129-workspaces.css','stopflow-110-receipt-guide.js','stopflow-100-operations.js','stopflow-091-reservations.js']) {
     assert(index.includes(asset+'?v=20261223-ux1'));
     assert(release.source_assets[asset]);
   }

@@ -76,7 +76,7 @@
     try{return await request(user,data,signal)}
     catch(e){if(!signal.aborted&&(e.status===401||e.status===403))forget();throw e}
    };
-   const {mount}=await import('./teo/module.mjs?v=20261224-3');
+   const {mount}=await import('./teo/module.mjs?v=20261225-ux2');
    if(actor()!==user||signal.aborted)return leave();
    await mount({root,call,signal,leave,user,rights:Object.freeze(rights)});
   }catch{

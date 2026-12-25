@@ -50,25 +50,27 @@ async function checkInstalledHome(page, context) {
         if (width === 402) await page.evaluate(() => {
           for (let n = document.querySelector('#sf70Home'); n; n = n.parentElement) n.scrollTop = 34;
         });
+        // The dashboard replaces its loading placeholder above the cards. Wait
+        // for the fixture before measuring the scroll guard and sending one tap.
+        await page.locator('#sf70Home .sf131-total b').waitFor({state:'visible'});
         const entry = page.locator('#sf70Home [data-sf70-card="zone:' + zone + '"]');
-        // Changing the viewport can replace the home cards while Playwright
-        // is waiting for the old element to settle. Resolve the visible card again
-        // on this one condition only, before any tap. Keep all geometry checks.
         await settled();
-        await entry.waitFor({state: 'visible'});
-        try {
-          await entry.scrollIntoViewIfNeeded();
-        } catch (error) {
-          if (!String(error.message).includes('Element is not attached to the DOM')) throw error;
-          await settled();
-          await entry.waitFor({state: 'visible'});
-          await entry.scrollIntoViewIfNeeded();
-        }
+        await page.locator('#sf70Home .sf131-dock [data-home-go=modules]').tap();
         await settled();
-        // A finger released during scrolling is deliberately ignored by the 220 ms mobile card guard.
-        await page.waitForFunction(() => Date.now() -
-          (window.stopflow070MobileCardTouch?.state?.recentScrollAt || 0) > 250);
-        await entry.tap();
+        // Wait until layout and scroll have settled. The card must be entirely
+        // visible between the header and dock before the single navigation tap.
+        await page.waitForFunction(zone=>{
+          const el=document.querySelector('#sf70Home [data-sf70-card="zone:'+zone+'"]');
+          if(!el)return false;
+          const r=el.getBoundingClientRect();
+          const bar=document.querySelector('#sfPilotToolbar').getBoundingClientRect();
+          const dock=document.querySelector('.sf131-dock')?.getBoundingClientRect();
+          return r.top>=bar.bottom-1 && r.bottom<=dock?.top+1 &&
+            el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) &&
+            Date.now()-(window.stopflow070MobileCardTouch?.state?.recentScrollAt||0)>250;
+        },zone);
+        const hit=await entry.boundingBox();
+        await page.touchscreen.tap(hit.x+hit.width/2,hit.y+hit.height/2);
         await page.locator('#sf70ZonePage [data-sf70-card]').first().waitFor({state: 'visible'});
         await settled();
         const layout = await page.evaluate(() => {
@@ -87,6 +89,25 @@ async function checkInstalledHome(page, context) {
         assert(layout.cards.length === 2 && layout.cards.every(card =>
           card.width > 0 && card.top >= layout.bar.bottom && card.bottom <= height - 34 &&
           card.left >= -1 && card.right <= width + 1), 'MENU_CARDS_CLIPPED ' + label);
+        assert(await page.evaluate(()=>{
+          const rect=n=>n.getBoundingClientRect();
+          const title=rect(document.querySelector('#sfPilotToolbar .sf101-header-title'));
+          const tools=rect(document.querySelector('#sfPilotToolbar [data-pilot-tools]'));
+          return title.width>0 && title.right<=tools.left+1 &&
+            !document.querySelector('#sfPilotToolbar .sf131-brand')?.getClientRects().length &&
+            [...document.querySelectorAll('#sf70ZonePage [data-sf70-card]')].every(card=>{
+              const icon=rect(card.querySelector('.sf70-card-icon')),name=rect(card.querySelector('.sf70-card-title'));
+              return icon.bottom<=name.top+1 || icon.right<=name.left+1;
+            });
+        }), 'MENU_COLLISION '+label);
+        if(width===390 && zone==='general'){
+          const team=page.locator('#sf70ZonePage [data-sf70-card=users]');
+          await team.scrollIntoViewIfNeeded();
+          await settled();
+          await page.waitForFunction(()=>Date.now()-(window.stopflow070MobileCardTouch?.state?.recentScrollAt||0)>250);
+          await team.tap();
+          await page.locator('#sfPilotTeam:not(.hidden) .sfPilotTeamGrid').waitFor();
+        }
         console.log('PHONE_MENU_LAYOUT', zone, width, 'barBottom', layout.bar.bottom,
           'cardTops', layout.cards.map(card => card.top).join(','));
         await page.locator('#sfPilotToolbar [data-pilot-action=home]').tap();
@@ -96,6 +117,28 @@ async function checkInstalledHome(page, context) {
           document.querySelector('#sfPilotToolbar').getBoundingClientRect().bottom - 1), 'HOME_RETURN ' + label);
       }
     }
+    // Le décalage système est appliqué une fois, même dans Réservations.
+    await page.evaluate(()=>window.stopflow070CardNavigation.openZone('reservations'));
+    await page.locator('#sf93Service .sf93-plan-footer').waitFor();
+    for(const [width,height] of [[390,844],[320,568],[768,1024]]){
+      await page.setViewportSize({width,height});
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:width<740?47:0,bottom:width<740?34:0}});
+      await settled();
+      if(width===390)await page.locator('[data-service-action=period][data-id=soir]').tap();
+      await settled();
+      const bounds=await page.evaluate(()=>{
+        const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+        const header=rect('#sfPilotToolbar'),nav=rect('.sf93-date-nav'),footer=rect('.sf93-plan-footer');
+        const panel=rect('.sf93-floor-panel'),legend=rect('.sf93-legend'),zoom=rect('.sf93-zoom');
+        return {date:nav.top>=header.bottom-1,inside:footer.bottom<=panel.bottom+1 && legend.top>=footer.top-1 &&
+          legend.bottom<=footer.bottom+1 && (legend.bottom<=zoom.top+1 || legend.right<=zoom.left+1),
+          controls:[...document.querySelectorAll('.sf93-date-nav button,.sf93-toolbar-actions button,.sf93-plan-footer button')]
+            .every(b=>{const r=b.getBoundingClientRect();return r.height>=44 && r.left>=-1 && r.right<=innerWidth+1;})};
+      });
+      assert(Object.values(bounds).every(Boolean),'SERVICE_PHONE '+width+' '+JSON.stringify(bounds));
+    }
+    await page.locator('#sfPilotToolbar [data-pilot-action=home]').tap();
+    await name.waitFor({state:'visible'});
   } finally {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {}});
     await mediaRules.evaluate(rules => { for (const [rule, original] of rules) rule.media.mediaText = original; });

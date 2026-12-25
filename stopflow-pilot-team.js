@@ -115,12 +115,54 @@
   async function context() {const value=await rpc('pilot_team_context'); state.context=value; return value;}
   function selectedRow() {return (state.context?.requests||[]).find(x=>x.profile_id===state.selected);}
   function checked(value) {return value?' checked':'';}
+  // Un bloc = une sélection, même si deux blocs partagent un département.
+  function moduleHeader(label) {
+    return `<h3>${esc(label)}</h3><label class="sfPilotCheck sf132-all"><input type="checkbox" data-pilot-all aria-label="Tout le module ${esc(label)}">Tout le module <span data-pilot-count></span></label>`;
+  }
+  const prerequisites = {
+    'lunchs.manage':'lunchs.view', 'monthly_suggestions.manage':'monthly_suggestions.view',
+    can_manage_bookings:'can_view_bookings', can_view_bookings:'can_view',
+    can_manage_rooms:'can_view', can_manage_tables:'can_view', can_manage_layouts:'can_view'
+  };
+  function bindModule(section) {
+    const all=section.querySelector('[data-pilot-all]');
+    const boxes=[...section.querySelectorAll('[data-pilot-permission],[data-pilot-reservation]')];
+    const byKey=new Map(boxes.map(box=>[box.dataset.pilotPermission||box.dataset.pilotReservation,box]));
+    function sync(){
+      const count=boxes.filter(box=>box.checked).length;
+      all.checked=count===boxes.length;
+      all.indeterminate=count>0 && count<boxes.length;
+      section.querySelector('[data-pilot-count]').textContent=count+' / '+boxes.length;
+    }
+    function adjust(key,enabled){
+      const box=byKey.get(key);
+      if(!box||box.matches(':disabled'))return;
+      box.checked=enabled;
+      if(enabled && prerequisites[key])adjust(prerequisites[key],true);
+      if(!enabled)for(const [child,parent] of Object.entries(prerequisites))if(parent===key)adjust(child,false);
+    }
+    section.addEventListener('change',event=>{
+      const target=event.target;
+      if(target.matches(':disabled'))return;
+      if(target===all){
+        for(const box of boxes)if(!box.matches(':disabled'))box.checked=all.checked;
+        // La révocation explicite de toute la Cuisine inclut son ancien raccourci caché.
+        if(!all.checked && byKey.has('temperatures.readings.use'))all.form.dataset.clearLegacyTemperature='1';
+      }else if(boxes.includes(target)){
+        adjust(target.dataset.pilotPermission||target.dataset.pilotReservation,target.checked);
+      }else return;
+      state.dirty=true;
+      sync();
+    });
+    sync();
+  }
   function renderTeam() {
     const node=document.getElementById('sfPilotTeam'); if (!node) return;
     if (!state.context?.is_owner) {node.innerHTML='<h2>Équipe</h2><p>Cette page est réservée à Quentin.</p>'; return;}
     const rows=state.context.requests||[], row=selectedRow();
     const permitted=new Set((row?.permissions||[]).map(x=>x.permission_key+'|'+x.scope));
-    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">QR codes</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section><h3>${esc(label)}</h3>${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section><h3>Réservations</h3>${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
+    node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">QR codes</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section>${moduleHeader(label)}${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section>${moduleHeader('Réservations')}${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
+    node.querySelectorAll('.sfPilotPermissionGrid section').forEach(bindModule);
   }
   async function openTeam() {
     if (!state.context?.is_owner || !await leave()) return;
@@ -149,7 +191,7 @@
     const specific=x=>x.scope==='cuisine' && ['temperatures.readings.use','temperatures.equipment.manage'].includes(x.permission_key);
     const previous=row.permissions||[];
     const legacyOnly=previous.some(x=>x.scope==='cuisine' && x.permission_key==='temperatures.use') && !previous.some(specific);
-    if (permissions.some(specific) || legacyOnly) permissions.push({permission_key:'temperatures.use',scope:'cuisine'});
+    if (permissions.some(specific) || (legacyOnly && !form.dataset.clearLegacyTemperature)) permissions.push({permission_key:'temperatures.use',scope:'cuisine'});
     for (const [manage,view] of [['lunchs.manage','lunchs.view'],['monthly_suggestions.manage','monthly_suggestions.view']]) {
       if (permissions.some(x=>x.permission_key===manage) && !permissions.some(x=>x.permission_key===view)) permissions.push({permission_key:view,scope:'cuisine'});
     }

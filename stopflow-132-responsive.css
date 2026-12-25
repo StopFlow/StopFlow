@@ -1,0 +1,158 @@
+/* Le bandeau d’accueil et celui d’un module sont exclusifs. */
+body.sf101-harmony:not(.sf131-on) #sfPilotToolbar :is(.sf131-brand,.sf131-profile){display:none!important}
+/* L’application réserve déjà la zone système. Ne pas la déduire une seconde
+   fois du premier rang de commandes dans le bandeau collant. */
+body.sf101-harmony #app #sfPilotToolbar{top:0}
+body.sf101-harmony #sfPilotToolbar [data-pilot-tools]{width:auto!important;flex:0 0 auto;min-width:0}
+body.sf101-harmony #sfPilotToolbar .sf101-header-title{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+body.sf101-harmony #sfPilotToolbar :is(.sfPilotHome,.sf80-notification-bell,.sfPilotMore summary){min-width:44px!important;min-height:44px!important}
+body.sf101-harmony #sfPilotToolbar .sfPilotMore [data-pilot-menu]{max-width:calc(100vw - 130px);max-height:min(70dvh,calc(100dvh - 90px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)))}
+@media(max-width:740px){
+  body.sf101-harmony:not(.sf131-on) #sfPilotToolbar{flex-wrap:nowrap;gap:6px;padding-inline:8px}
+  body.sf101-harmony:not(.sf131-on) #sfPilotToolbar>strong{display:none}
+  body.sf101-harmony #sfPilotToolbar .sfPilotHome{width:44px;flex:none}
+  body.sf101-harmony #sfPilotToolbar .sfPilotHome span{display:none}
+  body.sf101-harmony #sfPilotToolbar .sf101-header-title{font-size:clamp(14px,4vw,17px)}
+  body.sf101-harmony #sfPilotToolbar [data-pilot-tools]{gap:3px}
+  body.sf101-harmony #sfPilotToolbar .sf101-sync{display:none}
+  #sf70Home .sf131-chart{padding-inline:4px}
+}
+@media(max-width:360px){
+  body.sf101-harmony.sf131-on #sfPilotToolbar .sf131-brand svg{display:none}
+  body.sf101-harmony #sfPilotToolbar [data-pilot-tools]{gap:0}
+}
+
+/* Les libellés de cases sont eux-mêmes des cibles. Ne pas imposer de taille
+   aux cases natives, aux fichiers transparents ni aux objets du plan SVG. */
+body.sf101-harmony #app :is(button.btn:not(.sf93-booking-main),summary,.sf131-shifts button,.sf93-zoom button,.sf93-settings,.sf93-plan-footer button),
+body.sf101-harmony :is(.sfPilotGate,.sfPilotDialog,.modal) button,
+body.sf101-harmony #app :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=range],.sf93-native-calendar),select,textarea){
+  min-height:44px!important;box-sizing:border-box
+}
+body.sf101-harmony #app :is(#sf100Operations button.btn[aria-label^="Ouvrir "],.sf93-refresh,.sf93-zoom button){min-width:44px!important}
+body.sf101-harmony #app .sf100-tabs .btn{flex:1 1 140px;min-width:min(140px,100%);min-height:48px!important}
+body.sf101-harmony .sf73-mobile-sheet-close{width:44px;height:44px}
+body.sf101-harmony #app #sf93Service :is(.sf93-detail-actions,.sf97-actions) button.btn{min-height:48px!important}
+body.sf101-harmony #app #sf93Service :is(.sf93-form-placement,.sf93-placement-actions) button.btn{min-height:46px!important}
+body.sf101-harmony #app #sf93Service .sf93-table-booking{min-height:50px!important}
+body.sf101-harmony #app summary{align-content:center;cursor:pointer}
+@media(max-width:1024px),(pointer:coarse){
+  body.sf101-harmony #app :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea){font-size:16px}
+}
+body.sf101-harmony #sf70ZonePage #sf73MobileActionFab:not([hidden]){
+  position:static!important;display:inline-grid!important;place-items:center;flex:none;margin-left:auto;
+  width:44px;height:44px;min-width:44px;min-height:44px;box-shadow:none!important;font-size:26px
+}
+#sf54Lunchs .sf129-dish h3{display:flex;align-items:center;justify-content:center;gap:10px;height:auto;min-height:46px;line-height:1.2;margin-bottom:8px}
+#sf54Lunchs .sf129-dish .sf129-camera{position:relative;inset:auto;flex:none}
+
+/* Les services et le bouton de création changent de ligne ensemble si nécessaire. */
+body.sf101-harmony #sf93Service>.sf93-toolbar{flex-wrap:wrap;height:auto;min-height:66px;gap:8px}
+body.sf101-harmony #sf93Service .sf93-toolbar-actions{margin-left:auto}
+body.sf101-harmony #sf93Service .sf93-day-arrow{padding-inline:6px;width:44px;flex:none}
+@media(max-width:740px){
+  body.sf101-harmony #sf93Service>.sf93-toolbar{padding:8px;justify-content:center}
+  body.sf101-harmony #sf93Service .sf93-date-nav{gap:4px;justify-content:center;min-width:0;max-width:100%}
+  body.sf101-harmony #sf93Service .sf93-date-field{min-width:0;flex:0 1 176px}
+  body.sf101-harmony #sf93Service .sf93-date-display-input{min-width:0;flex:1;width:100%;padding-inline:4px;text-align:center}
+  body.sf101-harmony #sf93Service .sf93-today{padding-inline:7px;flex:none;font-size:13px}
+  body.sf101-harmony #sf93Service .sf93-periods{justify-content:center;gap:4px;max-width:100%}
+  body.sf101-harmony #sf93Service .sf93-toolbar-actions{width:100%;margin:0}
+  body.sf101-harmony #sf93Service .sf93-toolbar-actions button{flex:1}
+}
+@media(max-width:365px){
+  body.sf101-harmony #sf93Service .sf93-date-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;width:100%}
+  body.sf101-harmony #sf93Service .sf93-date-field{width:100%}
+  body.sf101-harmony #sf93Service .sf93-today{grid-column:1/-1;grid-row:2}
+}
+
+/* Dimensionner le pied selon le panneau de plan disponible, avec ou sans liens. */
+body.sf101-harmony #sf93Service .sf93-layout{min-height:430px}
+body.sf101-harmony #sf93Service .sf93-layout.sf94-expanded{grid-template-columns:minmax(0,1fr)}
+body.sf101-harmony #sf93Service .sf93-floor-panel{container-type:inline-size}
+body.sf101-harmony #sf93Service .sf93-floor .sf93-plan>svg{min-height:0}
+body.sf101-harmony #sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{height:auto;min-height:28px;overflow:visible}
+body.sf101-harmony #sf93Service .sf93-floor .sf93-plan-footer{
+  height:auto;min-height:60px;flex-wrap:wrap;gap:6px 10px;padding:7px 10px;
+  padding-bottom:calc(7px + env(safe-area-inset-bottom,0px));align-items:center
+}
+body.sf101-harmony #sf93Service .sf93-floor .sf93-legend{flex:1 1 315px;min-width:0;width:auto;gap:5px 10px;line-height:1.35;font-size:12px}
+body.sf101-harmony #sf93Service .sf93-legend span:last-child{flex-basis:100%}
+body.sf101-harmony #sf93Service .sf93-floor [data-service-action=expand-plan]{flex:none;white-space:nowrap;margin:0;font-size:12px;padding-inline:9px}
+body.sf101-harmony #sf93Service .sf93-zoom{flex:none;margin-left:auto}
+body.sf101-harmony #sf93Service :is(.sf93-list,.sf93-form,.sf93-detail,.sf93-placement,.sf93-closure-panel){
+  padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))
+}
+@container(max-width:620px){
+  body.sf101-harmony #sf93Service .sf93-floor .sf93-legend{flex-basis:100%;justify-content:center;font-size:11px}
+  body.sf101-harmony #sf93Service .sf93-legend span:last-child{justify-content:center;text-align:center}
+  body.sf101-harmony #sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{min-height:44px}
+}
+@container(max-width:425px){
+  body.sf101-harmony #sf93Service .sf93-floor .sf93-floor-panel .sf93-drag-hint{min-height:60px}
+}
+@media(max-width:740px){
+  body.sf101-harmony #sf93Service .sf93-layout:not(.sf94-expanded){grid-template-columns:minmax(0,1fr);height:auto}
+  body.sf101-harmony #sf93Service .sf93-floor-panel{height:max(65dvh,475px)}
+  body.sf101-harmony #sf93Service .sf93-reservations{max-height:max(330px,55dvh)}
+  body.sf101-harmony #sf93Service .sf93-reservations:has(:is(.sf93-form,.sf93-closure-panel,.sf93-detail,.sf93-placement)){
+    height:max(380px,70dvh);max-height:none
+  }
+  body.sf101-harmony #sf93Service .sf93-reservations .sf93-form{min-height:0;flex:1;max-height:none}
+}
+
+/* Commandes des groupes de droits, limitées au formulaire du profil en cours. */
+#sfPilotReview .sf132-all{padding:0 8px;margin:0 -8px 5px;color:#1247a0;background:#edf4ff;border-radius:8px;font-weight:700;cursor:pointer}
+#sfPilotReview .sf132-all span{margin-left:auto;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#sfPilotReview .sfPilotCheck{cursor:pointer;line-height:1.3}
+#sfPilotReview fieldset:disabled .sfPilotCheck{cursor:default}
+
+#login #loginForm :is(input,button){min-height:44px!important;font-size:16px}
+body.sf101-harmony #sfPilotTeam{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+body.sf101-harmony #sfPilotReview .sfPilotDecisions{flex-wrap:wrap}
+body.sf101-harmony #sf100Operations .sf129-grid .sf129-tile{aspect-ratio:1;min-height:168px;height:auto;align-self:stretch}
+body.sf101-harmony #sf100Operations .sf129-tile :is(strong,small){min-height:min-content;flex-shrink:0}
+@media(max-width:850px){
+  body.sf101-harmony #sf100Operations .sf129-grid .sf129-tile{aspect-ratio:auto;min-height:160px}
+}
+@media(max-width:740px){
+  body.sf101-harmony #sf70ZonePage .sf101-general-group .sf70-card-icon{position:static;flex:none}
+  body.sf101-harmony #sf70ZonePage .sf101-general-group .sf70-action-card{justify-content:flex-start;gap:6px}
+  body.sf101-harmony #sf70ZonePage .sf70-card-title{padding-right:0}
+  body.sf101-harmony #sf70ZonePage .sf70-zone-head label{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0;flex:1}
+  body.sf101-harmony #sf70ZonePage .sf70-zone-head select{min-width:0;max-width:100%}
+  body.sf101-harmony #sf70ZonePage .sf70-zone-head>div:has(>.sf101-route-title){display:none}
+}
+@media(max-width:355px){
+  body.sf101-harmony #sf70ZonePage .sf70-action-card .sf70-card-title{font-size:13px!important}
+  body.sf101-harmony #sf93Service .sf93-plan-choice select{font-size:14px;padding-inline:5px}
+}
+
+/* Éditeur plein écran. Les six actions passent sous le titre, le rail garde
+   ses icônes et leurs libellés sans empiéter sur le dessin. */
+body.sf101-harmony #sf93Service .sf94-editor{overflow-y:auto;overscroll-behavior:contain}
+body.sf101-harmony #sf93Service .sf94-editor .sf94-workspace{min-height:305px}
+body.sf101-harmony #sf93Service .sf94-editor .sf122-over-dialog{
+  position:absolute;top:calc(6px + env(safe-area-inset-top,0px))!important;left:auto!important;right:calc(10px + env(safe-area-inset-right,0px))!important
+}
+body.sf101-harmony #sf93Service .sf94-plan-title strong{white-space:normal;overflow-wrap:anywhere;overflow:visible}
+body.sf101-harmony #sf93Service .sf94-editor .sf94-view-controls button{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;line-height:1;
+  padding:4px 0!important;min-height:46px!important
+}
+body.sf101-harmony #sf93Service .sf94-control-label{white-space:nowrap;line-height:1.2}
+body.sf101-harmony #sf93Service .sf94-add{max-height:calc(100dvh - 195px);overflow-y:auto}
+body.sf101-harmony #sf93Service .sf94-add-menu{flex-wrap:wrap}
+@media(max-width:600px){
+  body.sf101-harmony #sf93Service .sf94-editor .sf94-toolbar{padding-inline:6px}
+  body.sf101-harmony #sf93Service .sf94-toolbar .sf94-plan-title{padding-right:58px;min-width:100%}
+  body.sf101-harmony #sf93Service .sf94-edit-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  body.sf101-harmony #sf93Service .sf94-editor .sf94-edit-actions button{white-space:normal;line-height:1.2;padding:4px 1px!important;font-size:clamp(12px,3.3vw,13px)!important}
+  body.sf101-harmony #sf93Service .sf94-plan-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:6px}
+  body.sf101-harmony #sf93Service .sf94-plan-nav>label{grid-column:1/-1}
+  body.sf101-harmony #sf93Service .sf94-plan-nav select{max-width:none;min-width:0}
+  body.sf101-harmony #sf93Service .sf94-nav-spacer{display:none}
+  body.sf101-harmony #sf93Service .sf94-plan-nav button{white-space:normal;padding:4px!important;line-height:1.2}
+  body.sf101-harmony #sf93Service .sf94-editor .sf94-workspace{position:relative}
+  body.sf101-harmony #sf93Service .sf94-editor .sf94-properties{top:0;max-height:none;overflow-y:auto}
+}

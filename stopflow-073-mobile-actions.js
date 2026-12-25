@@ -1,4 +1,4 @@
-/* StopFlow 0.7.3 — bouton + fixe et menu d’actions contextuelles mobile. */
+/* StopFlow 0.7.3 — bouton + et menu d’actions contextuelles mobile. */
 (function(){
   if(window.stopflow073MobileActions?.active)return;
 
@@ -16,25 +16,12 @@
   function bindTap(node,handler){
     if(!node||node.dataset.sf73TapBound==='1')return;
     node.dataset.sf73TapBound='1';
-    let firedAt=0;
-    const fire=event=>{
-      const now=Date.now();
-      if((event.type==='click'||event.type==='touchend')&&now-firedAt<650){
-        event.preventDefault?.();
-        event.stopPropagation?.();
-        event.stopImmediatePropagation?.();
-        return;
-      }
-      if(event.type==='pointerup'&&event.button!=null&&event.button!==0)return;
-      firedAt=now;
-      event.preventDefault?.();
-      event.stopPropagation?.();
-      event.stopImmediatePropagation?.();
+    node.dataset.sf73CommonTap='1';
+    node.addEventListener('click',event=>{
+      event.preventDefault();
+      event.stopImmediatePropagation();
       handler(event);
-    };
-    if(window.PointerEvent)node.addEventListener('pointerup',fire,true);
-    else node.addEventListener('touchend',fire,{capture:true,passive:false});
-    node.addEventListener('click',fire,true);
+    },true);
   }
 
   function injectStyles(){
@@ -139,7 +126,7 @@
     const zoneLabel=zone==='home'?'Accueil':zone==='general'?'Général':zone==='cuisine'?'Cuisine':zone==='salle'?'Salle':'Entretien & hygiène';
     const actions=[];
     if(editing){
-      actions.push({id:'personalize-done',label:'Terminer la personnalisation',primary:true,run:()=>document.querySelector('.sf70-personalize-toolbar .sf70-done')?.click()});
+      actions.push({id:'personalize-done',label:'Terminer la personnalisation',primary:true,run:()=>pageNode.querySelector('.sf70-personalize-toolbar .sf70-done')?.click()});
       actions.push({id:'personalize-reset',label:'Réinitialiser les cartes',danger:true,run:()=>p.resetZone?.(zone)});
     }else{
       actions.push({id:'personalize-start',label:'Personnaliser les cartes',primary:true,run:()=>p.personalize?.(zone)});
@@ -234,11 +221,15 @@
     const {fab}=ensureUi();
     const pageNode=visiblePage();
     const ctx=isMobile()&&!document.getElementById('app')?.classList.contains('hidden')?context():null;
+    const sheetNeedsUpdate=state.context?.title!==ctx?.title||state.context?.actions[0]?.id!==ctx?.actions[0]?.id;
     state.context=ctx;
+    const host=ctx && pageNode?.id==='sf70ZonePage' && pageNode.querySelector('.sf70-zone-head');
+    const parent=host||document.body;
+    if(fab.parentNode!==parent)parent.appendChild(fab);
     fab.hidden=!ctx;
     state.lastPage=pageNode?.id||null;
     if(!ctx&&state.open)closeSheet();
-    if(state.open&&ctx)renderSheet();
+    if(state.open&&ctx&&sheetNeedsUpdate)renderSheet();
   }
 
   function scheduleRefresh(){
