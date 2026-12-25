@@ -168,3 +168,23 @@ test('entraînement sans lecture client, consentement, quota et budget masqué',
  assert.equal(starts,1)
  assert.deepEqual(await ask({action:'result',ticket,costs:true}),{ended:true,lines:[]})
 })
+test('accueil sans donnée de contact, conversation ni coût, soumis au droit journal',async()=>{
+ const action={action:'summary',source:'line'}
+ let journal=false,reads=0
+ const mock=async(url,p)=>{
+  if(url.includes('supabase.co')){
+   if(JSON.parse(p.body).p_action==='rights')return Response.json({owner:false,journal})
+   return Response.json({[id]:{state:'done'}})
+  }
+  reads++
+  return Response.json({rows:[id,crypto.randomUUID()].map(id=>({
+   id,source:'line',at:new Date().toISOString(),callback:true,caller:'privé',note:'confidentielle',usd:0.3
+  })),next:'later'})
+ }
+ await assert.rejects(service.run(env,token,action,mock),returns(403))
+ assert.equal(reads,0)
+ journal=true
+ await assert.rejects(service.run(env,token,{...action,source:'web'},mock),returns(400))
+ assert.deepEqual(await service.run(env,token,action,mock),{todo:1,partial:true})
+ assert.equal(reads,1)
+})

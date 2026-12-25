@@ -89,6 +89,18 @@
    if(!document.hidden)void sync();
    else if(stop)stop();
  });
- window.stopflowTeo=Object.freeze({open,canOpen});
+ const canReadJournal=()=>!!actor()&&known?.user===actor()&&known.rights?.journal===true;
+ async function summary(signal){
+  const user=actor();
+  if(!canReadJournal())return null;
+  try {
+   const result=await request(user,{action:'summary',source:'line'},signal);
+   return user===actor()&&canReadJournal()?result:null;
+  }catch(e){
+   if(!signal.aborted&&user===actor()&&[401,403].includes(e.status))forget();
+   throw e;
+  }
+ }
+ window.stopflowTeo=Object.freeze({open,canOpen,canReadJournal,summary});
  if(actor())void sync();
 })();

@@ -7,7 +7,9 @@ files.push('stopflow-121-inventory-model.js','stopflow-121-inventory.js','stopfl
 files.push('stopflow-122-feedback-model.js','stopflow-122-feedback.js','stopflow-122-feedback.css','stopflow-060-ideas-wording.js');
 files.push('stopflow-123-clients.js','stopflow-123-clients.css');
 files.push('stopflow-051-iphone-fix.js','stopflow-052-mobile.js','stopflow-053-desktop.js','stopflow-080-admin-permissions-audit.js');
-files.push('stopflow-130-teo.js','teo/fonts/Inter_400Regular.woff','teo/fonts/Inter_700Bold.woff','teo/fonts/OFL.txt','teo/icons.mjs','teo/modele.mjs','teo/module.mjs','teo/station.mjs','teo/voice.mjs','teo/pcm.mjs','teo/police.css','teo/teo.css','teo/teo.webp');
+files.push('stopflow-125-checklists.js','stopflow-125-service.css','stopflow-126-service-layout.js','stopflow-126-service-layout.css','stopflow-127-plan-camera.js','stopflow-128-service-sync.js','stopflow-080-temperature-equipment-ux.js','stopflow-070-temperature-v3-mobile-keypad.js','stopflow-080-runtime-bridge.js','stopflow-070-preview-label.js','stopflow-070-temperature-v3-visibility.js','stopflow-129-workspaces.js','stopflow-129-workspaces.css');
+files.push('stopflow-130-teo.js','teo/fonts/Inter_400Regular.woff','teo/fonts/Inter_700Bold.woff','teo/fonts/OFL.txt','teo/icons.mjs','teo/modele.mjs','teo/module.mjs','teo/police.css','teo/teo.css','teo/teo.webp','teo/pcm.mjs','teo/station.mjs','teo/voice.mjs');
+files.push('stopflow-131-home-model.js','stopflow-131-home.js','stopflow-131-home.css');
 const assets=Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
 const manifest=path.join(root,'tools/pilot/touch-release.json');
 const {edition,r3_reference}=JSON.parse(fs.readFileSync(manifest,'utf8'));

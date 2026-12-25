@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 21 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 25 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -22,10 +22,17 @@
 
 ### Accueil et accès de l’équipe
 
-- Conserver la présentation « Comptoir bleu », les grandes cibles tactiles et la position dans les listes. Les quatre raccourcis se personnalisent par compte et appareil. Les droits restent contrôlés à l’ouverture. « Entretien & hygiène » est en travaux.
+- Conserver les grandes cibles tactiles et la position dans les listes. Les quatre raccourcis se personnalisent par compte et appareil. Les droits restent contrôlés à l’ouverture. « Entretien & hygiène » est en travaux.
 - Pour inviter, le propriétaire passe par **… → QR codes → QR d’inscription** ou **Équipe → QR codes**. Le QR d’inscription ouvre [le formulaire](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/?inscription=1). Le collaborateur confirme son e-mail, se reconnecte si besoin et choisit **Soumettre ma demande**.
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
+
+#### Accueil du service · 25 décembre 2026
+
+- Sur ordinateur, tablette et GSM, le carnet du jour suit l’heure de Bruxelles. Le service du soir commence à 16 h 30. On peut basculer entre Midi et Soir et ouvrir le plan, une arrivée ou le formulaire de réservation avec les droits du compte.
+- La direction suit les couverts par tranche horaire, les placements, les appels de Téo à vérifier et les relevés de température selon ses accès. Le résumé téléphonique ne renvoie ni coût ni contenu d’appel. La salle voit les cinq prochaines arrivées et les demandes sous forme d’indications courtes. Les comptes sans lecture du carnet conservent leurs modules.
+- Le pourcentage indique la part de la capacité immobilisée sur les plans visibles. Une table occupée bloque toutes ses places jusqu’au départ. Les réservations à placer sont signalées à part. Les annulations sont exclues et un service fermé ne présente aucune disponibilité.
+- Les données du service sont relues à l’ouverture et toutes les deux minutes sur l’accueil visible. Les boutons ouvrent les modules existants. Aucun changement de schéma. Les essais isolés se trouvent dans `tests/home-model.cjs` et `tests/home-browser.cjs`.
 
 #### Congélateurs · 22 décembre 2026
 

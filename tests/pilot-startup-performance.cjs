@@ -21,6 +21,7 @@ async function exercise(browser,manager){
       const req=route.request(),u=new URL(req.url());
       const reply=(json,status=200)=>route.fulfill({status,headers,json});
       try{
+        if(u.origin===origin&&u.pathname==='/api/teo-journal')return require('./fixtures/teo-rights.cjs')(route);
         if(u.origin===origin){
           assert.equal(req.method(),'GET');
           const file=path.resolve(root,u.pathname==='/'?'index.html':u.pathname.slice(1));
@@ -74,6 +75,9 @@ async function exercise(browser,manager){
     await redraw();await wait(300);assert.equal(calls,0);
     await page.tap('#sf70Home [data-sf70-card="zone:cuisine"]');
     await page.tap('#sf70ZonePage [data-sf70-card="checklists.run"]');
+    // The simple checklist screen now precedes the advanced suggestions panel.
+    await page.tap('#sf125Checks [data-sc=list]');
+    await page.tap('#sf125Checks [data-sc=advanced]');
     await page.waitForSelector('#checklists:not(.hidden) [data-start-template]');
     if(manager)await page.getByText('Test 1',{exact:true}).waitFor();
     await redraw();await wait(250);assert.equal(calls,manager?1:0);

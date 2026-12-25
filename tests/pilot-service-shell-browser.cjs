@@ -15,6 +15,10 @@ function fixture(){const b=backend(),d=structuredClone(snapshot.data);for(const 
  const directoryClient={id:'a0000000-0000-4000-8000-000000000123',name:'Élodie Exemple',phone:'+12025550147',email:null,created_at:null};
  const perMeal=new Map();
  async function rpc(n,a){calls.push(n);
+ if(n==='load_temperature_dashboard_070'){
+  assert.deepEqual(a,{});
+  return {can_read:manager,equipment:[],readings:[]};
+ }
  if(n==='reservations_service_positions_save'){
   if(!manager)throw {code:'42501'};
   const key=[a.p_day,a.p_room,a.p_period].join('/');
