@@ -48,7 +48,9 @@
       sign.setAttribute('aria-pressed',String(/^[-−]/.test(input.value.trim())));
     };
     input.addEventListener('input',reflect);reflect();
-    sign.addEventListener('pointerdown',e=>e.preventDefault());
+    // Keep the text caret for mouse users. Canceling a touch pointerdown can
+    // suppress WebKit's only click after switching to a tablet layout.
+    sign.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')e.preventDefault()});
     sign.addEventListener('click',()=>{
       if(input.disabled||state.saving)return;
       const raw=input.value.trim();

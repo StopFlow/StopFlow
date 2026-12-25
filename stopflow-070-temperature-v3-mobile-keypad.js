@@ -16,8 +16,9 @@
       .sf70-temp-keypad-overlay.hidden{display:none!important}
       .sf70-temp-keypad{box-sizing:border-box;max-height:100%;overflow:auto;overscroll-behavior:contain;width:min(520px,100%);background:#fff;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -16px 50px rgba(0,0,0,.22)}
       .sf70-temp-keypad-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+      .sf70-temp-keypad-head>div{min-width:0;overflow-wrap:anywhere}
       .sf70-temp-keypad-title{font-size:14px;font-weight:900;color:#17324d}.sf70-temp-keypad-meta{font-size:11px;color:#718096;margin-top:2px}
-      .sf70-temp-keypad-close{border:0;background:#eef2f6;color:#40546a;border-radius:999px;width:36px;height:36px;font-size:20px;font-weight:800}
+      .sf70-temp-keypad-close{border:0;background:#eef2f6;color:#40546a;border-radius:999px;width:44px;height:44px;flex:none;font-size:22px;font-weight:800}
       .sf70-temp-keypad-display{display:flex;align-items:center;justify-content:center;min-height:68px;margin-bottom:12px;border:2px solid #c9d8ea;border-radius:14px;background:#f8fbff;font-size:34px;font-weight:950;color:#102c48;letter-spacing:.02em}
       .sf70-temp-keypad-display span{margin-left:7px;font-size:17px;color:#62758a}
       .sf70-temp-keypad-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
@@ -27,6 +28,11 @@
       .sf70-temp-keypad-actions{display:grid;grid-template-columns:1fr 1.7fr;gap:9px;margin-top:10px}
       .sf70-temp-keypad-actions button{min-height:52px;border-radius:13px;font-weight:900;border:1px solid #d6e0eb}
       .sf70-temp-keypad-clear{background:#fff;color:#53687d}.sf70-temp-keypad-next{background:#2463eb!important;border-color:#2463eb!important;color:#fff!important}
+      @media(max-height:620px){
+        .sf70-temp-keypad-grid{gap:6px}
+        .sf70-temp-key{min-height:48px}
+        .sf70-temp-keypad-display{min-height:52px;margin-bottom:8px}
+      }
       body.sf70-temp-keypad-open{overflow:hidden}
     `;document.head.appendChild(style);
   }
@@ -35,7 +41,7 @@
     let overlay=document.getElementById('sf70TempKeypadOverlay');if(overlay)return overlay;
     injectStyles();overlay=document.createElement('div');overlay.id='sf70TempKeypadOverlay';overlay.className='sf70-temp-keypad-overlay hidden';overlay.innerHTML=`
       <div class="sf70-temp-keypad" role="dialog" aria-modal="true" aria-label="Saisie de température">
-        <div class="sf70-temp-keypad-head"><div><div class="sf70-temp-keypad-title" id="sf70TempKeypadTitle">Température</div><div class="sf70-temp-keypad-meta" id="sf70TempKeypadMeta"></div></div><button type="button" class="sf70-temp-keypad-close" data-keypad-action="close">×</button></div>
+        <div class="sf70-temp-keypad-head"><div><div class="sf70-temp-keypad-title" id="sf70TempKeypadTitle">Température</div><div class="sf70-temp-keypad-meta" id="sf70TempKeypadMeta"></div></div><button type="button" class="sf70-temp-keypad-close" data-keypad-action="close" aria-label="Fermer le pavé numérique">×</button></div>
         <div class="sf70-temp-keypad-display"><strong id="sf70TempKeypadValue">—</strong><span>°C</span></div>
         <div class="sf70-temp-keypad-grid">
           <button type="button" class="sf70-temp-key" data-key="1">1</button><button type="button" class="sf70-temp-key" data-key="2">2</button><button type="button" class="sf70-temp-key" data-key="3">3</button>

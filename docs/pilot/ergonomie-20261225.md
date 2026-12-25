@@ -20,6 +20,7 @@ Référence avant correction `7ad09ee`. Essais locaux sur le pilote avec des pro
 | Application installée | L’encoche de 47 px décale deux fois le bandeau du service. Le haut du calendrier devient inaccessible. | Compter la marge système une seule fois. Laisser le bouton de signalement dans la zone de titre de l’éditeur. |
 | Éditeur du plan | À 320 px, les actions de la première barre se chevauchent et Centrer se lit lettre par lettre. | Donner la largeur disponible aux six boutons. Réserver une bande au zoom et laisser le bouton Propriétés accessible. |
 | Assistant téléphonique | Plusieurs raccourcis sont trop petits et les boutons de validation des coûts manquent de place. | Cibles de 44 px et retour à la ligne sur petit écran. |
+| Températures | Après passage du téléphone à une largeur de tablette dans WebKit, un appui sur ± pouvait ne pas inverser le signe. Petite croix du pavé numérique. | Conserver le clic tactile. Vérifier la saisie négative, positive puis négative avant enregistrement simulé. Croix de 44 px. |
 
 ## Correctifs et utilisation
 

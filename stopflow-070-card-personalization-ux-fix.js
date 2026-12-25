@@ -95,7 +95,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-temperature-v3="0.7.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-070-temperature-v3.js?v=20261222-froid1';
+  script.src='stopflow-070-temperature-v3.js?v=20261225-touch3';
   script.async=false;
   script.dataset.stopflow070TemperatureV3='0.7.0';
   document.head.appendChild(script);
@@ -125,7 +125,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-temperature-v3-mobile-keypad="0.7.0"]'))return;
   const script=document.createElement('script');
-  script.src='stopflow-070-temperature-v3-mobile-keypad.js?v=20261222-froid1';
+  script.src='stopflow-070-temperature-v3-mobile-keypad.js?v=20261225-touch3';
   script.async=false;
   script.dataset.stopflow070TemperatureV3MobileKeypad='0.7.0';
   document.head.appendChild(script);
