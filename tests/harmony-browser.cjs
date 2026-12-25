@@ -179,6 +179,19 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  await ctx.routeWebSocket('**/*',r=>r.close());const page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  const shot=async(name)=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'PAGE_HORIZONTAL_OVERFLOW');assert(await page.evaluate(()=>[...document.querySelectorAll('#sf100Operations:not(.hidden) input')].filter(n=>n.getClientRects().length).every(n=>{const r=n.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.width>=40;})),'INPUT_CLIPPED');if((await page.viewportSize()).width===390)assert(await page.locator('#sf73MobileBack').isHidden(),'FLOATING_OLD_BACK');await page.screenshot({path:path.join(OUT,`${profile}-${engine}-${name}.png`)});};
  try{await page.goto(ORIGIN);await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);await page.locator('#email').fill(user.email);await page.locator('#password').fill('SYNTHETIC_ONLY');await page.locator('#loginButton').tap();await page.locator('#app[data-sf80-startup-ready="1"]').waitFor({state:'visible'});await page.locator('#sf70Home').waitFor({state:'visible'});await page.waitForFunction(()=>document.body.classList.contains('sf101-harmony'));assert(await page.locator('[data-pilot-action=home]').isHidden());await shot('accueil-1024');checks.push('ACCUEIL_DROITS_ENVELOPPE');
+  if (profile === 'owner') {
+    stage='MENU_ACCUEIL_STABLE_AU_DEMARRAGE';
+    const menu=page.locator('#sfPilotToolbar .sfPilotMore');
+    const toggle=menu.locator('summary');
+    await toggle.tap();
+    await menu.locator('[data-pilot-menu]').waitFor({state:'visible'});
+    // Rejouer le rappel différé du catalogue sans dépendre de la vitesse de connexion.
+    await page.evaluate(()=>restoreRememberedStopFlowPage());
+    assert(await menu.evaluate(n=>n.open),'MENU_FERME_PAR_RESTAURATION');
+    await toggle.tap();
+    await menu.locator('[data-pilot-menu]').waitFor({state:'hidden'});
+    checks.push(stage);
+  }
   if (engine === 'chromium' && profile === 'owner') {
     stage = 'ACCUEIL_TELEPHONE_INSTALLE';
     await checkInstalledHome(page, ctx);

@@ -7,7 +7,7 @@ Référence avant correction `7ad09ee`. Essais locaux sur le pilote avec des pro
 | Zone | Cas observé | Critère de vérification |
 | --- | --- | --- |
 | Bandeau des modules | Après le retour de l’accueil, deux marques se partagent la ligne avec le titre et la cloche. Débordement du titre sur téléphone, y compris à 390 px. | Un seul titre lisible, Accueil et outils accessibles, y compris avec encoche simulée. |
-| Menu du compte | À 320 px, son bord gauche sort de 18 px. | Toutes les commandes dans la fenêtre. |
+| Menu du compte | À 320 px, son bord gauche sort de 18 px. Juste après la connexion, la restauration différée de l’accueil peut aussi refermer le menu. | Toutes les commandes dans la fenêtre. Le menu reste ouvert au rappel différé et se ferme au second appui. |
 | Cartes tactiles | Un seul appui peut ouvrir Inventaires puis déclencher Commandes. Équipe ouvre parfois l’ancien écran et le QR code peut sauter une étape. | Une seule destination par appui. Un glissement ne valide rien. |
 | Menus Cuisine et Général | Le bouton + flotte sur des cartes du bas. Une page ouverte après défilement peut conserver la position précédente. | Personnalisation accessible sans masquer une action. Début de page visible à l’ouverture. |
 | Réservations · date | À 320 px, la flèche du lendemain sort du cadre. Sur tablette de 768 px, Nouvelle réservation dépasse de 80 px. | Date, calendrier, deux flèches, services et création accessibles. |

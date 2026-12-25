@@ -495,6 +495,10 @@ function restoreRememberedStopFlowPage(){
   const app=document.querySelector("#app");
   if(!app||app.classList.contains("hidden"))return;
   const target=rememberedStopFlowPage();
+  // La navigation par cartes affiche sf70Home pour la route « dashboard ».
+  // Une relance tardive de cette même route fermerait le menu déjà ouvert.
+  if(target==="dashboard" && window.stopflow070CardNavigation?.active &&
+      document.querySelector("#sf70Home:not(.hidden)"))return;
   const pageElement=document.getElementById(target);
   if(pageElement&&!pageElement.classList.contains("hidden"))return;
   const navigation=document.querySelector(`[data-page="${target}"]`);
