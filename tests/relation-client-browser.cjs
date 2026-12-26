@@ -17,6 +17,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   const page={id:'111111111',page:'Page de démonstration'};
   if(action==='status')return {stage:fb.stage};
   if(action==='start')return {stage:fb.stage='waiting',url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
+  if(action==='finish'&&fb.failure){fb.stage='ready';return {error:fb.failure}}
   if(action==='finish')return {stage:fb.stage='confirm',...page};
   if(action==='confirm'){assert.equal(id,page.id);return {stage:fb.stage='connected',...page}}
   if(action==='preview')return {stage:fb.stage,...page,preview:{reviews:[{at:'2026-11-23T09:00Z',opinion:'positive',body:'<img src=x> Avis fictif'}],comments:[{at:'2026-11-23T10:00Z',post:'Menu',body:'Test'.repeat(160)}]}};
@@ -122,7 +123,13 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await root.locator('.fb-panel').innerText(),/indisponible/);
  fb.stage='ready';await tap('facebook','status');await tap('facebook','start');await verify('fb-waiting');
  assert.equal(await root.locator('.fb-open').getAttribute('rel'),'noopener noreferrer');
- await tap('facebook','cancel');await tap('facebook','start');await tap('facebook','finish');
+ await tap('facebook','cancel');
+ for(const [cause,hint] of [['pages_empty','aucune Page'],['page_access','d’autres Pages'],['page_token','jeton de lecture']]){
+  fb.failure=cause;await tap('facebook','start');await tap('facebook','finish');
+  await verify('fb-'+cause);assert((await root.locator('.fb-panel').innerText()).includes(hint));
+  assert.equal(await doAct('facebook','confirm').count(),0);
+ }
+ delete fb.failure;await tap('facebook','start');await tap('facebook','finish');
  await verify('fb-confirm');await tap('facebook','confirm');await tap('facebook','preview');
  await verify('fb-320');
  assert.match(await root.locator('.fb-results').innerText(),/<img src=x> Avis fictif/);

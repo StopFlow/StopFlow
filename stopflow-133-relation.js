@@ -309,7 +309,12 @@ SOFTWARE.
   const returnUrl='https://mmrdpyhoawwoplbzqwag.supabase.co/functions/v1/stopflow-facebook-retour';
   const fbButton=(key,label,style='',icon='')=>btn('facebook',label,icon,style,key);
   const fbError={
-   page:'La Page attendue est absente ou ambiguë. Autorise uniquement la Page du restaurant dans Facebook.',
+   page:'Le numéro de Page ne correspond pas à celui enregistré dans StopFlow. Association bloquée.',
+   page_access:'Facebook a renvoyé d’autres Pages. Vérifie que la Page indiquée ci-dessus est autorisée pour StopFlow dans Meta.',
+   pages_empty:'Facebook ne donne accès à aucune Page. Vérifie les accès de StopFlow dans les intégrations professionnelles de Facebook.',
+   page_name:'StopFlow ne reconnaît pas le nom de la Page. Vérifie son numéro dans Meta Business Suite.',
+   page_ambiguous:'Plusieurs Pages portent ce nom. Vérifie le numéro de la Page du restaurant dans Meta Business Suite.',
+   page_token:'Facebook a reconnu la Page sans donner de jeton de lecture. Vérifie les droits du profil sur cette Page et les accès de StopFlow dans Meta.',
    expired:'L’accès Facebook a expiré. Déconnecte la Page de StopFlow si nécessaire, puis reconnecte-la.',
    conflict:'Cette demande a expiré ou a déjà été traitée. Vérifie la connexion.',
    permissions:'Accès incomplet. Vérifie tes droits sur la Page et les autorisations de lecture dans Meta.',
@@ -326,7 +331,7 @@ SOFTWARE.
    await current(user);
    const payload={action};
    if(action==='confirm')payload.id=data?.id;
-   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='status'?8000:50000);
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='status'?8000:action==='finish'?65000:50000);
    const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
    try{
     const {data:answer,error}=await supabaseClient.functions.invoke('stopflow-facebook',{body:payload,signal:ctrl.signal});

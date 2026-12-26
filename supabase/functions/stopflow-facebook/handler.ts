@@ -55,17 +55,32 @@ async function identity(req: Request, { fetcher, apiKey }: Dependencies): Promis
   ) return null;
   return { actor: profile.actor, session: claims.session_id };
 }
+// Only the pending confirmation needs a snapshot of the name returned by Meta.
+// The newline distinguishes the new envelope from an older printable-ASCII token.
+async function confirmation(secret: string, actor: string, id: string, sealed: string, cfg: Config) {
+  const raw = await unseal(secret, pageLabel(actor, id), sealed);
+  if (!raw.startsWith("v2\n")) return { name: cfg.expected_name, token: raw };
+  const { name, token } = JSON.parse(raw.slice(3));
+  if (typeof name !== "string" || typeof token !== "string") throw new FbError("conflict");
+  return { name, token };
+}
 async function status(sql: DB, cfg: Config, who: Identity, secret: string) {
   const { actor, session } = who;
   const [link] = await sql`select page_id, linked_at from private.rc_fb_links where actor=${actor}`;
   if (!secret) return { stage: "setup", linked: !!link };
-  const [pending] = await sql`select stage,page_id from private.rc_fb_pending
+  const [pending] = await sql`select stage,page_id,case when stage='confirm' then sealed end as sealed
+    from private.rc_fb_pending
     where actor=${actor} and session_id=${session} and expires_at>now()`;
-  if (pending) return { stage: pending.stage, page: cfg.expected_name, id: pending.page_id };
+  if (pending) {
+    const page = pending.stage === "confirm"
+      ? (await confirmation(secret, actor, pending.page_id, pending.sealed, cfg)).name
+      : cfg.expected_name;
+    return { stage: pending.stage, page, id: pending.page_id };
+  }
   if (link) {
     return { stage: "connected", page: cfg.expected_name, id: link.page_id, since: link.linked_at };
   }
-  return { stage: "ready", page: cfg.expected_name };
+  return { stage: "ready", page: cfg.expected_name, id: cfg.pinned_page };
 }
 async function execute(action: string, id: string, sql: DB, who: Identity, dep: Dependencies) {
   const { actor, session } = who, { secret, fetcher } = dep;
@@ -106,12 +121,13 @@ async function execute(action: string, id: string, sql: DB, who: Identity, dep: 
       const code = await unseal(secret, codeLabel(job.challenge), job.ciphertext);
       const page = await resolvePage(fetcher, cfg, secret, code);
       if (!await authorized(sql, who)) throw new FbError("denied");
-      const sealed = await seal(secret, pageLabel(actor, page.id), page.token);
+      const snapshot = "v2\n" + JSON.stringify({ name: page.name, token: page.token });
+      const sealed = await seal(secret, pageLabel(actor, page.id), snapshot);
       const saved =
         await sql`update private.rc_fb_pending set stage='confirm', sealed=${sealed}, page_id=${page.id}
         where challenge=${job.challenge} and stage='checking' and expires_at>now() returning 1`;
       if (!saved.length) throw new FbError("conflict");
-      return { stage: "confirm", page: cfg.expected_name, id: page.id };
+      return { stage: "confirm", page: page.name, id: page.id };
     } catch (err) {
       await sql`delete from private.rc_fb_pending where challenge=${job.challenge} and stage='checking'`;
       throw err;
@@ -119,17 +135,20 @@ async function execute(action: string, id: string, sql: DB, who: Identity, dep: 
   }
   if (action === "confirm") {
     if (!/^[0-9]{4,24}$/.test(id)) throw new FbError("page");
-    await sql.begin(async (t) => {
-      const [pin] = await t`update private.rc_fb_config set pinned_page=${id}
-        where singleton and (pinned_page is null or pinned_page=${id}) returning 1`;
-      if (!pin) throw new FbError("page");
+    const confirmedName = await sql.begin(async (t) => {
       const [row] =
         await t`delete from private.rc_fb_pending where actor=${actor} and session_id=${session}
         and page_id=${id} and stage='confirm' and expires_at>now() returning sealed`;
       if (!row) throw new FbError("conflict");
-      await t`insert into private.rc_fb_links(actor,page_id,sealed) values(${actor},${id},${row.sealed})`;
+      const { name, token } = await confirmation(secret, actor, id, row.sealed, cfg);
+      const [pin] = await t`update private.rc_fb_config set pinned_page=${id},expected_name=${name}
+        where singleton and (pinned_page is null or pinned_page=${id}) returning 1`;
+      if (!pin) throw new FbError("page");
+      const sealed = await seal(secret, pageLabel(actor, id), token);
+      await t`insert into private.rc_fb_links(actor,page_id,sealed) values(${actor},${id},${sealed})`;
+      return name;
     });
-    return await status(sql, cfg, who, secret);
+    return await status(sql, { ...cfg, expected_name: confirmedName, pinned_page: id }, who, secret);
   }
   if (action !== "preview") throw new FbError("denied");
   const [link] = await sql`update private.rc_fb_links set last_attempt=now()

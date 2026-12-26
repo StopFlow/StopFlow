@@ -23,7 +23,7 @@ const jwt = (actor = 0, s = actor) =>
     /=/g,
     "",
   ) + ".sig";
-let mode = "ok", calls = 0;
+let mode = "ok", calls = 0, directCalls = 0, listCalls = 0;
 const fetcher: typeof fetch = async (input, opts) => {
   const u = new URL(String(input)), h = new Headers(opts?.headers);
   if (u.origin === project) {
@@ -54,7 +54,7 @@ const fetcher: typeof fetch = async (input, opts) => {
   assert.match(u.searchParams.get("appsecret_proof") || "", /^[a-f0-9]{64}$/);
   assert.equal(
     h.get("authorization"),
-    "Bearer synthetic-" + (u.pathname.includes("/me/") ? "user" : "page"),
+    "Bearer synthetic-" + (/\/(ratings|posts)$/.test(u.pathname) ? "page" : "user"),
   );
   if (u.pathname.endsWith("/me/permissions")) {
     return Response.json({
@@ -64,16 +64,31 @@ const fetcher: typeof fetch = async (input, opts) => {
       ) => ({ permission, status: mode === "refused" && i === 2 ? "declined" : "granted" })),
     });
   }
+  const fail = (code: number) =>
+    Response.json({ error: { code, message: "synthetic-private-diagnostic" } }, { status: 400 });
+  if (u.pathname === "/v26.0/" + pageId) {
+    directCalls++;
+    assert.equal(u.searchParams.get("fields"), "id,name,access_token");
+    assert(!u.searchParams.has("limit"));
+    if (mode === "expired") return fail(190);
+    if (mode === "slow") return fail(4);
+    if (["fallback", "noaccess", "empty"].includes(mode)) return fail(100);
+    return Response.json({
+      name: mode === "renamed" ? "Bistro Démo du Marché" : "Bistro Démo",
+      id: mode === "different" ? "222222222" : pageId,
+      access_token: mode === "missing" ? undefined : "synthetic-page",
+    });
+  }
   if (u.pathname.endsWith("/me/accounts")) {
+    listCalls++;
+    if (["empty", "renamed"].includes(mode)) return Response.json({ data: [] });
     const page = {
       name: mode === "wrong" ? "Autre" : "Bistro Démo",
-      id: mode === "different" ? "222222222" : pageId,
-      access_token: "synthetic-page",
+      id: mode === "noaccess" ? "222222222" : pageId,
+      access_token: mode === "missing" ? undefined : "synthetic-page",
     };
     return Response.json({ data: mode === "ambiguous" ? [page, { ...page, id: "444444" }] : [page] });
   }
-  const fail = (code: number) =>
-    Response.json({ error: { code, message: "synthetic-private-diagnostic" } }, { status: 400 });
   if (mode === "expired") return fail(190);
   if (mode === "broken") throw Error("synthetic-offline");
   if (u.pathname === "/v26.0/" + pageId + "/ratings") {
@@ -167,10 +182,20 @@ try {
   assert.equal(await callback(expired), "invalid");
   assert.equal((await run("status")).stage, "ready");
   assert.equal(calls, 0);
-  for (const condition of ["refused", "wrong", "ambiguous"]) {
+  for (
+    const [condition, error] of Object.entries({
+      refused: "permissions",
+      wrong: "page_name",
+      ambiguous: "page_ambiguous",
+      empty: "pages_empty",
+      missing: "page_token",
+    })
+  ) {
     mode = condition;
-    assert.equal((await associate()).error, condition === "refused" ? "permissions" : "page");
+    assert.equal((await associate()).error, error);
+    assert.equal((await run("status")).stage, "ready");
   }
+  assert.equal(directCalls, 0);
   mode = "ok";
   const response = await associate();
   assert.equal(response.stage, "confirm");
@@ -198,8 +223,39 @@ try {
   }
   assert.equal((await run("disconnect")).stage, "ready");
   assert.equal((await run("preview")).stage, "ready");
-  mode = "different";
-  assert.equal((await associate()).error, "page");
+  assert.equal((await run("status")).id, pageId);
+  await run("finish", "999999999", jwt(), 400);
+  for (
+    const [condition, error] of Object.entries({
+      different: "page",
+      noaccess: "page_access",
+      empty: "pages_empty",
+      missing: "page_token",
+      expired: "expired",
+      slow: "slow",
+      refused: "permissions",
+    })
+  ) {
+    mode = condition;
+    const lists: number = listCalls, direct: number = directCalls;
+    assert.equal((await associate()).error, error);
+    assert.equal((await run("status")).stage, "ready");
+    assert.equal(directCalls - direct, mode === "refused" ? 0 : 1);
+    assert.equal(listCalls - lists, ["noaccess", "empty", "missing"].includes(mode) ? 1 : 0);
+  }
+  mode = "fallback";
+  assert.equal((await associate()).id, pageId);
+  await run("cancel");
+  mode = "renamed";
+  const listsBefore = listCalls;
+  const renamed = await associate();
+  assert.equal(listCalls, listsBefore);
+  assert.deepEqual(renamed, { stage: "confirm", id: pageId, page: "Bistro Démo du Marché" });
+  assert.deepEqual(await run("status"), renamed);
+  assert.equal((await run("confirm", "222222222")).error, "conflict");
+  assert.equal((await run("confirm", pageId)).page, renamed.page);
+  assert.equal((await run("preview")).preview.comments[0].body, "Bonjour");
+  assert.equal((await run("disconnect")).id, pageId);
   mode = "ok";
   const state = await start();
   assert.equal(await callback(state), "ok");

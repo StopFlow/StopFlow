@@ -7,8 +7,8 @@ type Fetch = typeof fetch;
 type RecordData = Record<string, unknown>;
 export class FbError extends Error {}
 const text = (value: unknown, max = 2400) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const tokenOf = (value: unknown) => {
-  if (typeof value !== "string" || !/^[!-~]{10,8192}$/.test(value)) throw new FbError("permissions");
+const tokenOf = (value: unknown, error = "permissions") => {
+  if (typeof value !== "string" || !/^[!-~]{10,8192}$/.test(value)) throw new FbError(error);
   return value;
 };
 const canonical = (s: string) =>
@@ -70,6 +70,28 @@ async function exchange(fetcher: Fetch, cfg: Config, secret: string, args: Recor
   });
   return tokenOf(r.access_token);
 }
+async function get(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  path: string,
+  fields: string,
+  limit?: number,
+) {
+  if (!/^(?:me\/(?:accounts|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/.test(path)) {
+    throw new FbError("page");
+  }
+  const url = new URL(graph + path);
+  url.search = new URLSearchParams({
+    fields,
+    ...(limit ? { limit: String(limit) } : {}),
+    appsecret_proof: await proof(secret, token),
+  }).toString();
+  return await send(fetcher, url, {
+    method: "GET",
+    headers: { authorization: "Bearer " + token },
+  });
+}
 async function read(
   fetcher: Fetch,
   secret: string,
@@ -78,20 +100,37 @@ async function read(
   fields: string,
   limit: number,
 ) {
-  if (!/^(?:me\/(?:accounts|permissions)|[0-9]{4,24}\/(?:ratings|posts))$/.test(path)) {
-    throw new FbError("page");
-  }
-  const url = new URL(graph + path);
-  url.search = new URLSearchParams({
-    fields,
-    limit: String(limit),
-    appsecret_proof: await proof(secret, token),
-  }).toString();
-  const result = await send(fetcher, url, {
-    method: "GET",
-    headers: { authorization: "Bearer " + token },
-  });
+  const result = await get(fetcher, secret, token, path, fields, limit);
   return items(result.data).slice(0, limit);
+}
+const pageFields = "id,name,access_token";
+const isPageId = (id: unknown): id is string => typeof id === "string" && /^[0-9]{4,24}$/.test(id);
+function pageDetails(page: RecordData) {
+  if (!isPageId(page.id)) throw new FbError("page");
+  const name = text(page.name, 181);
+  if (name.length < 2 || name.length > 180 || /\p{Cc}/u.test(name)) {
+    throw new FbError("page_name");
+  }
+  return { id: page.id, name, token: tokenOf(page.access_token, "page_token") };
+}
+// A configured ID is authoritative even when the Page is renamed or /me/accounts is empty.
+// The ID comes exclusively from the private configuration. No substitution by name is allowed.
+async function pinnedPage(fetcher: Fetch, secret: string, user: string, id: string) {
+  if (!isPageId(id)) throw new FbError("page");
+  let direct: RecordData | undefined;
+  try {
+    direct = await get(fetcher, secret, user, id, pageFields);
+  } catch (e) {
+    if (!(e instanceof FbError) || !["permissions", "provider"].includes(e.message)) throw e;
+  }
+  if (direct && direct.id !== id) throw new FbError("page");
+  if (direct?.access_token) return pageDetails(direct);
+  // Some accounts expose the Page token only on the list edge. Accept the identical ID only.
+  const pages = await read(fetcher, secret, user, "me/accounts", pageFields, 100);
+  const listed = pages.find((p) => p.id === id);
+  if (listed) return pageDetails(listed);
+  if (direct) throw new FbError("page_token");
+  throw new FbError(pages.length ? "page_access" : "pages_empty");
 }
 export async function resolvePage(fetcher: Fetch, cfg: Config, secret: string, code: string) {
   const short = await exchange(fetcher, cfg, secret, { code, redirect_uri: redirect });
@@ -103,14 +142,15 @@ export async function resolvePage(fetcher: Fetch, cfg: Config, secret: string, c
   if (!required.every((k) => perms.some((p) => p.permission === k && p.status === "granted"))) {
     throw new FbError("permissions");
   }
-  const pages = await read(fetcher, secret, user, "me/accounts", "id,name,access_token", 100);
+  if (cfg.pinned_page !== null) return await pinnedPage(fetcher, secret, user, cfg.pinned_page);
+  const pages = await read(fetcher, secret, user, "me/accounts", pageFields, 100);
+  if (!pages.length) throw new FbError("pages_empty");
   const match = pages.filter((p) =>
-    typeof p.id === "string" && /^[0-9]{4,24}$/.test(p.id) &&
-    canonical(text(p.name, 180)) === canonical(cfg.expected_name) &&
-    (!cfg.pinned_page || p.id === cfg.pinned_page)
+    isPageId(p.id) && canonical(text(p.name, 181)) === canonical(cfg.expected_name)
   );
-  if (match.length !== 1) throw new FbError("page");
-  return { id: String(match[0].id), token: tokenOf(match[0].access_token) };
+  if (!match.length) throw new FbError("page_name");
+  if (match.length !== 1) throw new FbError("page_ambiguous");
+  return pageDetails(match[0]);
 }
 function date(value: unknown) {
   const when = Date.parse(text(value, 42));
