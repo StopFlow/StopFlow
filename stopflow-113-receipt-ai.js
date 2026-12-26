@@ -17,9 +17,30 @@
  };
  const message=code=>text[code]||'Le résultat du scan reste à vérifier. Vos saisies sont conservées.';
  const storageKey=(file,rotation)=>'stopflow-receipt-ai:'+S().actor+':'+S().dep+':'+S().doc.id+':'+file.id+':'+file.sha256+':'+rotation;
- async function extract(file,rotation,force){
+ async function extract(file,rotation,force,reuseOnly=false){
   const h=H(),s=S(),actor=s.actor,dep=s.dep,doc=s.doc.id,key=storageKey(file,rotation);if(flights.has(key))return flights.get(key);
   const task=(async()=>{let entry;try{entry=JSON.parse(localStorage.getItem(key)||'null');}catch{throw Object.assign(Error('AI_LOCAL_RECEIPT_INVALID'),{safeCode:'AI_LOCAL_RECEIPT_INVALID'});}
+   // Resuming a previously uploaded original must never authorize a provider call.
+   // Use a fresh read-only lookup, even if a previous paid retry is journalled.
+   if(reuseOnly){
+    const auth=await supabaseClient.auth.getSession(),token=auth.data?.session?.access_token;
+    if(!token)throw Error('AUTH_REQUIRED');
+    h.scopeStill(actor,dep);
+    if(s.doc?.id!==doc)throw Error('DOCUMENT_CHANGED');
+    const response=await fetch('/api/document-ai',{method:'POST',
+     headers:{'content-type':'application/json',authorization:'Bearer '+token},
+     body:JSON.stringify({action:'reuse',department:dep,id:file.id,request_id:crypto.randomUUID(),rotation}),
+     signal:AbortSignal.timeout(20000)});
+    const out=await response.json();
+    h.scopeStill(actor,dep);
+    if(s.doc?.id!==doc)throw Error('DOCUMENT_CHANGED');
+    if(!response.ok||!out.cached||!out.scan_id)throw Object.assign(Error('AI_REUSE'),{safeCode:out.safeCode||'AI_RESULT_UNCERTAIN'});
+    attempts.set(key,{data:{id:out.scan_id,state:'completed'},time:Date.now()});
+    if(entry&&localStorage.getItem(key)===JSON.stringify(entry)&&(!entry.scan_id||entry.scan_id===out.scan_id)){
+     entry.scan_id=out.scan_id;localStorage.setItem(key,JSON.stringify(entry));
+    }
+    return out;
+   }
    if(!entry||force&&entry.applied){entry={request_id:crypto.randomUUID(),force:false,mode:force?'reuse':'paid',applied:false};localStorage.setItem(key,JSON.stringify(entry));}
    if(!entry.mode){entry.mode=entry.retry_of?'paid':'reuse';if(!entry.retry_of)entry.force=false;localStorage.setItem(key,JSON.stringify(entry));}
    // A previous free lookup with no result is not an uncertain paid request.

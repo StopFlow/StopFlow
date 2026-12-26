@@ -10,6 +10,57 @@ async function hash(blob){return [...new Uint8Array(await crypto.subtle.digest('
 function storeCapture(){if(C.capture)localStorage.setItem(captureKey(),JSON.stringify(C.capture));else localStorage.removeItem(captureKey());}
 function forDocument(id=H.S.doc?.id){const old=new O.Intent(localStorage,pdfKey());if(old.current?.payload?.id){const key=pdfKey()+':'+old.current.payload.id,destination=new O.Intent(localStorage,key);if(destination.current&&destination.current.id!==old.current.id)throw Error('PDF_JOURNAL_COLLISION');destination.current=old.current;destination.save();old.clear();}const key=pdfKey()+':'+(id||'pending');if(!C.pdfReceipts.has(key))C.pdfReceipts.set(key,new O.Intent(localStorage,key));C.pendingPDF=C.pdfReceipts.get(key);}
 function sync(){C.capture=JSON.parse(localStorage.getItem(captureKey())||'null');C.pdfReceipts.clear();forDocument();C.notice=null;C.picking=false;}
+const scanPending='Analyse du bon en cours. Actualisez son état avant de le reprendre ou de le supprimer.';
+const scanDiscarded='Ce brouillon a été mis à la corbeille. La photo est conservée. Vous pouvez scanner un autre bon.';
+const scanUnknown='Impossible de vérifier ce bon. La photo reste en attente. Vérifiez la connexion et actualisez son état.';
+// A hidden item, an empty list and an HTTP error are never proof of deletion.
+// Check the original request, including the input identities before deduplication.
+async function checkCapture(){
+ const cap=C.capture;
+ if(!cap||(!cap.started&&!cap.result))return 'idle';
+ const {actor,department,request_id,payload}=cap;
+ same(actor,department);
+ const key=captureKey(),raw=localStorage.getItem(key);
+ const stale=()=>C.capture!==cap||raw!==localStorage.getItem(key);
+ if(raw!==JSON.stringify(cap)){H.status(scanUnknown,true);return 'changed';}
+ let answer;
+ try{
+  answer=await H.api('capture_status',{id:payload.id,file_id:payload.file_id,sha256:payload.sha256},request_id);
+ }catch{ /* Keep the pending photo until the pilot confirms its state. */ }
+ same(actor,department);
+ if(stale())return 'changed';
+ if(!answer||answer.request_id!==request_id||!['discarded','available','scanning'].includes(answer.state)){
+  // An unconfirmed registration is replayable only with its original intent.
+  if(cap.stage==='selected'&&answer?.state==='unconfirmed')return 'idle';
+  H.status(scanUnknown,true);return 'unknown';
+ }
+ const docId=cap.result?.document_id;
+ const item=docId&&H.S.list.find(d=>d.id===docId);
+ if(item)item.scan_in_progress=answer.state==='scanning';
+ if(answer.state==='scanning'){
+  H.status(scanPending);
+  return 'scanning';
+ }
+ if(answer.state==='available')return 'available';
+ // Retain the original in IndexedDB and a scoped reference, without duplicating
+ // the contents of the receipt. Never touch other drafts or AI receipts.
+ const parked=key+':discarded:'+request_id;
+ const ref=JSON.stringify({blobKey:cap.blobKey,request_id,sha256:payload.sha256});
+ try{
+  const prior=localStorage.getItem(parked);
+  if(prior!==null&&prior!==ref)throw Error('RECOVERY_CHANGED');
+  localStorage.setItem(parked,ref);
+  if(localStorage.getItem(parked)!==ref||stale())throw Error('RECOVERY_CHANGED');
+  localStorage.removeItem(key);
+ }catch{H.status('La photo reste en attente. Impossible de conserver sa copie locale.',true);return 'unknown';}
+ C.capture=null;C.picking=false;
+ if(item)H.S.list=H.S.list.filter(d=>d.id!==docId);
+ const i=H.S.intent?.current;
+ if(i?.id===request_id&&['control:capture','control:append'].includes(i.action))H.S.intent.clear();
+ if(!H.S.doc&&window.stopflowReceiptReading)window.stopflowReceiptReading.home=true;
+ H.status(scanDiscarded);
+ return 'discarded';
+}
 async function rpc(action,payload={},request=null){H.verify();const {data,error}=await supabaseClient.rpc('pilot_receipt_controls',{p_action:action,p_request:request,p_payload:{department:H.S.dep,...payload}});if(error)throw error;return data;}
 async function write(action,payload,request=uuid()){
  const S=H.S,a=S.actor,d=S.dep,epoch=S.epoch,i=S.intent;let intention;S.busy=true;H.render();
@@ -33,20 +84,58 @@ async function select(file,mode='new',options={}){
  if(mode==='append'&&!H.S.busy)await execute(options.read===false?'append-only':'append');
 }
 async function privateBytes(file){const r=await supabaseClient.storage.from('pilot-receipts-private').download(file.path);if(r.error)throw r.error;if(r.data.size!==file.bytes||await hash(r.data)!==file.sha256)throw Error('ORIGINAL_HASH_MISMATCH');return r.data;}
+async function finishCapture(cap){
+ same(cap.actor,cap.department);
+ const key=captureKey();
+ if(C.capture!==cap)return;
+ // A newer photo in a second tab must keep its own pending receipt.
+ const latest=JSON.parse(localStorage.getItem(key)||'null');
+ if(latest?.request_id!==cap.request_id){C.capture=latest;return;}
+ await photo('delete',cap.blobKey);
+ same(cap.actor,cap.department);
+ C.lastCapturedId=cap.result.document_id;C.picking=false;
+ if(C.capture!==cap)return;
+ const current=JSON.parse(localStorage.getItem(key)||'null');
+ if(current?.request_id===cap.request_id){localStorage.removeItem(key);C.capture=null;}
+ else C.capture=current;
+}
 async function execute(flow){
  if(C.running||H.S.busy||!C.capture||C.capture.quality?.accepted===false)return;C.running=true;H.render();const S=H.S,a=S.actor,d=S.dep,cap=C.capture;
  try{
- if(cap.actor!==a||cap.department!==d)throw Error('ACTOR_CHANGED');cap.flow=cap.flow||flow;storeCapture();
+ if(cap.actor!==a||cap.department!==d)throw Error('ACTOR_CHANGED');
+ const resumeUploaded=cap.stage==='uploaded';
+ if(!['idle','available'].includes(await checkCapture()))return;
+ same(a,d);if(cap!==C.capture)return;
+ cap.flow=cap.flow||flow;storeCapture();
  H.status('Enregistrement de l’original privé…');
  if(cap.stage==='selected'){
  if(!cap.started){if(S.dirty){if(!await stopflowDialogs.confirm('Enregistrer le brouillon actuel avant cette photo ?'))return;await H.save();}if(cap.mode==='append')cap.payload.version=S.doc.revision;cap.started=true;storeCapture();}
  const result=await write(cap.mode==='append'?'append':'capture',cap.payload,cap.request_id);same(a,d);cap.result=result;cap.stage='registered';storeCapture();
  }
- const file=cap.result.file,blob=await photo('get',cap.blobKey);same(a,d);
+ const file=cap.result.file,blob=resumeUploaded?null:await photo('get',cap.blobKey);same(a,d);
  if(blob){if(await hash(blob)!==file.sha256)throw Error('ORIGINAL_HASH_MISMATCH');const r=await Promise.race([supabaseClient.storage.from('pilot-receipts-private').upload(file.path,new Uint8Array(await blob.arrayBuffer()),{contentType:file.mime,upsert:false}),new Promise((_,reject)=>setTimeout(()=>reject(Error('ORIGINAL_UPLOAD_UNCONFIRMED')),30000))]);if(r.error){try{await privateBytes(file);}catch{throw r.error;}}}
- const privateOriginal=await privateBytes(file);same(a,d);cap.stage='uploaded';storeCapture();
+ const privateOriginal=await privateBytes(file);same(a,d);
+ if(resumeUploaded){
+  const saved=window.stopflowReceiptState.drafts(localStorage,a,d).some(x=>x.doc.id===file.document_id);
+  if(saved&&window.stopflowReceiptReading){
+   // A previous manual edit wins over a fresh extraction. Use the existing
+   // revision comparison and keep the draft until its owner confirms it.
+   await window.stopflowReceiptReading.resume(file.document_id);
+   same(a,d);
+   if(S.doc?.id===file.document_id&&S.dirty)await finishCapture(cap);
+   return;
+  }
+ }else{cap.stage='uploaded';storeCapture();}
  let fresh=await H.api('read',{id:cap.result.document_id});same(a,d);S.tab='receipt';H.currentData(fresh);S.dirty=false;if(file.mime.startsWith('image/')){if(S.objectUrl)URL.revokeObjectURL(S.objectUrl);S.objectUrl=URL.createObjectURL(privateOriginal);S.previewName=file.name;}
- if(window.stopflowReceiptReading&&['start','catalogue','append'].includes(cap.flow)){const readable=cap.reading_engine==='ai'?await window.stopflowReceiptReading.readAll({engine:'ai'}):window.stopflowReceiptReading.effective();cap.reading_result=readable;if(cap.flow==='start'&&readable?.can_start===true)await window.stopflowReceiptReading.start();else if(cap.flow==='catalogue')window.stopflowReceiptReading.mode='catalogue';fresh=S.doc;}
+ if(window.stopflowReceiptReading&&['start','catalogue','append'].includes(cap.flow)){
+  const reading=window.stopflowReceiptReading;
+  if(resumeUploaded){reading.rotation=cap.rotation||0;reading.home=false;}
+  const readable=cap.reading_engine==='ai'?await reading.readAll({engine:'ai',reuseOnly:resumeUploaded}):reading.effective();
+  cap.reading_result=readable;
+  if(cap.flow==='start'&&readable?.can_start===true&&S.doc.receipt_state==='awaiting_control')await reading.start();
+  else if(cap.flow==='catalogue')reading.mode='catalogue';
+  fresh=S.doc;
+ }
  else if(cap.flow==='start'&&fresh.receipt_state==='awaiting_control'){
  if(!cap.start_payload){cap.start_payload={id:fresh.id,version:fresh.revision};storeCapture();}
  await write('start',cap.start_payload,cap.start_id);
@@ -56,8 +145,15 @@ async function execute(flow){
  else if(cap.reading_result)H.status(window.stopflowReceiptReading.readMessage(cap.reading_result),!cap.reading_result.can_start);
  else if(cap.flow==='append')H.status('Page ajoutée explicitement à ce document. Aucun autre dossier créé.');
  else if(fresh.receipt_state==='complete')H.status('Document déjà enregistré : fiche et contrôle terminé conservés, sans doublon.');else H.status('Document associé ouvert. Vérifiez les lignes proposées ; quantité reçue, température et conformité restent à renseigner. Le contrôle n’est pas terminé.');
- await photo('delete',cap.blobKey);same(a,d);C.lastCapturedId=cap.result.document_id;C.capture=null;storeCapture();C.picking=false;
- }catch(e){H.status(message(e),true);throw e;}finally{C.running=false;H.render();}
+ await finishCapture(cap);
+ }catch(e){
+  same(a,d);
+  if(C.capture===cap&&cap.result&&(e?.code==='42501'||Number(e?.statusCode)===400)){
+   const state=await checkCapture();
+   if(state==='discarded'||state==='scanning'||state==='unknown')return;
+  }
+  H.status(message(e),true);throw e;
+ }finally{C.running=false;H.render();}
 }
 function message(e){return ({PHOTO_RESCUE_UNAVAILABLE:'La photo ne peut pas être conservée dans ce navigateur. Aucun nouveau dossier n’est créé. Gardez cet onglet ouvert et réessayez.',CAPTURE_ALREADY_PENDING:'Une autre photo attend sa reprise. Reprenez-la avant de créer un nouveau dossier.',ORIGINAL_HASH_MISMATCH:'L’empreinte de l’original diffère. Aucun contrôle terminé n’est annoncé.',ORIGINAL_UPLOAD_UNCONFIRMED:'Transfert non confirmé. La photo et le dossier de reprise sont conservés ; reprenez le même enregistrement.',RECONCILIATION_REQUIRED:'Un envoi reste à vérifier. Reprenez-le avant une nouvelle intention.',CONTROL_PDF_UNCONFIRMED:'PDF non confirmé. Le brouillon, les originaux et le même identifiant d’envoi sont conservés.',ORIGINAL_IMAGE_UNREADABLE:'Photo non lisible pour le PDF. L’original et le brouillon sont conservés.',ORIGINAL_PDF_UNREADABLE:'PDF original illisible ou protégé. Le brouillon reste disponible.',CONTROL_PDF_SIZE_LIMIT:'Le bon dépasse la taille autorisée. Les originaux et la fiche sont conservés ; aucun contrôle terminé n’est annoncé.',ANNEX_PAGE_LIMIT:'Trop de pages pour ce bon. Les originaux et le brouillon sont conservés.',ORIGINAL_TOTAL_LIMIT:'Les originaux dépassent la taille du traitement. Ils restent conservés, sans contrôle déclaré terminé.'})[e?.status||e?.message]||H.errorText(e);}
 function intake(){if(window.stopflowReceiptReading)return window.stopflowReceiptReading.intake();const cap=C.capture;return `<section class="sf102-intake"><h2>${cap?'Document sélectionné':'Photographier ou importer un document'}</h2><p>Chaque nouveau document possède sa réception et sa fiche. Les pages d’un même bon sont ajoutées uniquement avec « Ajouter une page à ce document ».</p>${cap?`<p><strong>${escape(cap.payload.name)}</strong> · ${Math.ceil(cap.payload.bytes/1024)} Ko</p><p>Photo conservée pour la reprise. Aucune reconnaissance automatique de produits.</p><div class="sf102-actions">${cap.flow?'<button type="button" class="btn primary" data-receipt="capture-resume">Reprendre le même enregistrement</button>':'<button type="button" class="btn ghost" data-receipt="capture-only">Enregistrer seulement</button><button type="button" class="btn primary" data-receipt="capture-ai">Scanner avec l’IA</button>'}${cap.stage==='selected'&&!H.S.intent.current?'<button type="button" class="btn ghost" data-receipt="capture-cancel">Annuler</button>':''}</div>`:`<label class="sf102-upload">Photo ou document PDF / image<input type="file" data-capture-file accept="application/pdf,image/jpeg,image/png,image/webp"></label><p>Un document à la fois, jusqu’à 15 Mo. Un PDF multipage reste un seul document.</p><button type="button" class="btn ghost" data-receipt="capture-cancel">Retour</button>`}</section>`;}
@@ -96,5 +192,5 @@ async function action(a,b){
  return false;
 }
 function bind(h){H=h;return C;}
-window.stopflowReceiptControl={host:()=>H,forDocument,finishState,updateFinishUI,photo,privateBytes,persistCapture:storeCapture,bind,sync,select,execute,write,rpc,saveControl,action,intake,controls,message,state:C,hasPending:()=>Boolean(C.capture||C.pendingPDF?.current)};
+window.stopflowReceiptControl={host:()=>H,forDocument,finishState,updateFinishUI,photo,privateBytes,persistCapture:storeCapture,bind,sync,checkCapture,scanPending,scanDiscarded,select,execute,write,rpc,saveControl,action,intake,controls,message,state:C,hasPending:()=>Boolean(C.capture||C.pendingPDF?.current)};
 })();

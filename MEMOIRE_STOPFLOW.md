@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 25 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 26 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -67,6 +67,13 @@
 - Dépendances du pilote. Migration 20261223050000_stopflow_pilot_workspaces.sql, ressources stopflow-129-workspaces.js et .css, tests/pilot-workspaces.cjs. Aucun changement de plan ou de fiche lors du déploiement.
 
 ### Réception des marchandises · Cuisine et Salle
+
+#### Reprendre un bon après une interruption · 26 décembre 2026
+
+- Rouvrir **Réception** depuis le raccourci ou le module. Si le bon affiche **Analyse en cours · Actualiser**, toucher cette ligne pour vérifier son état. La corbeille est indisponible pendant l’analyse, y compris depuis un autre appareil. Une fois la lecture terminée, **Reprendre le bon enregistré** récupère le résultat disponible sans renvoyer la photo au fournisseur. Les corrections locales sont prioritaires.
+- Si le serveur confirme que le brouillon de cette photo est à la corbeille, la photo est mise de côté sur ce navigateur. Un nouveau bon peut être sélectionné. Ne pas vider les données du navigateur. Une liste vide, un refus d’accès ou une perte de réseau ne confirment aucune suppression.
+- Les opérations de scan et de suppression verrouillent brièvement le même bon. Le pilote vérifie le compte, le service, la demande de capture, les identifiants et l’empreinte du fichier. Aucun nouveau droit. Une tentative ancienne sans résultat reste à vérifier séparément. Ne pas libérer un montant réservé, restaurer le bon ou relancer une analyse automatiquement.
+- Test isolé avec les services simulés et les fichiers du pilote compilés, `STOPFLOW_RECOVERY_ONLY=1 node tests/receipt-ai-browser.cjs`. Inclut la reprise en salle, les refus, la perte de connexion, la concurrence avec la corbeille et la conservation des corrections. Vérifier également l’appareil physique de l’équipe.
 
 #### Scanner et suivi des prix · 22 décembre 2026
 
