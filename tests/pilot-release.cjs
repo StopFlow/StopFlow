@@ -23,7 +23,7 @@ try {
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
   assert(index.includes('stopflow-122-feedback.js?v=20261226-rc1'));
   assert(release.source_assets['stopflow-122-feedback.js']);
-  assert(index.includes('stopflow-133-relation.js?v=20261226-fb3'));
+  assert(index.includes('stopflow-133-relation.js?v=20261226-fb6'));
   assert(release.source_assets['stopflow-133-relation.js']);
   assert(release.source_assets['stopflow-133-relation.css']);
   assert(index.includes('stopflow-110-receipt-guide.js?v=20261226-reprise1'));

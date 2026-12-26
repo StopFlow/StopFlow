@@ -33,3 +33,31 @@ main,.stack,.card,form,#matches{display:flex;flex-direction:column;gap:15px}main
 @media(max-width:370px){nav button{font-size:9.75px}.heading button.primary{padding:9px 7px}}
 .fb-panel{border-color:#c4d9fa}.fb-panel .fb-open{padding:10px 15px;background:#194ede;color:white}.fb-setup{font-size:14px;color:#355078}.fb-setup summary{cursor:pointer;color:var(--blue);font-weight:700;line-height:2}.fb-setup p{margin:8px 0}.fb-setup code{overflow-wrap:anywhere;font-size:13px}.fb-setup>code{display:block;background:#f4f7fc;padding:12px;border-radius:8px;margin:6px 0}.fb-results p{margin-top:5px}.fb-results .block small{margin-top:4px}
 @media(max-width:760px){.fb-panel>.row:last-child>*{width:100%}.fb-results{grid-template-columns:1fr}}
+
+/* La consultation reste dans Avis et Messages. */
+.fb-entry-line .grow{min-width:min(100%,240px)}
+.fb-entry .hint{flex:1 1 270px}
+.fb-groups{border-top:1px solid var(--line);padding-top:12px}
+.fb-return{display:flex;flex-direction:column;gap:8px;padding:17px 0 2px;border-top:1px solid var(--line)}
+.fb-return p{font-size:16px;line-height:1.55;max-width:85ch;overflow-wrap:anywhere}
+.fb-post{display:flex;align-items:flex-start;gap:9px;max-width:90ch;padding:12px;border-radius:10px;background:#f1f5fb;color:#314f76;font-size:14px}
+.fb-post svg{margin-top:2px}
+@media(max-width:760px){
+ .fb-panel>.fb-entry-line>button,.fb-entry>.row>button{width:100%}
+ .fb-panel>.fb-entry-line>.grow{min-width:min(180px,72%)}
+ .fb-entry>.fb-entry-line:last-child>*{width:auto}
+ .fb-entry>.fb-entry-line:last-child>button{width:100%}
+ .fb-reader .fb-entry-line>.grow{min-width:100px}
+ .fb-reader .fb-entry-line>button{width:auto;padding-inline:9px}
+ .fb-reader .fb-entry-line>[data-act="fb-read"]{display:none}
+ .fb-reader .fb-groups{gap:5px;padding-top:9px}
+ .fb-reader .fb-groups button[data-act]{width:auto;flex:1 1 auto;padding:7px;min-width:44px;font-size:13px}
+ .fb-reader .fb-groups svg{display:none}
+ .fb-reader,.fb-results{gap:10px}
+ .fb-return{padding-top:12px}
+}
+@media(max-width:370px){
+ .fb-reader .fb-entry-line>button svg{display:none}
+ .fb-reader .fb-groups button{font-size:12px;padding-inline:5px}
+ .fb-results .tag{font-size:11px;padding-inline:6px}
+}

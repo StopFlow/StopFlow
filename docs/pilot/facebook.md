@@ -12,7 +12,21 @@ Le pilote permet à chaque administrateur actif de consulter à la demande les a
 3. Dans les secrets des fonctions Supabase du projet pilote, créer `STOPFLOW_FACEBOOK_APP_SECRET` avec la clé secrète de l’application Meta. La valeur reste côté serveur. Ne la copier ni dans une discussion, ni dans Git, ni dans le frontend.
 4. Sur l’[adresse stable du pilote](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/), ouvrir **Relation client → Paramètres → Connexions**. Sur téléphone, l’onglet s’appelle **Réglages**. Si nécessaire, cliquer sur **Vérifier la connexion**. Cliquer sur **Connecter Facebook**, puis **Continuer sur Facebook**.
 5. Dans le nouvel onglet, autoriser uniquement la Page voulue. Aller jusqu’au message qui invite à fermer l’onglet. Revenir dans StopFlow et cliquer sur **Vérifier le retour**. Contrôler le nom renvoyé par Meta et le numéro, puis cliquer sur **Associer cette Page** avant l’heure indiquée. Un refus, une ambiguïté ou un droit de lecture manquant empêche l’association.
-6. Cliquer sur **Lire les avis et commentaires**. Vérifier séparément les deux listes. Un avertissement dans une liste indique un accès incomplet ou une erreur du fournisseur. Une liste vide signifie que l’API a répondu sans renvoyer d’élément.
+6. Quand le badge indique **Connecté**, conserver la connexion. Les raccourcis **Ouvrir les avis** et **Ouvrir les commentaires** mènent aux onglets correspondants.
+
+## Lire les retours dans Relation client
+
+Une fois la Page associée, inutile de repasser par les paramètres. Chaque demande de lecture vérifie les droits de la direction. Ouvrir Relation client seul ne lance aucune lecture sur Facebook.
+
+- **Vue d’ensemble → Voir tous les retours** rassemble les avis et les commentaires dans un fil, du plus récent au plus ancien. Les heures sont celles de Bruxelles.
+- **Avis** affiche les avis et recommandations. « Recommande » et « Ne recommande pas » correspondent aux choix transmis par Facebook. Le texte peut exprimer une opinion différente.
+- **Messages** affiche les commentaires publics avec un extrait de la publication, si disponible. Les conversations privées Messenger restent séparées.
+- Les trois accès fonctionnent même si aucun dossier n’a été créé. **Tout**, **Avis** et **Commentaires** réutilisent la même lecture. **Actualiser** relit la Page lorsque le lecteur est ouvert. Le serveur impose cinq secondes entre deux lectures.
+- Une liste indisponible se distingue d’une liste vide. En cas de lecture partielle, seul le nombre de commentaires reçus est connu.
+- **Dossiers**, la sortie du lecteur, la fermeture du module ou le passage du navigateur en arrière-plan effacent les textes affichés et conservent l’association. Une réponse arrivée après la sortie ne rétablit aucun texte. Un clic sur **Avis** ou **Messages** relance la consultation.
+- **Nouveau** quitte le lecteur et ouvre le formulaire de l’équipe. Le type et l’origine sont proposés pour une liste filtrée. Aucun nom, texte, choix ou note du client n’est copié. La consultation seule ne modifie aucun dossier ni compteur.
+
+La correction d’affichage utilise le connecteur existant. Elle ne demande aucune migration ni modification du compte Meta.
 
 L’aperçu est limité à 10 recommandations et 20 commentaires, parmi les 10 derniers commentaires de chacune des 5 dernières publications renvoyées. Les auteurs, leurs identifiants et les pièces jointes sont exclus. Les textes eux-mêmes peuvent contenir des informations personnelles. L’aperçu s’efface en quittant l’écran ou en masquant l’onglet. La consultation n’entraîne aucune publication, réponse ou suppression sur Facebook.
 

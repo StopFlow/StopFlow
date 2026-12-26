@@ -7,7 +7,7 @@
  const current=async id=>{if(!id||actor()!==id)throw Error('SESSION');
   const {data}=await supabaseClient.auth.getSession();
   if(data?.session?.user?.id!==id||actor()!==id)throw Error('SESSION')};
- let latest, flight, active;
+ let latest, flight, active, lastRead=0; // Seule l’heure de la dernière lecture survit à la fermeture du module.
  const summary=()=>actor() && latest?.user===actor() && latest.summary?.access?latest.summary:null;
  function change(id,value){
   if(actor()!==id)return;
@@ -134,11 +134,11 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb1';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb6';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
-  let fbTimer,fbRefreshing=false;
+  let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbLinked=false;
   const allow=k=>profile?.rights.includes(k),admin=()=>profile?.admin,manager=()=>profile?.manager,canCreate=()=>manager()&&['reviews','reply','booking','complaints'].some(allow);
   const one=s=>base.querySelector(s),many=s=>[...base.querySelectorAll(s)];
   const name=id=>team.find(t=>t.id===id)?.name||'Équipe';
@@ -147,7 +147,7 @@ SOFTWARE.
   const valid=()=>!signal.aborted&&user===actor();
   function stop(){
    if(signal.aborted)return;
-   controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
+   forgetFacebook();controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
    if(modal.open)modal.close();modal.remove();if(actor()===user&&!document.hidden)check(true);
   }
   active={stop};
@@ -158,7 +158,10 @@ SOFTWARE.
   clock=setInterval(()=>{if(!valid())return stop();if(!busy&&profile)void recheck()},30000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){
     host.style.visibility='hidden';
-    if(data?.preview&&section==='connections'&&screen==='settings'){delete data.preview;draw()}
+    const hadReading=!!reading;
+    forgetFacebook();
+    if(hadReading&&!popup)draw();
+    else if(fbWorkspace()&&busy)feedback('');
    }else void recheck(true)},{signal});
   async function rpc(action,p={}){
    if(!valid())throw Error('SESSION');await current(user);
@@ -186,6 +189,7 @@ SOFTWARE.
     if(e.message==='SESSION')return stop();
     const text=({RC_DENIED:'Accès refusé ou modifié. Actualise les autorisations.',RC_CONFLICT:'Ce dossier a changé. Copie tes modifications puis actualise avant de réessayer.',RC_INVALID:'Vérifie les champs et la prochaine action.',RC_PENDING:'Termine les tâches et traite ou efface le brouillon avant de clôturer.',RC_ASSIGNEE:'Cette personne ne peut pas consulter le dossier.',RC_DATE:'Cette heure n’existe pas à Bruxelles.',RC_CLOSED:'Le dossier est déjà clôturé.'})[e.message]||'Opération non confirmée. Vérifie les informations et actualise avant de réessayer.';
     if(!one('#flash')||e.message==='RC_DENIED'){
+     forgetFacebook();
      base.innerHTML=box(title('Relation client')+tip(text,'orange')+btn('exit','Retour à l’accueil','arrow-left'));dirty=false;
     }else feedback(text,true);
    }finally{busy=false;base.inert=false;base.removeAttribute('aria-busy')}
@@ -213,13 +217,16 @@ SOFTWARE.
   function home(){
    const pending=items.filter(c=>c.status==='open'),list=next(items),unread=batch(pending,c=>c.unread),urgent=list.filter(c=>c.priority);
    const tiles=[['priority','Prioritaires','flag',urgent.length],['unread','Non lus','mail',unread],['waiting','Attente client','hourglass',batch(items,c=>c.status==='waiting')],['late','Relances','alarm-clock',batch(items,due)]];
-   if(allow('reviews'))tiles.unshift(['new','Nouveaux avis','star',batch(list,c=>review(c)&&c.unread)]);
+   if(allow('reviews'))tiles.unshift(['new','Avis et commentaires non lus','star',batch(list,c=>review(c)&&c.unread)]);
    if(manager())tiles.push(['review','À valider','file-pen-line',batch(list,c=>c.stage==='review')]);
    const metrics=tiles.map(([id,n,k,v])=>`<button type="button" class="metric" data-act="filter" data-v="${id}"><strong>${ico(k,20)} ${v}</strong>${n}</button>`).join('');
-   return `<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} À traiter</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
+   const feed=fbAllowed()?box(row(platform('facebook')+title('Facebook','Avis, recommandations et commentaires publics')+
+    btn('fb-open','Voir tous les retours','arrow-right','primary','all'),'fb-entry-line'),'fb-panel fb-entry'):'';
+   return feed+`<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} À traiter</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
    ${box(row(title('Priorités du jour')+badge(urgent.length,'red'))+(urgent.slice(0,2).map(item).join('')||empty('Aucune urgence','Les dossiers prioritaires apparaîtront ici.'))+(urgent.length>2?btn('filter','Voir les priorités','flag','lite','priority'):''))}
-   ${box(row(title('À reprendre',date(Date.now())+' · Bruxelles')+btn('page','Tout voir','chevron-right','bare','messages'))+(list.slice(0,5).map(item).join('')||empty('Aucun dossier en attente',manager()?'Ajoute une demande reçue en salle, au téléphone ou sur une plateforme.':'Les demandes qui te sont accessibles apparaîtront ici.')))}
-   ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+tip('Dossiers saisis manuellement. Aucun envoi automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
+   ${box(row(title('À reprendre',date(Date.now())+' · Bruxelles')+btn('folders','Tout voir','chevron-right','bare','messages'))+(list.slice(0,5).map(item).join('')||empty('Aucun dossier en attente',manager()?'Ajoute une demande reçue en salle, au téléphone ou sur une plateforme.':'Les demandes qui te sont accessibles apparaîtront ici.')))}
+   ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+
+    tip('Les compteurs concernent les dossiers de l’équipe. Aucun envoi automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
    </div>`;
   }
 
@@ -270,10 +277,19 @@ SOFTWARE.
    'side '+(tab==='details'?'':'hideNarrow'));
   }
   function inbox(){
+   const withFacebook=fbWorkspace();
+   if(withFacebook&&reading?.preview)return fbResults();
    const f=filtered(),count=Object.values(filters).filter(Boolean).length;
-   const list=box(row(title(f.length+' dossier'+(f.length===1?'':'s'))+btn('popup',count?'Filtres · '+count:'Filtres','list-filter','lite','filters'))+
-    (count?btn('clear','Tout afficher','rotate-ccw','bare'):'')+`<div class="stream">${f.map(item).join('')||empty('Aucun dossier',count?'Essaie un autre filtre.':'Aucune synchronisation externe active.')}</div>`,'listing '+(selected?'hidePhone':''));
-   return `<div class="inbox ${selected?'has':''}">${list}${selected?thread(selected)+side(selected):box(empty(f.length?'Choisis un dossier':'Tout est à jour','Ouvrir un message le marque comme lu, sans clôturer le dossier.')+(canCreate()?btn('popup','Ajouter un dossier','plus','primary','create'):''),'welcome')}</div>`;
+   if(!selected&&!f.length&&!count){
+    if(withFacebook)return fbEntry()+box(row(ico('inbox',22)+title('Dossiers de l’équipe',
+     'Aucun dossier créé. '+(canCreate()?'Pour garder une trace, utilise « Nouveau » et rédige un résumé.':'Les dossiers sont créés manuellement.'))));
+    if(screen==='cases')return box(row(ico('clipboard-list',22)+title('Aucun dossier de suivi',
+     'Les réclamations, les compliments et les dossiers avec une tâche apparaissent ici.'))+
+     (fbAllowed()?row(btn('page','Voir les avis','star','lite','reviews')+btn('page','Voir les commentaires','messages-square','lite','messages')):''));
+   }
+   const list=box(row(title(f.length+' dossier'+(f.length===1?'':'s')+(withFacebook?' de l’équipe':''))+btn('popup',count?'Filtres · '+count:'Filtres','list-filter','lite','filters'))+
+    (count?btn('clear','Tout afficher','rotate-ccw','bare'):'')+`<div class="stream">${f.map(item).join('')||empty('Aucun dossier',count?'Essaie un autre filtre.':'Les dossiers sont créés manuellement.')}</div>`,'listing '+(selected?'hidePhone':''));
+   return (withFacebook?fbEntry():'')+`<div class="inbox ${selected?'has':''}">${list}${selected?thread(selected)+side(selected):box(empty(f.length?'Choisis un dossier':'Aucun dossier à afficher',count&&!f.length?'Modifie ou efface les filtres pour retrouver tes dossiers.':'Ouvrir un message le marque comme lu, sans clôturer le dossier.')+(canCreate()?btn('popup','Ajouter un dossier','plus','primary','create'):''),'welcome')}</div>`;
   }
   function overview(){
    const ans=items.filter(c=>c.first_reply),elapsed=ans.reduce((sum,c)=>sum+Date.parse(c.first_reply)-Date.parse(c.created_at),0);
@@ -349,7 +365,8 @@ SOFTWARE.
         u.searchParams.get('redirect_uri')!==returnUrl||u.searchParams.get('response_type')!=='code')return {error:'offline'};
     }
     if(Number.isFinite(answer.remainingMs))answer.checkAt=Date.now()+answer.remainingMs;
-    if(document.hidden)delete answer.preview;
+    if(answer.stage)fbLinked=answer.stage==='connected';
+    if(action!=='preview'||document.hidden)delete answer.preview;
     return answer;
    }catch(e){if(['SESSION','RC_DENIED'].includes(e.message))throw e;return {error:'offline'}}
    finally{clearTimeout(timeout);signal.removeEventListener('abort',abort)}
@@ -383,18 +400,109 @@ SOFTWARE.
    }catch{if(valid())stop()}
    finally{fbRefreshing=false}
   }
-  function fbPreview(p){
-   const line=x=>'<div class="block">'+row(
-     (x.opinion==='positive'?badge('Recommande','green'):x.opinion==='negative'?badge('Ne recommande pas','orange'):'')+
-     (x.rating?badge(x.rating+' / 5','grey'):'')+'<small>'+E(date(x.at))+'</small>')+
-     (x.post?'<small>Publication · '+E(x.post)+'</small>':'')+'<p>'+E(x.body||'Sans texte')+'</p></div>';
-   const panel=(name,rows,hint,i)=>box(title(name+(rows?' · '+rows.length:''),hint)+
-     (!rows?tip(fbError[p.problems?.[i]]||'Lecture indisponible pour le moment.','orange'):
-        rows.length?rows.map(line).join(''):'<p>Aucun résultat renvoyé par Facebook.</p>'));
-   return tip('Aperçu temporaire. Quitter cet écran efface les textes affichés. Aucun dossier n’est créé.')+
-     (p.incomplete?tip('Certains commentaires sont indisponibles. L’aperçu peut être incomplet.','orange'):'')+
-     '<div class="pair fb-results">'+panel('Avis',p.reviews,'Jusqu’à 10 recommandations de la Page',0)+
-     panel('Commentaires',p.comments,'Jusqu’à 20 commentaires sur les 5 dernières publications',1)+'</div>';
+  // Aucune donnée de lecture dans les dossiers, les réglages ou le stockage du navigateur.
+  const fbAllowed=()=>admin()&&allow('connections')&&allow('reviews');
+  const fbWorkspace=()=>fbAllowed()&&!selected&&['reviews','messages'].includes(screen);
+  function forgetFacebook(){
+   readVersion++;reading=null;
+  }
+  function switchFacebook(group){
+   if(!fbWorkspace()||!reading||!['all','reviews','comments'].includes(group))return;
+   const dest=group==='comments'?'messages':group==='reviews'?'reviews':screen;
+   if(dest!==screen)filters={};
+   screen=dest;reading.group=group;draw();
+  }
+  function fbEntry(){
+   const reviews=screen==='reviews';
+   const label=reviews?'Avis et recommandations Facebook':'Commentaires publics Facebook';
+   const hint=reviews?'Jusqu’à 10 avis de la Page.':'Sur les 5 dernières publications. Les messages privés restent dans Messenger.';
+   const pending=reading?.pending;
+   const action=pending?btn('fb-close','Voir les dossiers','inbox'):
+    btn('fb-read',reviews?'Lire les avis':'Lire les commentaires','refresh-cw','primary');
+   return box(row(platform('facebook')+title(label,pending||hint)+action,'fb-entry-line')+
+    (reading?.error?row(tip(reading.error,'orange')+btn('page','Voir la connexion','settings-2','lite','settings')):''),
+    'fb-panel fb-entry'+(pending?' fb-loading':''));
+  }
+  function fbResults(){
+   const {page,preview:p,group}=reading,all=group==='all',isReview=group==='reviews';
+   const list=k=>Array.isArray(p[k])&&!p.problems?.[k==='reviews'?0:1]?p[k]:null;
+   const reviews=list('reviews'),comments=list('comments');
+   const groupBtn=(key,label,values,icon)=>'<button type="button" data-act="fb-group" data-v="'+key+
+     '" aria-pressed="'+(key===group)+'" class="'+(key===group?'primary':'')+'">'+ico(icon)+label+
+     (key==='all'?'':values?' · '+values.length+(key==='comments'&&p.incomplete?(values.length===1?' reçu':' reçus'):''):' · Indisponible')+'</button>';
+   const error=i=>fbError[p.problems?.[i]]||'Cette liste est momentanément indisponible.';
+   const summary=row(platform('facebook')+title(page||'Page Facebook','Lecture seule · '+time(lastRead))+
+     btn('fb-read','Actualiser Facebook','refresh-cw','lite')+btn('fb-close','Dossiers','inbox'),'fb-entry-line')+
+     row(groupBtn('all','Tout',null,'layout-dashboard')+groupBtn('reviews','Avis',reviews,'star')+
+      groupBtn('comments','Commentaires',comments,'messages-square'),'fb-groups')+
+     (!comments?tip('Commentaires indisponibles. '+error(1),'orange'):
+       p.incomplete?tip('Lecture partielle. Facebook n’a pas fourni tous les commentaires.','orange'):'')+
+     (!reviews?tip('Avis indisponibles. '+error(0),'orange'):'');
+   const label=all?'Avis et commentaires':isReview?'Avis et recommandations':'Commentaires sur les publications';
+   const yes=reviews?.filter(r=>r.opinion==='positive').length||0,no=reviews?.filter(r=>r.opinion==='negative').length||0;
+   const counts=(all||isReview)&&reviews?.length?
+     row(badge('Recommande · '+yes,'green')+badge('Ne recommande pas · '+no,'orange')+
+     (reviews.length-yes-no?badge('Sans choix · '+(reviews.length-yes-no),'grey'):'')):'';
+   const rows=[];
+   if(all||isReview)for(const item of reviews||[])rows.push({item,review:true});
+   if(all||!isReview)for(const item of comments||[])rows.push({item,review:false});
+   const line=({item:x,review})=>{
+    const vote=x.opinion==='positive'?badge('Recommande','green'):x.opinion==='negative'?badge('Ne recommande pas','orange'):badge('Choix non renseigné','grey');
+    const stars=Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5?badge(x.rating+' / 5','grey'):'';
+    const when=x.at&&Number.isFinite(Date.parse(x.at))?date(x.at):'Date non renseignée';
+    return '<article class="fb-return">'+
+      row((review?(all?badge('Avis','grey'):'')+vote+stars:badge('Commentaire public'))+'<small>'+E(when)+'</small>')+
+      (!review?'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+E(x.post||'Extrait indisponible')+'</span></div>':'')+
+      '<p>'+E(x.body||'Texte non fourni')+'</p></article>';
+   };
+   const available=all?reviews||comments:isReview?reviews:comments;
+   const listing=!available?'':!rows.length?empty(all?'Aucun retour reçu':isReview?'Aucun avis reçu':'Aucun commentaire reçu',
+       (all||!isReview)&&p.incomplete?'Une partie des réponses est indisponible.':'La liste accessible est vide pour cette lecture.'):
+     rows.sort((a,b)=>(Date.parse(b.item.at)||0)-(Date.parse(a.item.at)||0)).map(line).join('');
+   const cap=all?'Jusqu’à 10 avis et 20 commentaires sur les 5 dernières publications':
+    isReview?'Jusqu’à 10 avis · Choix indiqué sur Facebook':'Jusqu’à 20 commentaires sur les 5 dernières publications · Hors Messenger';
+   return box(summary,'fb-panel fb-reader')+box(
+     row(title(label,cap)+counts)+listing+
+     '<small>Heure de Bruxelles · Les textes s’effacent à la sortie du lecteur. La Page reste associée.</small>','fb-results');
+  }
+  async function fetchFacebook(visible){
+   if(!fbLinked){
+    const state=await facebook('status');
+    if(!visible()||state.stage!=='connected')return state;
+   }
+   const result=await facebook('preview');
+   if(!visible())return;
+   if(result.error!=='slow'||!lastRead||Date.now()-lastRead>=5000)return result;
+   // Une réouverture trop rapide peut rencontrer le délai de cinq secondes du serveur.
+   reading.pending='Nouvelle lecture dans quelques secondes…';draw();
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,lastRead+5100-Date.now())));
+   if(visible())return facebook('preview');
+  }
+  function readFacebook(group=reading?.group||(screen==='reviews'?'reviews':'comments')){
+   if(!fbWorkspace()||document.hidden||reading?.pending)return;
+   const version=++readVersion;
+   const visible=()=>valid()&&!document.hidden&&version===readVersion&&fbWorkspace();
+   reading={group,pending:'Lecture de la Page Facebook…'};draw();
+   // La navigation reste disponible pendant la lecture. Chaque sortie invalide sa réponse.
+   void fetchFacebook(visible).then(result=>{
+    if(!visible()||!result)return;
+    const group=reading.group;
+    if(!result.error&&result.stage==='connected'&&result.preview){
+     lastRead=Date.now();
+     reading={group,page:result.page,preview:result.preview};
+    }else{
+     const hint=result.error?fbError[result.error]||fbError.offline:
+      result.stage==='ready'?'Connecte la Page Facebook dans Paramètres → Connexions.':
+      fbPending(result)?'Termine l’association de la Page dans Paramètres → Connexions.':
+      result.stage==='setup'?fbError.setup:'Lecture indisponible. Vérifie la connexion.';
+     reading={group,error:hint};
+    }
+    draw();
+   }).catch(e=>{
+    if(signal.aborted)return;
+    if(!valid()||e.message==='SESSION'||e.message==='RC_DENIED')return stop();
+    if(visible()){reading={group:reading.group,error:fbError.offline};draw()}
+   });
   }
   function fbPanel(){
    if(!admin()||!allow('connections'))return '';
@@ -430,8 +538,9 @@ SOFTWARE.
      row(fbButton('confirm','Associer cette Page','primary')+cancel);
    }else if(connected){
     label='Connecté';
-    controls=row(fbButton('preview',x.preview?'Actualiser l’aperçu':'Lire les avis et commentaires','primary','refresh-cw')+
-      (x.preview?fbButton('clear','Masquer l’aperçu','lite'):'')+disconnect);
+    controls=tip('La Page reste associée quand tu quittes cet écran. Ouvre Avis ou Messages pour lire les retours publics.')+
+     (fbAllowed()?row(btn('page','Ouvrir les avis','star','primary','reviews')+
+     btn('page','Ouvrir les commentaires','messages-square','lite','messages')):'')+row(verify+disconnect);
    }else{
     label='À vérifier';
     controls=row(verify+(x.error==='origin'?'<a href="https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/">Ouvrir le pilote</a>':''));
@@ -440,16 +549,14 @@ SOFTWARE.
      badge(label,connected?'green':'grey'))+
      '<p>Lecture à la demande, réservée à la direction. Aucune réponse, publication ou suppression sur Facebook.</p>'+
      (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+
-     (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel')+
-     (connected&&x.preview?fbPreview(x.preview):'');
+     (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel');
   }
   async function fbAction(key){
    if(screen!=='settings'||section!=='connections'||!admin()||!allow('connections'))return;
    if(key==='copy'){await navigator.clipboard.writeText(returnUrl);feedback('Adresse de retour copiée.');return}
-   if(key==='clear'){delete data.preview;draw();return}
    if(key==='disconnect'&&!confirm('Retirer ton accès Facebook de StopFlow ? Aucun contenu Facebook ne sera modifié. Tu peux aussi retirer l’autorisation chez Meta.'))return;
-   if(!['status','start','finish','confirm','cancel','disconnect','preview'].includes(key))return;
-   feedback(key==='preview'?'Lecture sur Facebook…':'Vérification en cours…');
+   if(!['status','start','finish','confirm','cancel','disconnect'].includes(key))return;
+   feedback('Vérification en cours…');
    let answer=await facebook(key);
    if(answer.error && key!=='status' && !['offline','denied','origin'].includes(answer.error)){
     const state=await facebook('status');answer={...state,error:answer.error};
@@ -457,7 +564,7 @@ SOFTWARE.
    if(!valid())return;
    if(key==='finish'||key==='status')reconcileFacebook(answer,data);
    if(key==='finish'&&answer.stage==='waiting')answer.early=true;
-   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message='Page associée. Tu peux lancer une première lecture.';
+   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message='Page associée. Consulte les recommandations dans Avis et les commentaires dans Messages.';
    if(key==='disconnect'&&answer.stage==='ready')message='Accès retiré de StopFlow.';
    data=answer;draw();
   }
@@ -544,7 +651,7 @@ SOFTWARE.
    const images={desk:'layout-dashboard',messages:'messages-square',reviews:'star',cases:'clipboard-list',stats:'chart-no-axes-combined',settings:'settings-2'};
    const short={desk:'Vue',messages:'Messages',reviews:'Avis',cases:'Suivi',stats:'Stats',settings:'Réglages'};
    const nav=Object.entries(opts).map(([k,t])=>`<button type="button" data-act="page" data-v="${k}" ${k===screen?'aria-current="page"':''}>${ico(images[k])}<span class="long">${t}</span><span class="short">${short[k]}</span></button>`).join('');
-   const heading=screen==='desk'?'Relation client':opts[screen];
+   const heading=screen==='desk'?'Relation client':reading?.group==='all'?'Retours Facebook':opts[screen];
    const content=screen==='desk'?home():screen==='settings'?settings():screen==='stats'?'<div id="report" class="stack">'+stats()+'</div>':inbox();
    base.innerHTML=`<div class="shell"><div role="status" id="flash" hidden></div><div id="workspace">
     <header><div class="inside">${btn('exit','Accueil','arrow-left','bare')}<span class="logo">${logo}StopFlow</span><span class="place">L’Union · Nivelles</span><span class="spacer"></span>${badge('Mode manuel','grey')}${btn('refresh','Actualiser','refresh-cw','refresh')}<slot name="feedback"></slot></div></header>
@@ -563,11 +670,12 @@ SOFTWARE.
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
+   if(reading){forgetFacebook();draw()}
    if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();else data=null;
    screen=k;selected=null;tab='conversation';filters=f;draw();
   }
   async function selectCase(id){
-   await detail(id);tab='conversation';
+   forgetFacebook();await detail(id);tab='conversation';
    if(!['messages','reviews','cases'].includes(screen)||!filtered().some(c=>c.id===id)){screen='messages';filters={}}
    draw();
   }
@@ -606,16 +714,47 @@ SOFTWARE.
    }
    if(!discard())return;
    switch(act){
-    case 'page':if(v==='settings')section='connections';return go(v);
+    case 'folders':return go('messages');
+    case 'fb-open':
+     if(!fbAllowed())return;
+     await go('reviews');return readFacebook('all');
+    case 'page':
+     // Seul un clic explicite ouvre Facebook, jamais l’accueil, un filtre ou une minuterie.
+     if(fbAllowed()&&['reviews','messages'].includes(v)){
+      const group=v==='reviews'?'reviews':'comments';
+      if(fbWorkspace()&&(reading?.preview||reading?.pending))return switchFacebook(group);
+      await go(v);return readFacebook(group);
+     }
+     if(v==='settings')section='connections';return go(v);
     case 'list':selected=null;return draw();
     case 'period':range=v;return draw();
-    case 'refresh':profile=await rpc('access');await load();if(selected)return selectCase(selected.id);return go(screen,filters);
+    case 'refresh':{
+     if(reading?.pending)return;
+     const group=reading?.preview&&reading.group;
+     if(reading){forgetFacebook();draw()}
+     profile=await rpc('access');await load();if(selected)return selectCase(selected.id);
+     await go(screen,filters);if(group&&fbWorkspace())readFacebook(group);return;
+    }
     case 'clear':return go(screen);
     case 'filter':return go(v==='new'?'reviews':'messages',{state:v});
     case 'item':return selectCase(v);
-    case 'popup':if(v==='create'&&!canCreate())return;return show(v);
+    case 'popup':{
+     if(v==='create'&&!canCreate())return;
+     // Seule la catégorie est proposée. Le texte et l’identité ne sont jamais repris.
+     const group=reading?.preview&&reading.group;
+     if(reading){forgetFacebook();draw()}
+     show(v);
+     if(v==='create'&&['reviews','comments'].includes(group)){
+      const f=one('form[data-form="create"]').elements;
+      f.channel.value='facebook';f.kind.value=group==='reviews'?'review':'comment';f.rating.disabled=true;
+     }
+     return;
+    }
     case 'taskDone':choice=v;return show('done');
     case 'channel':choice=v;return show('channel');
+    case 'fb-read':return readFacebook();
+    case 'fb-close':forgetFacebook();return draw();
+    case 'fb-group':return switchFacebook(v);
     case 'facebook':return fbAction(v);
     case 'settings':section=v;return go('settings');
     case 'preview':return show('preview');
