@@ -134,7 +134,7 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb7';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb8';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
@@ -145,10 +145,12 @@ SOFTWARE.
   const ownerMap=()=>Object.fromEntries(team.map(x=>[x.id,x.name]));
   const pages=()=>({desk:'Vue d’ensemble',messages:'Messages',...(allow('reviews')?{reviews:'Avis'}:{}),...(allow('complaints')?{cases:'Suivi'}:{}),...(admin()?{stats:'Statistiques',settings:'Paramètres'}:{})});
   const valid=()=>!signal.aborted&&user===actor();
-  function stop(){
+  function stop(event){
    if(signal.aborted)return;
    forgetFacebook();controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
-   if(modal.open)modal.close();modal.remove();if(actor()===user&&!document.hidden)check(true);
+   if(modal.open)modal.close();modal.remove();
+   // Sur Safari, pagehide peut précéder le passage du document en arrière-plan.
+   if(event?.type!=='pagehide'&&actor()===user&&!document.hidden)check(true);
   }
   active={stop};
   const discard=()=>!dirty||confirm('Quitter sans enregistrer les changements en cours ?');
@@ -161,7 +163,7 @@ SOFTWARE.
     const hadReading=!!reading;
     forgetFacebook();
     if(hadReading&&!popup)draw();
-    else if(fbWorkspace()&&busy)feedback('');
+    else if(busy&&(fbWorkspace()||screen==='desk'||(screen==='settings'&&section==='connections')))feedback('');
    }else void recheck(true)},{signal});
   async function rpc(action,p={}){
    if(!valid())throw Error('SESSION');await current(user);

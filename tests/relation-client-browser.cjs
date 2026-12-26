@@ -362,6 +362,16 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await verify('queue-open');await tap('fb-item-ignore','r-0');
  assert.equal(await results.locator('article').count(),2);assert.equal(fb.statuses.r0,'handled');
  await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('handled').innerText(),'1');
+ // Un rechargement doit restituer les compteurs sans consulter Meta ni perdre le classement.
+ const readsBeforeReload=nReads();
+ await page.reload();await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);
+ await page.locator('#sf70Home').waitFor({state:'visible',timeout:12000});
+ await page.locator('[data-sf70-card="relation"]').scrollIntoViewIfNeeded();
+ // Sur mobile, une carte ne s’ouvre pas dans les 220 ms suivant un défilement.
+ await page.waitForTimeout(330);await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.hero').waitFor();
+ assert.equal(nReads(),readsBeforeReload);
+ assert.equal(await metric('handled').innerText(),'1');assert.equal(await metric('open').innerText(),'2');
+ assert.equal(await results.count(),0);await verify('queue-reload');
  await tap('fb-open','handled');assert.equal(await results.locator('article').count(),1);
  await tap('fb-item-reopen');await tap('fb-reset');assert.equal(await results.locator('article').count(),3);
  await nav('messages');assert.match(await results.locator('article').first().innerText(),/Menu plus récent/);
