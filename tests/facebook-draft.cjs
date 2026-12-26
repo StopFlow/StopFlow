@@ -2,6 +2,7 @@
 // Entirely offline. Verify what may cross the provider boundary and the absence of publishing.
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
+const voice=require('../lib/facebook-voice.cjs');
 const {run}=require('../api/facebook-draft.js');
 const origin='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app';
 const target='https://mmrdpyhoawwoplbzqwag.supabase.co';
@@ -32,7 +33,7 @@ const fake=async(url,options)=>{
 };
 (async()=>{
  const ask=(j=job,e=env,o=origin)=>run(j,auth,o,e,fake);
- for(const edit of [{raw:'client'},{consent:false},{style:'prompt'},{requestId:'bad'},{ref:'bad'}])assert.equal((await ask({...job,...edit})).http,400);
+ for(const edit of [{variant:99},{variant:'test'},{variant:null},{raw:'client'},{consent:false},{style:'prompt'},{requestId:'bad'},{ref:'bad'}])assert.equal((await ask({...job,...edit})).http,400);
  assert.equal((await ask(job,env,'https://example.invalid')).http,403);
  assert.equal((await ask(job,{...env,VERCEL_ENV:'production'})).http,403);
  assert.equal((await ask(job,{...env,OPENAI_API_KEY:''})).data.error,'ai_disabled');
@@ -45,7 +46,28 @@ const fake=async(url,options)=>{
  mode='';
  for(const style of ['naturel','court','posé']){
   const r=await ask({...job,style});assert(r.data.warning);
-  assert.equal(r.data.draft,'Nous sommes désolés pour cet accueil.\n\nL’équipe de L’Union');
+  assert.equal(r.data.draft,(style==='posé'?'Bonjour,\n\n':'')+'Nous sommes désolés pour cet accueil.\n\nL’équipe de L’Union');
  }
+
+ const context={tone:'déçu',tags:['accueil','vin chaud'],points:['accueil peu aimable','tasse chaude, chocolat froid','vin chaud peu apprécié']};
+ const g={context,formal:true,sign:true,prior:'NOT_FOR_MODEL'};
+ const ask0=voice.request(g,'direction',0),ask1=voice.request(g,'direction',1);
+ assert.match(ask0.instructions,/« je »/);assert.notEqual(ask0.instructions,ask1.instructions);
+ assert.equal(ask0.store,false);assert(!JSON.stringify(ask0).includes('NOT_FOR_MODEL'));
+ assert.match(ask0.input,/tasse chaude, chocolat froid/);assert.match(ask0.input,/vin chaud peu apprécié/);
+ assert.throws(()=>voice.request({...g,context:{...context,points:['message libre']}},'posé',0));
+ const accepted='Je vous présente mes excuses pour cet accueil. Je tiens à ce que chacun se sente bienvenu chez nous.\n\nMême dans une tasse chaude, un chocolat froid reste une déception. Je regrette également que le vin chaud ne vous ait pas plu.';
+ assert.equal(voice.render(accepted,g,'direction',0).source,'ia');
+ for(const bad of ['Nous sommes désolés pour votre retour.','Nous pouvons en parler plus calmement.',accepted+' Discutons plus calmement.',accepted+' La température des boissons était trop basse.',accepted+' Je suis désolé pour votre commentaire.','Nous prenons bonne note.']){
+   const ans=voice.render(bad,g,'direction',0);
+   assert.equal(ans.source,'maison');
+   for(const t of ['Bonjour,','accueil','tasse','chocolat','vin chaud','Bien à vous','direction'])assert(ans.draft.includes(t),t);
+   assert.doesNotMatch(ans.draft,/calmement|température des boissons|pour votre retour|auriez dû/i);
+ }
+ const praise=voice.render('Nous sommes désolés pour votre retour.',{...g,context:{tone:'satisfait',tags:['lunch'],points:['visites régulières','lunch apprécié']}},'direction',0);
+ assert.match(praise.draft,/fidélité/);assert.match(praise.draft,/plat du jour/);assert.doesNotMatch(praise.draft,/désolé|en privé/);
+ const short=voice.render('Nous sommes désolés pour votre retour.',{...g,sign:false},'court',0);
+ assert(short.draft.split(/\s+/).length<=35);assert(!short.draft.includes('L’Union'));
+ console.log('PASS quatre styles, distinction entre deux boissons, contrôle du ton et solution locale identifiée.');
  console.log('PASS IA simulée, consentement, confidentialité, refus, budget et absence de relance.');
 })().catch(err=>{console.error(err.message);process.exitCode=1});

@@ -134,7 +134,7 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb9';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb10';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
@@ -495,18 +495,20 @@ SOFTWARE.
   function fbAssistant(d){
    if(!d.item.ref)return '';
    const context=d.item.brief;
-   const topics=Array.isArray(context?.tags)?context.tags.slice(0,4):[];
+   const points=Array.isArray(context?.points)?context.points.slice(0,4):[];
+   const topics=points.length?points:Array.isArray(context?.tags)?context.tags.slice(0,4):[];
    const brief=context?'<span class="fb-brief">'+E([context.tone,...topics].filter(Boolean).join(' · '))+'</span>':'';
-   const style=select('fbStyle','Style',{naturel:'Chaleureux',court:'Court',posé:'Professionnel'},d.style||'naturel');
+   const style=select('fbStyle','Style',{direction:'Direction · je',naturel:'Chaleureux · nous',court:'Court · nous',posé:'Professionnel · nous'},d.style||'direction');
    return '<div class="fb-assist">'+row(style+btn('fb-item-ai',d.generated?'Autre proposition':'Générer avec l’IA','sparkles','primary'))+
-    (brief?'<div class="fb-brief-label">Analyse du retour '+brief+'</div>':'')+
-    '<small>OpenAI reçoit les thèmes et le ton, sans le texte du client. Chaque essai réserve 0,01 $ US sur le budget mensuel.</small></div>';
+    (brief?'<div class="fb-brief-label">Lecture du message '+brief+'</div>':'')+
+    '<small>OpenAI reçoit le ton et des indications prédéfinies, sans le texte du client. Chaque essai réserve 0,01 $ US sur le budget mensuel.</small></div>';
   }
   async function fbDraft(d,live){
    if(d.ticket||!d.item.ref||!live())return;
-   const style=one('[name="fbStyle"]')?.value||'naturel';
+   const style=one('[name="fbStyle"]')?.value||'direction';
    const wording=d.body.trim()?'Générer une nouvelle réponse et remplacer ton texte si elle réussit ?':'Générer un brouillon avec OpenAI ?';
    if(!confirm(wording+' Une réserve de 0,01 $ sera décomptée du plafond mensuel. Rien ne sera publié.'))return;
+   const variant=d.lastStyle===style?((d.variant||0)+1)%3:0;
    d.style=style;
    const {data:sessionInfo}=await supabaseClient.auth.getSession();
    const session=sessionInfo?.session;
@@ -519,7 +521,7 @@ SOFTWARE.
    try{
     const r=await fetch('/api/facebook-draft',{method:'POST',redirect:'error',cache:'no-store',signal:ctrl.signal,
      headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},
-     body:JSON.stringify({ref:d.item.ref,style,requestId:crypto.randomUUID(),consent:true})});
+     body:JSON.stringify({ref:d.item.ref,style,variant,requestId:crypto.randomUUID(),consent:true})});
     if(r.status===401||r.status===403)answer={error:'denied'};
     else if(r.ok)answer=await r.json();
    }catch{/* Une génération interrompue ne doit jamais être relancée automatiquement. */}
@@ -531,6 +533,7 @@ SOFTWARE.
     d.warning=fbError[answer?.error]||fbError.ai_unavailable;return fbRedraw();
    }
    d.previous=d.body;d.body=answer.draft.trim();d.generated=true;
+   d.house=answer.source==='maison';d.lastStyle=style;d.variant=variant;
    d.warning=answer.warning?'Le seuil d’alerte du budget IA est atteint. Consulte Coûts et alertes.':'';
    fbRedraw();
   }
@@ -540,13 +543,14 @@ SOFTWARE.
     (d.review?'':'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+E(x.post||'Extrait indisponible')+'</span></div>')+
     '<p class="fb-copy">'+E(x.body||'Texte non fourni')+'</p>','fb-context');
    const intro=final?'Vérifier avant publication':can?(d.review?'Répondre à l’avis':'Répondre au commentaire'):'Préparer une réponse';
-   const field=area('fbText','Ta réponse',d.body,6,1200,'autocomplete="off" placeholder="Écris ta réponse…"');
+   const field=area('fbText','Ta réponse',d.body,d.generated?Math.max(6,Math.min(16,d.body.split('\n').reduce((n,line)=>n+Math.max(1,Math.ceil(line.length/58)),1))):6,1200,'autocomplete="off" placeholder="Écris ta réponse…"');
    const help=!reading.replies?'La Page est en lecture seule. Pour publier depuis StopFlow, autorise les réponses publiques. Copie ton brouillon avant de quitter cet écran.':
     d.review?'Facebook ne fournit pas de fil accessible pour cet avis. Copie le texte avant d’ouvrir Facebook.':
     'Facebook n’a pas confirmé le droit de répondre à ce commentaire. Tu peux copier ton texte.';
    const allowGrant=!reading.replies&&reading.offersReplies&&allow('publish');
-   const generated=d.generated?row(badge('Brouillon IA · à relire')+
-    (d.previous?btn('fb-item-undo','Rétablir mon texte','rotate-ccw','bare'):'')):'';
+   const generated=d.generated?row(badge(d.house?'Proposition maison · à relire':'Brouillon IA · à relire')+
+    (d.previous?btn('fb-item-undo','Rétablir mon texte','rotate-ccw','bare'):''))+
+     (d.house?'<small>Le texte de l’IA a été écarté. Cette proposition utilise les détails reconnus, sans nouvel essai payant.</small>':''):'';
    const link=/^\d{4,24}$/.test(id)?'<a href="https://www.facebook.com/'+id+(d.review?'/reviews/':'/')+'" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Ouvrir Facebook '+ico('external-link',16)+'</a>':'';
    const footer=can?(d.review?'<small>À la relecture, StopFlow vérifie que Facebook autorise une réponse sous cet avis précis.</small>':'')+row(btn('fb-item-copy','Copier','copy','lite')+
      btn('fb-item-review','Relire ma réponse','arrow-right','primary')):tip(help)+
@@ -790,7 +794,7 @@ SOFTWARE.
    if(section==='connections')return nav+fbPanel()+`<div class="figures three">${Object.entries(limits).filter(([k])=>k!=='facebook').map(([k,v])=>box(row(platform(k)+title(channels[k])+badge('Non connecté','grey'))+`<p>${E(v)}</p><small>Dernière synchronisation · aucune</small>`+visibleLink(k)+btn('channel','Préparer la connexion','settings-2','lite',k))).join('')}</div>`;
    if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réponses Facebook · mois en cours à Bruxelles')+'<h1>'+(data.reserved==null?'—':(data.reserved/100).toFixed(2).replace('.',',')+' $')+' / '+(data.cap_cents/100).toFixed(2).replace('.',',')+' $</h1><progress value="'+(data.reserved||0)+'" max="'+Math.max(1,data.cap_cents)+'"></progress>'+tip('Chaque génération demandée réserve 0,01 $ US, même si la réponse du service se perd. Ce compteur est une estimation prudente. Zéro désactive la génération.'))}
     ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond mensuel ne peut pas dépasser 5 $.')+save()))}</div>`;
-   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Pour Facebook, le vouvoiement et la signature de L’Union sont proposés par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
+   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Sur Facebook, le style Direction écrit en « je » et signe au nom de la direction. Les autres styles parlent pour l’équipe. Le vouvoiement est proposé par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
    if(section==='journal')return nav+box(title('Journal des interventions','300 dernières actions · Heure de Bruxelles')+data.map(l=>row(title(labels[l.action]||l.action,[l.seq?'RC-'+String(l.seq).padStart(3,'0'):'',l.affected,l.rev?'v'+l.rev:''].filter(Boolean).join(' · '))+`<span>${E(l.author)}</span><small>${date(l.at)}</small>`,'block')).join(''));
    const fixed=choice.role==='admin',enabled=choice.rights.includes('access'),rcap=choice.cap.filter(k=>k!=='access'),all=rcap.every(k=>choice.rights.includes(k));
    const editor=select('person','Collaborateur',Object.fromEntries(data.map(x=>[x.id,x.name+' · '+({admin:'Administrateur',responsable:'Responsable',employe:'Employé'})[x.role]])),choice.id)+

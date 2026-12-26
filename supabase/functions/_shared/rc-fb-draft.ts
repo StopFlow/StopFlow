@@ -51,25 +51,165 @@ const norm = (v: string) =>
     /[^a-z0-9?€]+/g,
     " ",
   ).trim();
+// Only return fixed descriptions. In particular a cold drink and a drink the
+// guest disliked are different facts, even if they occur in the same sentence.
+function observations(s: string) {
+  const issues: string[] = [], praise: string[] = [], context: string[] = [];
+  if (
+    /\b(mal (?:recu|accueilli)\w*|accueil (?:est |etait |tres |vraiment )*(?:peu aimable|pas aimable|froid|decevant|desagreable|lamentable|a revoir|mauvais)|(?:mauvais|pietre|sale|triste) accueil|patron\w* (?:tres )?(?:desagreable|impoli\w*))\b/
+      .test(s)
+  ) {
+    issues.push("accueil peu aimable");
+  } else if (
+    /\b((?:bon|bel|excellent|super|chaleureux) accueil|bien (?:accueilli|recu)\w*|accueil (?:vraiment |tres )*(?:chaleureux|parfait|agreable|sympa\w*))\b/
+      .test(s)
+  ) {
+    praise.push("accueil chaleureux");
+  }
+  if (
+    /\b(chocolats? chauds?|vins? chauds?) (?:est |etait |vraiment |tres |toujours )*(?:excellent\w*|delicieu\w*|bon\w*|parfait\w*)\b/
+      .test(s)
+  ) {
+    if (
+      /\bchocolats? chauds? (?:est |etait |vraiment |tres |toujours )*(?:excellent\w*|delicieu\w*|bon\w*|parfait\w*)\b/
+        .test(s)
+    ) praise.push("chocolat chaud apprécié");
+    if (
+      /\bvins? chauds? (?:est |etait |vraiment |tres |toujours )*(?:excellent\w*|delicieu\w*|bon\w*|parfait\w*)\b/
+        .test(s)
+    ) praise.push("vin chaud apprécié");
+  }
+  if (/\bcafe (?:servi |arrive |etait |est |tout )*froid\b/.test(s)) {
+    issues.push("café servi froid");
+  }
+  const drinks = s.split(
+    /\b(?=(?:chocolats? chauds?|vins? chauds?|cafes?|thes?|frites?|plats?|repas|viandes?|accueil|service|terrasse)\b)/,
+  );
+  for (const phrase of drinks) {
+    const cold = /\b(?:froids?|froides?)\b/.test(phrase) &&
+      !/\b(?:pas|jamais|rien de) (?:trop |du tout )?froid/.test(phrase);
+    const lukewarm = /\btiedes?\b/.test(phrase) && !/\bpas tiede/.test(phrase);
+    if (/^chocolats? chauds?\b/.test(phrase)) {
+      if (
+        cold && /\btasse (?:est |etait |bien |tres )*chaude\b/.test(phrase) &&
+        /\b(?:reste|contenu|chocolat) (?:est |etait |tout )*froid\b/.test(
+          phrase,
+        )
+      ) issues.push("tasse chaude, chocolat froid");
+      else if (
+        /^chocolats? chauds? (?:servis? |qui |est |etaient |etait |sont |arrive\w* |tout |deja |trop |presque )*(?:froids?|tiedes?)\b/
+          .test(phrase)
+      ) {
+        if (cold) issues.push("chocolat servi froid");
+        else if (lukewarm) issues.push("chocolat servi tiède");
+      }
+    }
+    if (/^vins? chauds?\b/.test(phrase)) {
+      if (
+        /^vins? chauds? (?:servis? |est |etait |sont |etaient |tout |trop )*(?:froids?|tiedes?)\b/
+          .test(phrase)
+      ) issues.push("vin chaud pas assez chaud");
+      else if (
+        /^vins? chauds? (?:est |etait |vraiment |ne |n |m |a )*(?:pas terrible|decevant\w*|pas plu|mauvais|pas bon)\b/
+          .test(phrase)
+      ) issues.push("vin chaud peu apprécié");
+    }
+    if (
+      /^(plats?|repas|frites?|viandes?) (?:servi\w* |qui |est |sont |etai\w* |arrive\w* |trop |deja )*(?:froid\w*|tiedes?)\b/
+        .test(phrase)
+    ) issues.push("plat pas assez chaud");
+  }
+  if (
+    /\b(attente (?:tres |bien |beaucoup )*(?:trop longue|longue|interminable|excessive)|attendu (?:tres |trop )?longtemps|(?:deux|2|une|1) heures? (?:d attente|pour (?:manger|etre servi\w*))|service (?:etait |est |beaucoup |bien |tres |trop )*lent)\b/
+      .test(s)
+  ) issues.push("longue attente à table");
+  if (
+    /\b(verre\w*|apero\w*)\b.{0,82}\b(?:fin du repas|non debarrasse\w*)\b/.test(
+      s,
+    ) && /\b(vide\w*|debarrasse\w*)\b/.test(s)
+  ) issues.push("verres vides restés sur la table");
+  else if (
+    /\b(mauvais service|service (?:tres |plus que )?(?:douteux|decevant|mediocre|a revoir|mauvais|catastrophique))\b/
+      .test(s)
+  ) issues.push("service décevant");
+  if (
+    /\b(petite\w* portion\w*|portion\w* (?:trop |vraiment |tres )*(?:petite\w*|chiche\w*|insuffisante\w*)|assiette a moitie remplie|pas assez (?:copieux|copieuse))\b/
+      .test(s)
+  ) issues.push("portion jugée trop petite");
+  if (/\b(trop cher\w*|prix (?:trop )?eleve\w*|cher (?:paye|pour))\b/.test(s)) {
+    issues.push("prix jugé élevé");
+  }
+  if (/\bd.?jot\w*\b.{0,25}\bpas (?:assez )?croustillante?\b/.test(s)) {
+    issues.push("tarte al djote peu croustillante");
+  }
+  const regular =
+    /\b(?:chaque semaine|toutes les semaines|une fois par semaine|tous les (?:15|quinze) jours|habitu[eé]\w*|depuis des annees|regulierement)\b/
+      .test(s);
+  if (
+    regular &&
+    /\b(?:plus (?:mis (?:un |les )?pied\w*|revenu\w*|retourne\w*)|ne (?:re)?viendr\w* plus)\b/
+      .test(s)
+  ) context.push("habitué qui ne vient plus");
+  else if (regular) context.push("visites régulières");
+  if (
+    /\b(?:plat du jour|lunch|menu du jour) (?:est |etait |tres |toujours |vraiment |encore |aussi )*(?:excellent\w*|delicieux|parfait|bon|top)\b|\b(?:excellent|delicieux|super) (?:plat du jour|lunch)\b/
+      .test(s)
+  ) praise.push("lunch apprécié");
+  if (
+    /\b(?:personnel|equipe|serveuse|serveur) (?:est |tres |toujours |vraiment |accueillant\w* et )*(?:sympa\w*|charmant\w*|aimable\w*|attentionne\w*|aux petits soins|adorable\w*)\b/
+      .test(s)
+  ) praise.push("équipe attentionnée");
+  if (
+    /\b(?:vive la |excellente |bonne )tarte (?:al? |a l )?d.?jot\w*|d.?jot\w* (?:vraiment |tres |toujours )*(?:excellent\w*|delicieu\w*)\b/
+      .test(s)
+  ) praise.push("tarte al djote appréciée");
+  if (
+    !praise.includes("lunch apprécié") &&
+    /\b(?:bon repas|repas (?:vraiment |tres )*(?:excellent|delicieux)|(?:tres )?bonne cuisine|(?:plats?|cuisine) (?:tres |vraiment )*(?:excellent\w*|delicieu\w*))\b/
+      .test(s)
+  ) praise.push("cuisine appréciée");
+  return { issues: [...new Set(issues)], praise, context };
+}
 export function brief(row: FeedItem) {
   const s = norm(row.body);
   const tags = topics.filter(([, test]) => test.test(s)).map(([k]) => k).slice(
     0,
     4,
   );
-  const negative =
-    /\b(mal|mauvais\w*|desagreable\w*|decu\w*|decept\w*|mediocre|dommage|deplorable|lamentable|catastroph\w*|horrible|immangeable|froid\w*|tiede\w*|nul\w*|trop (?:cher|long|cuit)|deconseille|jamais plus|plus jamais|pas (?:bon\w*|assez|terrible|aimable|du tout|satisf\w*|top)|ne recommande pas|aucun service|attendu|brule\w*|impoli\w*|honte\w*|inadmissible|douteu\w*)\b/
-      .test(s) || /👎|😡|🤮/.test(row.body);
-  const positive =
-    /\b(excellent\w*|exquis\w*|bon\w*|delicieu\w*|super\w*|top|parfait\w*|genial\w*|adore\w*|regal\w*|sympa\w*|merci|bravo|recommande|impeccable)\b/
-      .test(s) || /👍|❤️|😍/.test(row.body);
+  const { issues, praise, context } = observations(
+    s.replace(
+      /\b(?:pas|jamais) (?:un |de |vraiment |tres |aussi )?(?:bon repas|bonne cuisine|bien accueilli\w*|bon accueil|bien recu\w*|mal accueilli\w*)\b/g,
+      " ",
+    ),
+  );
+  // Exclude negated compliments, unrelated events and greetings before inferring tone.
+  const plain = s.replace(
+    /\b(?:bon appetit|bonne journee|bonsoir|pas mal|pas mauvais\w*|(?:excellent|super) spectacle|pas (?:du tout |tres |vraiment |assez )?(?:froid\w*|tiede\w*)|(?:sans|pas d) attente)\b/g,
+    " ",
+  );
+  const negative = issues.length > 0 ||
+    context.includes("habitué qui ne vient plus") ||
+    /\b(mal|mauvais\w*|desagreable\w*|decu\w*|decept\w*|decevant\w*|mediocre|dommage|deplorable|lamentable|catastroph\w*|horrible|immangeable|nul\w*|trop (?:cher|long|cuit)|deconseille|jamais plus|plus jamais|pas (?:bien accueilli\w*|bien recu\w*|bon\w*|assez|terrible|aimable|du tout|satisf\w*|top|recommand\w*|plu)|ne recommande pas|aucun service|attendu (?:une heure|deux heures)|brule\w*|impoli\w*|honte\w*|inadmissible|douteu\w*|pas chaud\w*|froid\w* a l interieur)\b/
+      .test(plain) ||
+    /\b(?:cafe|soupe|chocolat|steak|assiette) (?:etait |est |trop |servi\w* )*(?:froid\w*|tiede\w*)\b/
+      .test(plain) ||
+    /👎|😡|🤮/.test(row.body);
+  const positive = praise.length > 0 ||
+    /\b(excellent\w*|exquis\w*|bon\w*|delicieu\w*|super\w*|top|parfait\w*|genial\w*|adore\w*|regal\w*|sympa\w*|bravo|recommande|impeccable)\b/
+      .test(
+        plain.replace(
+          /\b(?:pas (?:tres )?(?:bon\w*|top)|ne recommande pas)\b/g,
+          " ",
+        ),
+      ) ||
+    /👍|❤️|😍/.test(row.body);
   const question = s.includes("?") ||
-    /^(est ce|comment|pouvez|quel\w*|avez vous|y a t il|peut on|serait il|quand)\b/
+    /^(?:bonjour )?(est ce|comment|pouvez|quel\w*|avez vous|y a t il|peut on|serait il|quand)\b/
       .test(s);
-  // The review's actual wording takes precedence over a contradictory recommendation.
   const tone = negative
-    ? (positive && /\b(mais|cependant|par contre|pourtant)\b/.test(s) &&
-        !/\b(ne recommande pas|pas bon|pas du tout)\b/.test(s)
+    ? (praise.length > 0 ||
+        (positive && /\b(mais|cependant|par contre|pourtant)\b/.test(s) &&
+          !/\b(ne recommande pas|pas bon|pas du tout)\b/.test(s))
       ? "mitigé"
       : "déçu")
     : question
@@ -78,10 +218,19 @@ export function brief(row: FeedItem) {
     ? "satisfait"
     : row.opinion === "negative" || (row.rating && row.rating <= 2)
     ? "déçu"
-    : row.opinion === "positive" || (row.rating && row.rating >= 4)
+    : row.opinion === "positive" || (row.rating && row.rating >= 4) ||
+        /\bmerci\b/.test(s)
     ? "satisfait"
     : "neutre";
-  return { tone, tags };
+  // Prefer one positive and the regular guest context even on a long complaint.
+  const points = [
+    ...issues.slice(0, 2),
+    ...praise.slice(0, 1),
+    ...context,
+    ...issues.slice(2),
+    ...praise.slice(1),
+  ].slice(0, 4);
+  return { tone, tags, points };
 }
 export type Brief = ReturnType<typeof brief>;
 export async function budget(sql: DB) {

@@ -74,9 +74,9 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  if(u.origin===TARGET && req.method()!=='OPTIONS' && u.pathname.includes('pilot_relation'))return rcApi(route,json,req,u,fb);
  if(u.origin===ORIGIN&&u.pathname==='/api/facebook-draft'){
   assert.equal(req.method(),'POST');assert.match(req.headers().authorization,/^Bearer /);
-  const a=req.postDataJSON();assert.deepEqual(Object.keys(a).sort(),['consent','ref','requestId','style']);
-  assert(a.consent&&a.requestId&&['c1','r0'].includes(a.ref));fb.nDraft=(fb.nDraft||0)+1;fb.style=a.style;
-  return json(route,fb.aiFail?{error:'ai_limit'}:{draft:'Merci pour votre retour sur notre lunch !',warning:false});
+  const a=req.postDataJSON();assert.deepEqual(Object.keys(a).sort(),['consent','ref','requestId','style','variant']);
+  assert(a.consent&&a.requestId&&['c1','r0'].includes(a.ref));fb.nDraft=(fb.nDraft||0)+1;fb.style=a.style;fb.variant=a.variant;assert([0,1,2].includes(a.variant));
+  return json(route,fb.aiFail?{error:'ai_limit'}:{draft:'Merci pour votre retour sur notre lunch !',source:a.variant===1?'maison':'ia',warning:false});
  }
  if(u.origin===ORIGIN && u.pathname==='/api/teo-journal')return require('./fixtures/teo-rights.cjs')(route);
  if(u.origin===TARGET){if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,OPTIONS'}});if(u.pathname==='/auth/v1/token')return json(route,{access_token:token(),refresh_token:'ISOLATED_SYNTHETIC_REFRESH_TOKEN',token_type:'bearer',expires_in:3600,user});if(u.pathname==='/auth/v1/user')return json(route,user);if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204});if(u.pathname.startsWith('/rest/v1/rpc/'))return json(route,await f.rpc(u.pathname.split('/').at(-1),req.postDataJSON()||{}));if(req.method()!=='GET')throw Error('UNEXPECTED_REST_WRITE');const name=u.pathname.split('/').at(-1);if(name==='profiles')return json(route,req.headers().accept?.includes('vnd.pgrst.object')?{id:ACTOR,email:user.email,prenom:'Équipe',nom:'Fictive',role:f.isManager()?'admin':'employe',actif:true}:[]);if(name==='app_settings')return json(route,{id:1,establishment:'Fixture StopFlow',manager:'Équipe fictive',footer:'Test uniquement'});if(!['orders','articles','suppliers','profile_permissions','proposal_notifications','team_banners','department_content','temperature_readings','checklist_runs','profile_card_preferences','article_categories','checklist_suggestions','profile_departments'].includes(name))unknown.add(name);return json(route,[]);}
@@ -412,11 +412,14 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>/Merci pour votre visite|Texte temporaire de test|ancien menu/.test(JSON.stringify(s)))),[false,false]);
  stage='AI review';fb.story=true;
  await nav('desk');await tap('fb-open','reviews');await tap('fb-item-reopen','r-0');await tap('fb-item-write','r-0');
+ assert.equal(await field('fbStyle').inputValue(),'direction');
  await field('fbText').fill('Brouillon à préserver');fb.aiFail=true;await tap('fb-item-ai');
  assert.match(await root.locator('.fb-editor').innerText(),/Plafond mensuel atteint/);assert.equal(await field('fbText').inputValue(),'Brouillon à préserver');
  fb.aiFail=false;await tap('fb-item-ai');assert.match(await field('fbText').inputValue(),/notre lunch/);
  await tap('fb-item-undo');assert.equal(await field('fbText').inputValue(),'Brouillon à préserver');
- await tap('fb-item-ai');await verify('ai-desktop');await shot('ai-desktop');
+ await tap('fb-item-ai');assert.equal(fb.variant,1);assert.equal(fb.style,'direction');
+ assert.match(await root.locator('.fb-editor').innerText(),/Proposition maison/);
+ await verify('ai-desktop');await shot('ai-desktop');
  await view(320,680);await verify('ai-small');await shot('ai-small');
  await view(834,960);await verify('ai-tablet');await view(1440,940);
  await field('fbText').fill('Réponse relue et modifiée.');fb.noThread=true;await tap('fb-item-review');

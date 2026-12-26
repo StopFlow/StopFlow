@@ -499,6 +499,63 @@ try {
       anonBrief.tags.includes("accueil"),
   );
   assert(!JSON.stringify(anonBrief).includes("Test"));
+  // Local observations must stay attached to the right product, even with no punctuation.
+  const scan = (body: string) => brief({ body, candidate: null, at: null });
+  const drinks = scan(
+    "Mal accueillis. Chocolat chaud : la tasse était chaude mais le contenu était froid. Vin chaud pas terrible. Client Exemple 987654",
+  );
+  assert.deepEqual(drinks.points, [
+    "accueil peu aimable",
+    "tasse chaude, chocolat froid",
+    "vin chaud peu apprécié",
+  ]);
+  assert(
+    !JSON.stringify(drinks).includes("Exemple") &&
+      !JSON.stringify(drinks).includes("987654"),
+  );
+  const mix = scan("Le lunch était excellent mais le service était trop lent");
+  assert.equal(mix.tone, "mitigé");
+  assert(
+    mix.points.includes("lunch apprécié") &&
+      mix.points.includes("longue attente à table"),
+  );
+  const regular = scan("Chaque semaine le lunch est excellent !");
+  assert.deepEqual(regular.points, ["lunch apprécié", "visites régulières"]);
+  assert.equal(regular.tone, "satisfait");
+  assert.equal(
+    scan("Pouvez-vous me dire quand vous ouvrez ?").tone,
+    "question",
+  );
+  assert.equal(scan("Je ne recommande pas").tone, "déçu");
+  assert.equal(
+    scan("Bonne cuisine, pas mal, bière bien froide, sans attente.").tone,
+    "satisfait",
+  );
+  assert.deepEqual(
+    scan("Chocolat chaud excellent et vin chaud servi froid.").points,
+    ["vin chaud pas assez chaud", "chocolat chaud apprécié"],
+  );
+  assert.deepEqual(
+    scan("La tarte al djote n’était pas assez croustillante").points,
+    ["tarte al djote peu croustillante"],
+  );
+  assert.equal(
+    scan("Le plat du jour est excellent mais le service est trop lent").tone,
+    "mitigé",
+  );
+  assert.equal(
+    scan("Le chocolat chaud était bon. Les frites étaient froides.").points
+      .includes("chocolat servi froid"),
+    false,
+  );
+  assert(
+    !scan("J’ai été bien accueilli. Le temps était froid.").points.includes(
+      "accueil peu aimable",
+    ),
+  );
+  console.log(
+    "PASS sens et précision des observations locales, compliments, demandes, critiques et nuances.",
+  );
   const proof = "a".repeat(64);
   const draftRequest = {
     action: "draft_claim",
