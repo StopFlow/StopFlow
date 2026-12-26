@@ -134,11 +134,11 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb6';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb7';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
-  let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbLinked=false;
+  let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbLinked=false,fbSummary=null;
   const allow=k=>profile?.rights.includes(k),admin=()=>profile?.admin,manager=()=>profile?.manager,canCreate=()=>manager()&&['reviews','reply','booking','complaints'].some(allow);
   const one=s=>base.querySelector(s),many=s=>[...base.querySelectorAll(s)];
   const name=id=>team.find(t=>t.id===id)?.name||'Équipe';
@@ -220,13 +220,12 @@ SOFTWARE.
    if(allow('reviews'))tiles.unshift(['new','Avis et commentaires non lus','star',batch(list,c=>review(c)&&c.unread)]);
    if(manager())tiles.push(['review','À valider','file-pen-line',batch(list,c=>c.stage==='review')]);
    const metrics=tiles.map(([id,n,k,v])=>`<button type="button" class="metric" data-act="filter" data-v="${id}"><strong>${ico(k,20)} ${v}</strong>${n}</button>`).join('');
-   const feed=fbAllowed()?box(row(platform('facebook')+title('Facebook','Avis, recommandations et commentaires publics')+
-    btn('fb-open','Voir tous les retours','arrow-right','primary','all'),'fb-entry-line'),'fb-panel fb-entry'):'';
-   return feed+`<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} À traiter</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
+   const feed=fbDesk();
+   return feed+`<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} Dossiers ouverts</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
    ${box(row(title('Priorités du jour')+badge(urgent.length,'red'))+(urgent.slice(0,2).map(item).join('')||empty('Aucune urgence','Les dossiers prioritaires apparaîtront ici.'))+(urgent.length>2?btn('filter','Voir les priorités','flag','lite','priority'):''))}
    ${box(row(title('À reprendre',date(Date.now())+' · Bruxelles')+btn('folders','Tout voir','chevron-right','bare','messages'))+(list.slice(0,5).map(item).join('')||empty('Aucun dossier en attente',manager()?'Ajoute une demande reçue en salle, au téléphone ou sur une plateforme.':'Les demandes qui te sont accessibles apparaîtront ici.')))}
    ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+
-    tip('Les compteurs concernent les dossiers de l’équipe. Aucun envoi automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
+    tip('Les dossiers de l’équipe et les retours Facebook sont comptés séparément.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
    </div>`;
   }
 
@@ -238,7 +237,7 @@ SOFTWARE.
     if(f.from&&day(c.created_at)<f.from||f.to&&day(c.created_at)>f.to)return false;
     if(f.text&&![c.subject,c.customer,c.preview,number(c)].join(' ').toLowerCase().includes(f.text.toLowerCase()))return false;
     return !f.state||({priority:c.priority&&c.status!=='closed',late:due(c),new:c.status!=='closed'&&review(c)&&c.unread,unread:c.status==='open'&&c.unread,read:!c.unread})[f.state]||c.status===f.state||c.stage===f.state;
-   });
+   }).sort((a,b)=>(Date.parse(b.last_in||b.created_at)||0)-(Date.parse(a.last_in||a.created_at)||0));
   }
   function filterForm(){
    return form('filters',input('text','Nom, objet ou aperçu',filters.text,'search','maxlength="100"')+
@@ -344,15 +343,21 @@ SOFTWARE.
    setup:'Configuration du serveur incomplète. Aucun accès à Facebook.',
    denied:'La session ne permet pas de gérer Facebook. Reconnecte-toi au pilote avec un compte de la direction.',
    offline:'Le serveur de connexion est momentanément indisponible. Les dossiers manuels restent accessibles.',
+   engagement:'Facebook n’a pas accordé les réponses. Dans Meta, ajoute pages_manage_engagement à la configuration Facebook Login for Business utilisée par StopFlow. Puis relance l’autorisation. La lecture reste active.',
+   moderate:'Facebook n’a pas confirmé le droit de modérer cette Page. La lecture reste active.',
+   invalid:'Vérifie le texte et retire les caractères de contrôle.',
+   stale:'Ce délai de validation est dépassé. Copie ton texte, puis actualise Facebook.',
+   changed:'Le commentaire ou sa publication a changé ou n’est plus accessible. Actualise Facebook.',
+   busy_reply:'Ce retour a déjà été pris en charge ou doit être vérifié. Actualise Facebook.',
    origin:'Utilise l’adresse habituelle du pilote StopFlow pour gérer Facebook.'
   };
-  async function facebook(action='status'){
+  async function facebook(action='status',extra={}){
    if(!admin()||!allow('connections')||!valid())throw Error('RC_DENIED');
    if(location.origin!=='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app')return {error:'origin'};
    await current(user);
-   const payload={action};
+   const payload={...extra,action};
    if(action==='confirm')payload.id=data?.id;
-   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='status'?8000:action==='finish'?65000:50000);
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),['status','overview'].includes(action)?8000:action==='finish'?65000:50000);
    const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
    try{
     const {data:answer,error}=await supabaseClient.functions.invoke('stopflow-facebook',{body:payload,signal:ctrl.signal});
@@ -410,7 +415,7 @@ SOFTWARE.
    if(!fbWorkspace()||!reading||!['all','reviews','comments'].includes(group))return;
    const dest=group==='comments'?'messages':group==='reviews'?'reviews':screen;
    if(dest!==screen)filters={};
-   screen=dest;reading.group=group;draw();
+   screen=dest;reading.group=group;delete reading.edit;draw();
   }
   function fbEntry(){
    const reviews=screen==='reviews';
@@ -423,7 +428,145 @@ SOFTWARE.
     (reading?.error?row(tip(reading.error,'orange')+btn('page','Voir la connexion','settings-2','lite','settings')):''),
     'fb-panel fb-entry'+(pending?' fb-loading':''));
   }
+  // Le tableau de bord consulte seulement les compteurs privés de la dernière lecture.
+  function fbDesk(){
+   if(!fbAllowed())return '';
+   const s=fbSummary?.overview,linked=fbSummary?.stage==='connected';
+   const hint=s?'Dernière lecture le '+date(s.checked_at)+(s.incomplete||s.reviews==null||s.comments==null?' · Lecture partielle':''):
+    linked?'Page connectée · Actualise Facebook pour compter les retours à traiter.':
+     fbSummary?.error?'Compteurs indisponibles pour le moment.':'Avis, recommandations et commentaires publics';
+   const metric=(filter,label,n)=>'<button type="button" data-act="fb-open" data-v="'+filter+'"><strong>'+E(n)+'</strong>'+E(label)+'</button>';
+   const counts=s?'<div class="fb-metrics">'+metric('open','À traiter',s.open)+
+    metric('reviews','Avis et recommandations',s.reviews??'—')+metric('comments','Commentaires',s.comments??'—')+
+    metric('handled','Ignorés',s.ignored)+metric('done','Traités',s.done)+
+    (s.uncertain?metric('uncertain','À vérifier',s.uncertain):'')+'</div>':'';
+   return box(row(platform('facebook')+title('Facebook',hint)+
+    btn('fb-sync','Actualiser Facebook','refresh-cw',s?'lite':'primary')+
+    btn('fb-open','Voir tous les retours','arrow-right',s?'primary':'','all'),'fb-entry-line')+
+    counts+(!s&&linked?'<small>Aucun relevé disponible. Les dossiers de l’équipe sont comptés séparément.</small>':''),
+    'fb-panel fb-entry fb-desk');
+  }
+  async function loadFbSummary(){
+   if(!fbAllowed()){fbSummary=null;return}
+   const value=await facebook('overview');
+   if(valid())fbSummary=value;
+  }
+  async function syncFbSummary(){
+   if(!fbAllowed()||document.hidden||!(screen==='desk'||(screen==='settings'&&section==='connections')))return;
+   const seq=++readVersion;
+   feedback('Actualisation des avis, recommandations et commentaires…');
+   let answer=await facebook('preview');
+   if(answer.error==='slow'&&lastRead&&Date.now()-lastRead<5000){
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,lastRead+5100-Date.now())));
+    if(!valid()||document.hidden||seq!==readVersion)return;
+    answer=await facebook('preview');
+   }
+   if(!valid()||document.hidden||seq!==readVersion)return;
+   if(answer.error||answer.stage!=='connected'||!answer.preview){
+    feedback(fbError[answer.error]||(answer.stage==='ready'?'Connecte la Page dans Paramètres → Connexions.':'Lecture indisponible. Réessaie dans un instant.'),true);return;
+   }
+   lastRead=Date.now();
+   const s=answer.overview;
+   fbSummary={stage:'connected',overview:s};
+   const count=(n,label)=>n==null?label+(label==='avis'?'':'s')+' indisponibles':n+' '+label+(n===1||label==='avis'?'':'s');
+   message=s?count(s.reviews,'avis')+' · '+count(s.comments,'commentaire')+' · '+s.open+' à traiter'+
+    (s.incomplete||s.reviews==null||s.comments==null?' · Lecture partielle':''):'Facebook actualisé.';
+   draw();
+  }
+  const fbBucket=x=>({handled:'handled',published:'done',manual:'done',sending:'uncertain',unknown:'uncertain'})[x.replyState]||'open';
+  const fbCanSend=d=>!d.review&&allow('publish')&&reading?.replies&&d.item.canReply===true&&!!d.item.ref;
+  function fbActions(x,key,review){
+   const b=fbBucket(x);
+   if(b==='uncertain')return tip('Envoi à vérifier sur Facebook. Un deuxième envoi est bloqué.','orange');
+   if(x.replyState==='published')return badge('Réponse publiée','green');
+   if(b!=='open')return row(badge(b==='handled'?'Ignoré':'Traité',b==='handled'?'grey':'green')+
+    btn('fb-item-reopen','Remettre à traiter','rotate-ccw','lite',key),'fb-actions');
+   return row(badge(x.replyState==='refused'?'Réponse refusée':'À traiter',x.replyState==='refused'?'orange':'blue')+
+    '<span class="spacer"></span>'+btn('fb-item-write',review?'Préparer une réponse':'Répondre','messages-square','primary',key)+
+    (x.ref?btn('fb-item-ignore','Ignorer','','lite',key)+btn('fb-item-manual','Déjà traité','check','bare',key):''),'fb-actions');
+  }
+  function fbEditor(){
+   const {edit:d,page,id}=reading,x=d.item,final=!!d.ticket,can=fbCanSend(d);
+   const source=box(row(platform('facebook')+title(d.review?'Avis Facebook':'Commentaire public',x.at?date(x.at)+' · Bruxelles':'Date non renseignée'))+
+    (d.review?'':'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+E(x.post||'Extrait indisponible')+'</span></div>')+
+    '<p class="fb-copy">'+E(x.body||'Texte non fourni')+'</p>','fb-context');
+   const intro=final?'Vérifier avant publication':can?'Répondre au commentaire':'Préparer une réponse';
+   const field=area('fbText','Ta réponse',d.body,6,1200,'autocomplete="off" placeholder="Écris ta réponse…"');
+   const help=d.review?'Pour un avis ou une recommandation, copie ta réponse et publie-la sur Facebook.':
+    !reading.replies?'La Page est en lecture seule. Autorise les réponses publiques pour pouvoir publier ici.':
+    'Facebook n’a pas confirmé le droit de répondre à ce commentaire. Tu peux copier ton texte.';
+   const allowGrant=!d.review&&!reading.replies&&reading.offersReplies&&allow('publish');
+   const link=/^\d{4,24}$/.test(id)?'<a href="https://www.facebook.com/'+id+(d.review?'/reviews/':'/')+'" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Ouvrir Facebook '+ico('external-link',16)+'</a>':'';
+   const footer=can?row(btn('fb-item-copy','Copier','copy','lite')+
+     btn('fb-item-review','Relire ma réponse','arrow-right','primary')):tip(help)+
+     (allowGrant?row(btn('fb-enable','Autoriser les réponses publiques','settings-2','primary')):'')+
+     row(btn('fb-item-copy','Copier la réponse','copy','lite')+link);
+   const confirmStep='<div class="fb-final fb-copy">'+E(d.body)+'</div>'+
+    checkBox('fbApprove','Je confirme la publication de cette réponse au nom de la Page.',false)+
+    row(btn('fb-item-edit','Modifier','file-pen-line','lite')+btn('fb-item-publish','Publier sur Facebook','check','primary','',true));
+   return row(btn('fb-item-back','Retour à la liste','arrow-left','bare')+badge(final?'Validation':'Brouillon temporaire'))+
+    '<div class="fb-compose">'+source+box(title(intro,'Au nom de '+(page||'la Page'))+
+     (d.warning?tip(d.warning,'orange'):'')+(final?confirmStep:field+footer+
+     '<small>Quitter cet écran efface le brouillon. Tu peux le copier avant de changer d’onglet.</small>'),'fb-editor')+'</div>';
+  }
+  function fbRedraw(){
+   const d=reading?.edit;draw();dirty=!!d?.body;
+  }
+  async function fbItem(act,v){
+   if(!fbWorkspace()||!reading?.preview||document.hidden)return;
+   const source=reading,validView=()=>valid()&&!document.hidden&&source===reading&&fbWorkspace();
+   const d=reading.edit;
+   if(!d){
+    const [key,index]=v.split('-'),review=key==='r';
+    const item=source.preview[review?'reviews':'comments']?.[Number(index)];
+    if(!item||!['r','c'].includes(key))return;
+    if(act==='write'&&fbBucket(item)==='open'){
+     source.edit={item,review,body:'',ticket:'',warning:''};return fbRedraw();
+    }
+    const op=({ignore:'reply_done',manual:'reply_manual',reopen:'reply_reopen'})[act];
+    if(!op||!item.ref)return;
+    const answer=await facebook(op,{ref:item.ref});
+    if(!validView())return;
+    if(!['manual','handled','open'].includes(answer.state)){
+     feedback(fbError[answer.error]||'Classement non confirmé. Actualise Facebook.',true);return;
+    }
+    item.replyState=answer.state;
+    const scroll=one('#workspace').scrollTop;
+    message=({handled:'Ignoré dans StopFlow. Rien n’a été masqué sur Facebook.',manual:'Marqué comme traité dans StopFlow.',open:'Remis à traiter.'})[answer.state];
+    draw();one('#workspace').scrollTop=scroll;return;
+   }
+   if(act==='back'){if(discard()){delete source.edit;draw()}return}
+   if(act==='edit'){d.ticket='';d.warning='';return fbRedraw()}
+   if(act==='copy'){
+    if(!d.body.trim())return feedback('Écris ta réponse avant de la copier.',true);
+    try{await navigator.clipboard.writeText(d.body);if(validView())feedback('Réponse copiée. Aucun envoi.')}
+    catch{if(validView())feedback('Sélectionne le texte pour le copier.',true)}
+    return;
+   }
+   if(!fbCanSend(d)||!['review','publish'].includes(act))return;
+   const post=act==='publish';
+   if(post?(!d.ticket||!one('[name="fbApprove"]')?.checked):!!d.ticket)return;
+   if(!post)d.body=d.body.trim();
+   if(!d.body||d.body.length>1200)return feedback('Écris une réponse de 1 à 1 200 caractères.',true);
+   feedback(post?'Envoi en cours…':'Vérification de la réponse…');
+   const r=await facebook(post?'reply_publish':'reply_review',post?
+    {message:d.body,ticket:d.ticket,confirm:true}:{message:d.body,ref:d.item.ref});
+   if(!validView()||source.edit!==d)return;
+   d.ticket='';
+   if(!post&&r.stage==='review'&&r.ticket){d.ticket=r.ticket;d.warning='';return fbRedraw()}
+   if(post&&r.state==='published'){
+    d.item.replyState='published';delete source.edit;message='Facebook a confirmé la publication de ta réponse.';return draw();
+   }
+   if(post&&r.state==='refused'){
+    d.item.replyState='refused';d.warning='Facebook a refusé la réponse. Vérifie les droits de la Page avant de réessayer.';return fbRedraw();
+   }
+   if(post&&!['stale','changed','engagement','busy_reply','permissions','expired','slow','denied','provider','invalid'].includes(r.error)){
+    d.item.replyState='unknown';delete source.edit;draw();feedback('Envoi non confirmé. Vérifie la publication sur Facebook avant toute autre action.',true);return;
+   }
+   d.warning=fbError[r.error]||'Vérification interrompue. Actualise Facebook avant de réessayer.';fbRedraw();
+  }
   function fbResults(){
+   if(reading.edit)return fbEditor();
    const {page,preview:p,group}=reading,all=group==='all',isReview=group==='reviews';
    const list=k=>Array.isArray(p[k])&&!p.problems?.[k==='reviews'?0:1]?p[k]:null;
    const reviews=list('reviews'),comments=list('comments');
@@ -431,7 +574,7 @@ SOFTWARE.
      '" aria-pressed="'+(key===group)+'" class="'+(key===group?'primary':'')+'">'+ico(icon)+label+
      (key==='all'?'':values?' · '+values.length+(key==='comments'&&p.incomplete?(values.length===1?' reçu':' reçus'):''):' · Indisponible')+'</button>';
    const error=i=>fbError[p.problems?.[i]]||'Cette liste est momentanément indisponible.';
-   const summary=row(platform('facebook')+title(page||'Page Facebook','Lecture seule · '+time(lastRead))+
+   const summary=row(platform('facebook')+title(page||'Page Facebook',(reading.replies?'Réponses autorisées':'Lecture seule')+' · '+time(lastRead))+
      btn('fb-read','Actualiser Facebook','refresh-cw','lite')+btn('fb-close','Dossiers','inbox'),'fb-entry-line')+
      row(groupBtn('all','Tout',null,'layout-dashboard')+groupBtn('reviews','Avis',reviews,'star')+
       groupBtn('comments','Commentaires',comments,'messages-square'),'fb-groups')+
@@ -443,26 +586,38 @@ SOFTWARE.
    const counts=(all||isReview)&&reviews?.length?
      row(badge('Recommande · '+yes,'green')+badge('Ne recommande pas · '+no,'orange')+
      (reviews.length-yes-no?badge('Sans choix · '+(reviews.length-yes-no),'grey'):'')):'';
+   const mode=reading.mode||'all';
+   const modes={all:'Tous les statuts',open:'À traiter',handled:'Ignorés',done:'Traités',uncertain:'À vérifier'};
+   const chooser='<select class="fb-filter" aria-label="Filtrer par statut" name="fbMode">'+Object.entries(modes)
+    .map(([k,t])=>'<option value="'+k+'" '+(mode===k?'selected':'')+'>'+t+'</option>').join('')+'</select>';
    const rows=[];
-   if(all||isReview)for(const item of reviews||[])rows.push({item,review:true});
-   if(all||!isReview)for(const item of comments||[])rows.push({item,review:false});
-   const line=({item:x,review})=>{
+   function add(list,review){
+    (list||[]).forEach((item,index)=>{
+     if(mode==='all'||mode===fbBucket(item))rows.push({item,review,key:(review?'r-':'c-')+index});
+    });
+   }
+   if(all||isReview)add(reviews,true);
+   if(all||!isReview)add(comments,false);
+   const stamp=x=>Date.parse(x)||0;
+   const order=x=>group==='comments'?stamp(x.item.postAt)||stamp(x.item.at):stamp(x.item.at);
+   rows.sort((a,b)=>order(b)-order(a)||stamp(b.item.at)-stamp(a.item.at));
+   const line=({item:x,review,key})=>{
     const vote=x.opinion==='positive'?badge('Recommande','green'):x.opinion==='negative'?badge('Ne recommande pas','orange'):badge('Choix non renseigné','grey');
     const stars=Number.isInteger(x.rating)&&x.rating>=1&&x.rating<=5?badge(x.rating+' / 5','grey'):'';
     const when=x.at&&Number.isFinite(Date.parse(x.at))?date(x.at):'Date non renseignée';
     return '<article class="fb-return">'+
       row((review?(all?badge('Avis','grey'):'')+vote+stars:badge('Commentaire public'))+'<small>'+E(when)+'</small>')+
-      (!review?'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+E(x.post||'Extrait indisponible')+'</span></div>':'')+
-      '<p>'+E(x.body||'Texte non fourni')+'</p></article>';
+      (!review?'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+(stamp(x.postAt)?E(date(x.postAt))+' · ':'')+E(x.post||'Extrait indisponible')+'</span></div>':'')+
+      '<p>'+E(x.body||'Texte non fourni')+'</p>'+fbActions(x,key,review)+'</article>';
    };
    const available=all?reviews||comments:isReview?reviews:comments;
-   const listing=!available?'':!rows.length?empty(all?'Aucun retour reçu':isReview?'Aucun avis reçu':'Aucun commentaire reçu',
+   const listing=!available?'':!rows.length&&mode!=='all'?empty('Aucun retour dans ce filtre','Sélectionne « Tous les statuts » pour retrouver la liste.')+btn('fb-reset','Tout afficher','rotate-ccw','lite'):!rows.length?empty(all?'Aucun retour reçu':isReview?'Aucun avis reçu':'Aucun commentaire reçu',
        (all||!isReview)&&p.incomplete?'Une partie des réponses est indisponible.':'La liste accessible est vide pour cette lecture.'):
-     rows.sort((a,b)=>(Date.parse(b.item.at)||0)-(Date.parse(a.item.at)||0)).map(line).join('');
-   const cap=all?'Jusqu’à 10 avis et 20 commentaires sur les 5 dernières publications':
-    isReview?'Jusqu’à 10 avis · Choix indiqué sur Facebook':'Jusqu’à 20 commentaires sur les 5 dernières publications · Hors Messenger';
+     rows.map(line).join('');
+   const cap=all?'Du plus récent au plus ancien':
+    isReview?'Jusqu’à 10 avis · Choix indiqué sur Facebook':'Publications les plus récentes en premier · Hors Messenger';
    return box(summary,'fb-panel fb-reader')+box(
-     row(title(label,cap)+counts)+listing+
+     row(title(label,cap)+chooser,'fb-filter-line')+counts+listing+
      '<small>Heure de Bruxelles · Les textes s’effacent à la sortie du lecteur. La Page reste associée.</small>','fb-results');
   }
   async function fetchFacebook(visible){
@@ -478,18 +633,19 @@ SOFTWARE.
    await new Promise(resolve=>setTimeout(resolve,Math.max(0,lastRead+5100-Date.now())));
    if(visible())return facebook('preview');
   }
-  function readFacebook(group=reading?.group||(screen==='reviews'?'reviews':'comments')){
+  function readFacebook(group=reading?.group||(screen==='reviews'?'reviews':'comments'),mode=reading?.mode||'all'){
    if(!fbWorkspace()||document.hidden||reading?.pending)return;
    const version=++readVersion;
    const visible=()=>valid()&&!document.hidden&&version===readVersion&&fbWorkspace();
-   reading={group,pending:'Lecture de la Page Facebook…'};draw();
+   reading={group,mode,pending:'Lecture de la Page Facebook…'};draw();
    // La navigation reste disponible pendant la lecture. Chaque sortie invalide sa réponse.
    void fetchFacebook(visible).then(result=>{
     if(!visible()||!result)return;
     const group=reading.group;
     if(!result.error&&result.stage==='connected'&&result.preview){
      lastRead=Date.now();
-     reading={group,page:result.page,preview:result.preview};
+     fbSummary={stage:'connected',overview:result.overview};
+     reading={group,mode,page:result.page,id:result.id,preview:result.preview,replies:result.replies===true,offersReplies:result.offersReplies===true};
     }else{
      const hint=result.error?fbError[result.error]||fbError.offline:
       result.stage==='ready'?'Connecte la Page Facebook dans Paramètres → Connexions.':
@@ -531,23 +687,28 @@ SOFTWARE.
        fbButton('finish','Vérifier le retour',x.url?'lite':'primary','refresh-cw')+cancel);
    }else if(stage==='denied'){
     label='Annulé';
-    controls=tip('Autorisation refusée ou annulée. Aucune Page associée.')+row(fbButton('start','Recommencer','primary')+cancel);
+    controls=x.upgrade?tip('Accès aux réponses refusé ou annulé. La lecture est conservée.')+row(cancel):tip('Autorisation refusée ou annulée. Aucune Page associée.')+row(fbButton('start','Recommencer','primary')+cancel);
    }else if(stage==='confirm'){
     label='À confirmer';
-    controls=tip('Vérifie le nom et le numéro de la Page ci-dessus, puis clique sur « Associer cette Page ».'+until)+
-     row(fbButton('confirm','Associer cette Page','primary')+cancel);
+    const note=x.upgrade?'Vérifie la Page avant d’autoriser les réponses publiques. Chaque texte sera validé séparément.':'Vérifie le nom et le numéro de la Page ci-dessus, puis clique sur « Associer cette Page ».';
+    controls=tip(note+until)+
+     row(fbButton('confirm',x.upgrade?'Activer les réponses':'Associer cette Page','primary')+cancel);
    }else if(connected){
     label='Connecté';
-    controls=tip('La Page reste associée quand tu quittes cet écran. Ouvre Avis ou Messages pour lire les retours publics.')+
-     (fbAllowed()?row(btn('page','Ouvrir les avis','star','primary','reviews')+
-     btn('page','Ouvrir les commentaires','messages-square','lite','messages')):'')+row(verify+disconnect);
+    controls=(fbAllowed()?row(btn('fb-sync','Actualiser Facebook','refresh-cw','primary')+
+     btn('page','Ouvrir les avis','star','lite','reviews')+
+     btn('page','Ouvrir les commentaires','messages-square','lite','messages')) :'')+
+      (x.offersReplies&&allow('publish')?row(fbButton('enable_replies',x.replies?'Renouveler l’autorisation des réponses':'Autoriser les réponses publiques','lite','reply')):'')+
+      row(verify+disconnect);
    }else{
     label='À vérifier';
     controls=row(verify+(x.error==='origin'?'<a href="https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/">Ouvrir le pilote</a>':''));
    }
    return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
      badge(label,connected?'green':'grey'))+
-     '<p>Lecture à la demande, réservée à la direction. Aucune réponse, publication ou suppression sur Facebook.</p>'+
+     '<p>'+(x.upgrade?'Autorisation des réponses sur la Page déjà associée. La lecture reste active.':
+       x.replies?'La direction peut répondre aux commentaires publics après relecture et confirmation.':
+       'Lecture à la demande, réservée à la direction. Les réponses publiques sont désactivées.')+'</p>'+
      (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+
      (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel');
   }
@@ -555,7 +716,7 @@ SOFTWARE.
    if(screen!=='settings'||section!=='connections'||!admin()||!allow('connections'))return;
    if(key==='copy'){await navigator.clipboard.writeText(returnUrl);feedback('Adresse de retour copiée.');return}
    if(key==='disconnect'&&!confirm('Retirer ton accès Facebook de StopFlow ? Aucun contenu Facebook ne sera modifié. Tu peux aussi retirer l’autorisation chez Meta.'))return;
-   if(!['status','start','finish','confirm','cancel','disconnect'].includes(key))return;
+   if(!['status','start','finish','confirm','cancel','disconnect','enable_replies'].includes(key))return;
    feedback('Vérification en cours…');
    let answer=await facebook(key);
    if(answer.error && key!=='status' && !['offline','denied','origin'].includes(answer.error)){
@@ -564,7 +725,7 @@ SOFTWARE.
    if(!valid())return;
    if(key==='finish'||key==='status')reconcileFacebook(answer,data);
    if(key==='finish'&&answer.stage==='waiting')answer.early=true;
-   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message='Page associée. Consulte les recommandations dans Avis et les commentaires dans Messages.';
+   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message=answer.replies?'Réponses publiques autorisées. Ouvre Messages pour lire les commentaires.':'Page associée. Consulte les recommandations dans Avis et les commentaires dans Messages.';
    if(key==='disconnect'&&answer.stage==='ready')message='Accès retiré de StopFlow.';
    data=answer;draw();
   }
@@ -672,6 +833,7 @@ SOFTWARE.
   async function go(k,f={}){
    if(reading){forgetFacebook();draw()}
    if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();else data=null;
+   if(k==='desk')await loadFbSummary();
    screen=k;selected=null;tab='conversation';filters=f;draw();
   }
   async function selectCase(id){
@@ -691,6 +853,7 @@ SOFTWARE.
    a.href=url;a.download='StopFlow-bilan-'+day(Date.now())+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
   }
   async function action(act,v){
+   if(act.startsWith('fb-item-'))return fbItem(act.slice(8),v);
    if(act==='back'){if(discard())closePopup();return}
    if(act==='exit'){if(discard())stop();return}
    if(act==='help')return show('help');
@@ -714,10 +877,18 @@ SOFTWARE.
    }
    if(!discard())return;
    switch(act){
+    case 'fb-sync':return syncFbSummary();
+    case 'fb-reset':if(fbWorkspace()&&reading?.preview){reading.mode='all';draw()}return;
+    case 'fb-enable':
+     if(!fbWorkspace()||!allow('publish')||!reading?.offersReplies)return;
+     section='connections';await go('settings');
+     if(data?.stage==='connected'&&data.offersReplies&&!data.replies)return fbAction('enable_replies');
+     return;
     case 'folders':return go('messages');
     case 'fb-open':
      if(!fbAllowed())return;
-     await go('reviews');return readFacebook('all');
+     await go(v==='comments'?'messages':'reviews');
+     return readFacebook(['reviews','comments'].includes(v)?v:'all',['open','done','handled','uncertain'].includes(v)?v:'all');
     case 'page':
      // Seul un clic explicite ouvre Facebook, jamais l’accueil, un filtre ou une minuterie.
      if(fbAllowed()&&['reviews','messages'].includes(v)){
@@ -730,10 +901,10 @@ SOFTWARE.
     case 'period':range=v;return draw();
     case 'refresh':{
      if(reading?.pending)return;
-     const group=reading?.preview&&reading.group;
+     const group=reading?.preview&&reading.group,mode=reading?.mode;
      if(reading){forgetFacebook();draw()}
      profile=await rpc('access');await load();if(selected)return selectCase(selected.id);
-     await go(screen,filters);if(group&&fbWorkspace())readFacebook(group);return;
+     await go(screen,filters);if(group&&fbWorkspace())readFacebook(group,mode);return;
     }
     case 'clear':return go(screen);
     case 'filter':return go(v==='new'?'reviews':'messages',{state:v});
@@ -805,11 +976,20 @@ SOFTWARE.
    return mutate(k,k==='request'?{request:p}:p);
   }
   root.addEventListener('input',e=>{
+   if(e.target.name==='fbText'&&reading?.edit&&!reading.edit.ticket){
+    reading.edit.body=e.target.value;dirty=!!e.target.value;return;
+   }
    const f=e.target.closest('form');if(!f)return;
    dirty=true;if(f.dataset.form==='match'){matches=[];one('#matches').replaceChildren()}
   });
   root.addEventListener('change',e=>{
    const el=e.target,f=el.form;
+   if(el.name==='fbApprove'&&reading?.edit?.ticket){
+    one('[data-act="fb-item-publish"]').disabled=!el.checked;return;
+   }
+   if(el.name==='fbMode'&&reading?.preview&&!reading.edit){
+    reading.mode=el.value;draw();return;
+   }
    if(el.name==='person'){
     if(!discard()){el.value=choice.id;return}
     choice=data.find(x=>x.id===el.value);draw();return;

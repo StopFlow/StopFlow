@@ -13,11 +13,42 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  const token=()=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:ACTOR,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'SYNTHETIC_SIGNATURE'].join('.');
  const json=(r,b,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version,cache-control,pragma','access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'},body:JSON.stringify(b)});
  const fb={stage:'setup',actions:[]};
- const facebookStub=({action,id})=>{
+ const facebookStub=({action,id,ref,message,confirm,ticket})=>{
+  const overview=()=>{
+   if(!fb.statuses)return null;
+   const reviews=fb.read.reviews.length,comments=fb.read.comments.length;
+   const states=Object.values(fb.statuses),ignored=states.filter(x=>x==='handled').length;
+   const done=states.filter(x=>x==='manual'||x==='published').length;
+   return {reviews,comments,ignored,done,uncertain:0,open:reviews+comments-done-ignored,incomplete:true,checked_at:'2026-12-15T15:40Z'};
+  };
+  if(action==='overview')return {stage:fb.stage,overview:overview()};
   fb.actions.push(action);
-  const page={id:'111111111',page:'Page de démonstration'};
+  const page={id:'111111111',page:'Page de démonstration',replies:!!fb.writeGranted,offersReplies:true};
+  if(action==='enable_replies'){
+   fb.upgrade=true;fb.expiresAt='2026-11-23T09:20:00.000Z';
+   return {stage:fb.stage='waiting',upgrade:true,remainingMs:600000,expiresAt:fb.expiresAt};
+  }
+  if(action==='finish'&&fb.upgrade)return {...page,stage:fb.stage='confirm',upgrade:true,remainingMs:600000,expiresAt:fb.expiresAt};
+  if(action==='confirm'&&fb.upgrade){
+   assert.equal(id,page.id);fb.writeGranted=true;delete fb.upgrade;
+   return {...page,stage:fb.stage='connected',replies:true};
+  }
+  if(action==='preview'&&fb.statuses){
+   const format=x=>({...x,replyState:fb.statuses[x.ref]||'open',canReply:fb.writeGranted&&x.ref.startsWith('c')});
+   return {...page,stage:'connected',overview:overview(),preview:{...fb.read,reviews:fb.read.reviews.map(format),comments:fb.read.comments.map(format)}};
+  }
+  if(action==='reply_review'){
+   assert(fb.writeGranted);assert.equal(ref,'c1');fb.confirmed=message;return {stage:'review',ticket:'testOnly'};
+  }
+  if(action==='reply_publish'){
+   assert(fb.writeGranted&&confirm&&ticket==='testOnly'&&message===fb.confirmed);
+   return {state:fb.statuses.c1='published'};
+  }
+  if(action==='reply_done'||action==='reply_manual'||action==='reply_reopen'){
+   return {state:fb.statuses[ref]=({reply_done:'handled',reply_manual:'manual',reply_reopen:'open'})[action]};
+  }
   const timing=()=>({expiresAt:fb.expiresAt,remainingMs:fb.remainingMs??600000});
-  if(action==='status')return {stage:fb.stage,...(['waiting','returned','checking','confirm'].includes(fb.stage)?timing():{}),...(fb.stage==='confirm'?page:{})};
+  if(action==='status')return {stage:fb.stage,...(['waiting','returned','checking','confirm'].includes(fb.stage)?timing():{}),...(['connected','confirm'].includes(fb.stage)?page:{})};
   if(action==='start'){
    fb.expiresAt='2026-11-23T09:10:57.000Z';
    return {stage:fb.stage='waiting',...timing(),url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
@@ -232,7 +263,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('exit');await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.hero').waitFor();
  assert.equal(fb.actions.length,requests+1);
  await tap('fb-open','all');await verify('fb-all-desktop');await shot('fb-all');
- assert.deepEqual(fb.actions.slice(-2),['status','preview']);
+ assert.equal(fb.actions.at(-1),'preview');
  assert.equal(await results.locator('.fb-return').count(),4);
  assert.match(await results.locator('.fb-return').last().innerText(),/le samedi/);
  await view(320,690);await verify('fb-all-mobile');await shot('fb-all-mobile');
@@ -312,6 +343,54 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await results.waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
  await nav('settings');
  assert.equal(api.filter(k=>k==='create').length,beforeRead);
+ stage='Facebook overview';
+ fb.statuses={};
+ fb.read={reviews:[{at:'2026-12-03T11:00Z',ref:'r0',opinion:'positive',body:'Super !'}],
+  comments:[{at:'2026-12-15T11:00Z',postAt:'2026-12-06T09:00Z',ref:'c0',body:'Un message sur un ancien menu',post:'Premier menu'},
+    {at:'2026-12-12T11:00Z',postAt:'2026-12-11T09:00Z',ref:'c1',body:'Merci pour votre accueil',post:'Menu plus récent'}],
+    incomplete:true,problems:[null,null]};
+ await tap('fb-sync');assert.match(await root.locator('#flash').innerText(),/3 à traiter/);
+ const nReads=()=>fb.actions.filter(a=>a==='preview').length;
+ const beforeDesk=nReads();await nav('desk');assert.equal(nReads(),beforeDesk);
+ const desk=root.locator('.fb-desk'),metric=k=>desk.locator('[data-v="'+k+'"] strong');
+ assert.equal(await metric('open').innerText(),'3');assert.match(await desk.innerText(),/Lecture partielle/);
+ await verify('queue-desk');await shot('queue-desk');await tap('fb-sync');
+ assert.equal(nReads(),beforeDesk+1);assert.equal(await desk.count(),1);
+ await view(320,690);await verify('queue-phone');await shot('queue-phone');
+ await tap('fb-open','open');assert.equal(await results.locator('article').count(),3);
+ assert.match(await results.locator('article').first().innerText(),/ancien menu/);
+ await verify('queue-open');await tap('fb-item-ignore','r-0');
+ assert.equal(await results.locator('article').count(),2);assert.equal(fb.statuses.r0,'handled');
+ await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('handled').innerText(),'1');
+ await tap('fb-open','handled');assert.equal(await results.locator('article').count(),1);
+ await tap('fb-item-reopen');await tap('fb-reset');assert.equal(await results.locator('article').count(),3);
+ await nav('messages');assert.match(await results.locator('article').first().innerText(),/Menu plus récent/);
+ await tap('fb-item-write','c-1');await verify('compose-disabled');assert.equal(await doAct('fb-item-publish').count(),0);
+ await tap('fb-enable');assert.equal(fb.stage,'waiting');await tap('facebook','finish');
+ assert.match(await panel.innerText(),/Activer les réponses/);await tap('facebook','confirm');
+ assert.equal(fb.writeGranted,true);
+ await nav('messages');await tap('fb-item-write','c-1');await verify('compose-phone');await shot('compose-phone');
+ const body='Merci pour votre visite, au plaisir de vous revoir !';
+ await field('fbText').fill(body);await tap('fb-item-review');await verify('validate-phone');
+ assert.equal(await doAct('fb-item-publish').isDisabled(),true);
+ assert.equal(fb.actions.includes('reply_publish'),false);
+ await tap('fb-item-edit');await view(1440,940);
+ await field('fbText').fill(body+' À bientôt.');await verify('compose-desktop');await shot('compose-desktop');await tap('fb-item-review');
+ assert.equal(await doAct('fb-item-publish').isDisabled(),true);
+ await field('fbApprove').check();await verify('validate-desktop');await shot('validate-desktop');
+ await tap('fb-item-publish');assert.equal(fb.actions.filter(x=>x==='reply_publish').length,1);
+ assert.match(await results.innerText(),/Réponse publiée/);
+ assert.equal(await doAct('fb-item-write','c-1').count(),0);
+ await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('done').innerText(),'1');
+ await tap('fb-open','reviews');await tap('fb-item-write','r-0');
+ assert.equal(await doAct('fb-item-review').count(),0);assert.equal(await doAct('fb-item-copy').count(),1);
+ await tap('fb-item-back');await tap('fb-item-manual','r-0');await nav('desk');
+ assert.equal(await metric('open').innerText(),'1');
+ await tap('fb-open','comments');await tap('fb-item-write','c-0');await field('fbText').fill('Texte temporaire de test');
+ await hideAndResume();assert.equal(await field('fbText').count(),0);
+ assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>/Merci pour votre visite|Texte temporaire de test|ancien menu/.test(JSON.stringify(s)))),[false,false]);
+ await nav('settings');assert.equal(api.filter(k=>k==='create').length,beforeRead);
+ delete fb.statuses;delete fb.read;
  await tap('facebook','disconnect');assert.equal(fb.stage,'ready');
  await nav('reviews');assert.match(await panel.innerText(),/Connecte la Page/);
  assert.equal(await results.count(),0);

@@ -2,17 +2,27 @@ import { type Config, redirect } from "./rc-fb-store.ts";
 
 const version = "v26.0";
 const graph = "https://graph.facebook.com/" + version + "/";
-const required = ["pages_show_list", "pages_read_engagement", "pages_read_user_content"];
+const required = [
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_read_user_content",
+];
 type Fetch = typeof fetch;
 type RecordData = Record<string, unknown>;
 export class FbError extends Error {}
-const text = (value: unknown, max = 2400) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const text = (value: unknown, max = 2400) =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
 const tokenOf = (value: unknown, error = "permissions") => {
-  if (typeof value !== "string" || !/^[!-~]{10,8192}$/.test(value)) throw new FbError(error);
+  if (typeof value !== "string" || !/^[!-~]{10,8192}$/.test(value)) {
+    throw new FbError(error);
+  }
   return value;
 };
 const canonical = (s: string) =>
-  s.normalize("NFC").trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+  s.normalize("NFC").trim().toLowerCase().replace(/[’‘]/g, "'").replace(
+    /\s+/g,
+    " ",
+  );
 const items = (v: unknown): RecordData[] => {
   if (!Array.isArray(v)) throw new FbError("provider");
   return v.filter((x) => x && typeof x === "object");
@@ -38,9 +48,16 @@ async function proof(secret: string, token: string) {
     ["sign"],
   );
   const bytes = await crypto.subtle.sign("HMAC", key, utf.encode(token));
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(
+    new Uint8Array(bytes),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
 }
-async function send(fetcher: Fetch, url: URL, opts: RequestInit): Promise<RecordData> {
+async function send(
+  fetcher: Fetch,
+  url: URL,
+  opts: RequestInit,
+): Promise<RecordData> {
   try {
     const response = await fetcher(url, {
       ...opts,
@@ -51,9 +68,15 @@ async function send(fetcher: Fetch, url: URL, opts: RequestInit): Promise<Record
     if (!result || typeof result !== "object") throw new FbError("provider");
     if (!response.ok || result.error) {
       const code = result.error?.code;
-      if (code === 190 || code === 102 || response.status === 401) throw new FbError("expired");
-      if ([10, 200, 283].includes(code) || response.status === 403) throw new FbError("permissions");
-      if ([4, 17, 32, 613].includes(code) || response.status === 429) throw new FbError("slow");
+      if (code === 190 || code === 102 || response.status === 401) {
+        throw new FbError("expired");
+      }
+      if ([10, 200, 283].includes(code) || response.status === 403) {
+        throw new FbError("permissions");
+      }
+      if ([4, 17, 32, 613].includes(code) || response.status === 429) {
+        throw new FbError("slow");
+      }
       throw new FbError("provider");
     }
     return result;
@@ -62,11 +85,20 @@ async function send(fetcher: Fetch, url: URL, opts: RequestInit): Promise<Record
     throw new FbError("provider");
   }
 }
-// Only the OAuth exchange uses POST. Send secrets in the body, never in URLs.
-async function exchange(fetcher: Fetch, cfg: Config, secret: string, args: Record<string, string>) {
+// OAuth exchanges are separate from the single explicit comment-reply endpoint below.
+async function exchange(
+  fetcher: Fetch,
+  cfg: Config,
+  secret: string,
+  args: Record<string, string>,
+) {
   const r = await send(fetcher, new URL(graph + "oauth/access_token"), {
     method: "POST",
-    body: new URLSearchParams({ client_id: cfg.app_id, client_secret: secret, ...args }),
+    body: new URLSearchParams({
+      client_id: cfg.app_id,
+      client_secret: secret,
+      ...args,
+    }),
   });
   return tokenOf(r.access_token);
 }
@@ -78,7 +110,10 @@ async function get(
   fields: string,
   limit?: number,
 ) {
-  if (!/^(?:me\/(?:accounts|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/.test(path)) {
+  if (
+    !/^(?:me\/(?:accounts|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/
+      .test(path)
+  ) {
     throw new FbError("page");
   }
   const url = new URL(graph + path);
@@ -104,7 +139,8 @@ async function read(
   return items(result.data).slice(0, limit);
 }
 const pageFields = "id,name,access_token";
-const isPageId = (id: unknown): id is string => typeof id === "string" && /^[0-9]{4,24}$/.test(id);
+const isPageId = (id: unknown): id is string =>
+  typeof id === "string" && /^[0-9]{4,24}$/.test(id);
 function pageDetails(page: RecordData) {
   if (!isPageId(page.id)) throw new FbError("page");
   const name = text(page.name, 181);
@@ -115,38 +151,88 @@ function pageDetails(page: RecordData) {
 }
 // A configured ID is authoritative even when the Page is renamed or /me/accounts is empty.
 // The ID comes exclusively from the private configuration. No substitution by name is allowed.
-async function pinnedPage(fetcher: Fetch, secret: string, user: string, id: string) {
+async function pinnedPage(
+  fetcher: Fetch,
+  secret: string,
+  user: string,
+  id: string,
+  upgrade = false,
+) {
+  const fields = upgrade ? pageFields + ",tasks" : pageFields;
+  const eligible = (r: RecordData) =>
+    !upgrade || (Array.isArray(r.tasks) && r.tasks.includes("MODERATE"));
   if (!isPageId(id)) throw new FbError("page");
   let direct: RecordData | undefined;
   try {
-    direct = await get(fetcher, secret, user, id, pageFields);
+    direct = await get(fetcher, secret, user, id, fields);
   } catch (e) {
-    if (!(e instanceof FbError) || !["permissions", "provider"].includes(e.message)) throw e;
+    if (
+      !(e instanceof FbError) ||
+      !["permissions", "provider"].includes(e.message)
+    ) throw e;
   }
   if (direct && direct.id !== id) throw new FbError("page");
-  if (direct?.access_token) return pageDetails(direct);
+  if (direct?.access_token && eligible(direct)) return pageDetails(direct);
   // Some accounts expose the Page token only on the list edge. Accept the identical ID only.
-  const pages = await read(fetcher, secret, user, "me/accounts", pageFields, 100);
+  const pages = await read(fetcher, secret, user, "me/accounts", fields, 100);
   const listed = pages.find((p) => p.id === id);
-  if (listed) return pageDetails(listed);
+  if (listed && eligible(listed)) return pageDetails(listed);
+  if (upgrade) throw new FbError("moderate");
   if (direct) throw new FbError("page_token");
   throw new FbError(pages.length ? "page_access" : "pages_empty");
 }
-export async function resolvePage(fetcher: Fetch, cfg: Config, secret: string, code: string) {
-  const short = await exchange(fetcher, cfg, secret, { code, redirect_uri: redirect });
+export async function resolvePage(
+  fetcher: Fetch,
+  cfg: Config,
+  secret: string,
+  code: string,
+  upgrade = false,
+) {
+  const short = await exchange(fetcher, cfg, secret, {
+    code,
+    redirect_uri: redirect,
+  });
   const user = await exchange(fetcher, cfg, secret, {
     grant_type: "fb_exchange_token",
     fb_exchange_token: short,
   });
-  const perms = await read(fetcher, secret, user, "me/permissions", "permission,status", 100);
-  if (!required.every((k) => perms.some((p) => p.permission === k && p.status === "granted"))) {
+  const perms = await read(
+    fetcher,
+    secret,
+    user,
+    "me/permissions",
+    "permission,status",
+    100,
+  );
+  if (
+    !required.every((k) =>
+      perms.some((p) => p.permission === k && p.status === "granted")
+    )
+  ) {
     throw new FbError("permissions");
   }
-  if (cfg.pinned_page !== null) return await pinnedPage(fetcher, secret, user, cfg.pinned_page);
-  const pages = await read(fetcher, secret, user, "me/accounts", pageFields, 100);
+  if (
+    upgrade &&
+    (!cfg.pinned_page ||
+      !perms.some((p) =>
+        p.permission === "pages_manage_engagement" && p.status === "granted"
+      ))
+  ) throw new FbError("engagement");
+  if (cfg.pinned_page !== null) {
+    return await pinnedPage(fetcher, secret, user, cfg.pinned_page, upgrade);
+  }
+  const pages = await read(
+    fetcher,
+    secret,
+    user,
+    "me/accounts",
+    pageFields,
+    100,
+  );
   if (!pages.length) throw new FbError("pages_empty");
   const match = pages.filter((p) =>
-    isPageId(p.id) && canonical(text(p.name, 181)) === canonical(cfg.expected_name)
+    isPageId(p.id) &&
+    canonical(text(p.name, 181)) === canonical(cfg.expected_name)
   );
   if (!match.length) throw new FbError("page_name");
   if (match.length !== 1) throw new FbError("page_ambiguous");
@@ -157,52 +243,214 @@ function date(value: unknown) {
   return Number.isFinite(when) ? new Date(when).toISOString() : null;
 }
 // Explicit projections only. No authors, profile identifiers, media URLs or Graph paging links leave the server.
-export async function preview(fetcher: Fetch, secret: string, token: string, page: string) {
+const simpleFields =
+  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time}";
+const replyFields =
+  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time,can_comment,is_hidden}";
+export type Candidate = {
+  cid: string;
+  pid: string;
+  body: string;
+  at: string | null;
+  post: string;
+  can: boolean;
+};
+function candidate(
+  page: string,
+  p: RecordData,
+  c: RecordData,
+): Candidate | null {
+  // The target always comes from a Page-owned post read with the pinned Page token.
+  if (
+    typeof p.id !== "string" || !p.id.startsWith(page + "_") ||
+    !/^[0-9]{4,24}_[0-9]{1,30}$/.test(p.id) ||
+    typeof c.id !== "string" || !/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(c.id)
+  ) return null;
+  const body = typeof c.message === "string" ? c.message : "";
+  return {
+    cid: c.id,
+    pid: p.id,
+    body,
+    at: date(c.created_time),
+    post: typeof p.message === "string" ? p.message : "",
+    can: c.can_comment === true && c.is_hidden !== true && !!body.trim() &&
+      body.trim().length <= 2400,
+  };
+}
+export async function currentCandidate(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  pid: string,
+  cid: string,
+) {
+  const posts = await read(
+    fetcher,
+    secret,
+    token,
+    page + "/posts",
+    replyFields,
+    5,
+  );
+  for (const p of posts) {
+    if (p.id !== pid) continue;
+    const list = (p.comments as RecordData | undefined)?.data;
+    if (!Array.isArray(list)) break;
+    for (const c of items(list).slice(0, 10)) {
+      if (c.id === cid) return candidate(page, p, c);
+    }
+  }
+  return null;
+}
+export type FeedItem = {
+  body: string;
+  at: string | null;
+  post?: string;
+  postAt?: string | null;
+  opinion?: string | null;
+  rating?: number | null;
+  candidate: Candidate | null;
+  story?: string;
+};
+export async function preview(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  replies: boolean,
+) {
+  const recover = (e: unknown) =>
+    e instanceof FbError && ["provider", "permissions"].includes(e.message);
+  let rich = replies;
+  const fetchPosts = async () => {
+    if (replies) {
+      try {
+        return await read(
+          fetcher,
+          secret,
+          token,
+          page + "/posts",
+          replyFields,
+          5,
+        );
+      } catch (e) {
+        if (!recover(e)) throw e;
+        rich = false;
+      }
+    }
+    return await read(fetcher, secret, token, page + "/posts", simpleFields, 5);
+  };
+  const fetchRatings = async () => {
+    const fields = "created_time,recommendation_type,rating,review_text";
+    try {
+      return await read(
+        fetcher,
+        secret,
+        token,
+        page + "/ratings",
+        fields + ",open_graph_story{id}",
+        10,
+      );
+    } catch (e) {
+      if (!recover(e)) throw e;
+      return await read(fetcher, secret, token, page + "/ratings", fields, 10);
+    }
+  };
   const [ratings, posts] = await Promise.allSettled([
-    read(
-      fetcher,
-      secret,
-      token,
-      page + "/ratings",
-      "created_time,recommendation_type,rating,review_text",
-      10,
-    ),
-    read(
-      fetcher,
-      secret,
-      token,
-      page + "/posts",
-      "message,created_time,comments.order(reverse_chronological).limit(10){message,created_time}",
-      5,
-    ),
+    fetchRatings(),
+    fetchPosts(),
   ]);
-  const problems = [ratings, posts].map((x) => x.status === "rejected" ? x.reason.message : null);
+  const problems = [ratings, posts].map((x) =>
+    x.status === "rejected"
+      ? (x.reason instanceof FbError ? x.reason.message : "provider")
+      : null
+  );
   if (problems.includes("expired")) throw new FbError("expired");
-  if (problems.every(Boolean)) throw new FbError(problems[0]);
-  const reviews = ratings.status === "fulfilled"
-    ? ratings.value.map((r) => ({
-      body: text(r.review_text),
-      at: date(r.created_time),
-      opinion: ["positive", "negative"].includes(String(r.recommendation_type))
-        ? String(r.recommendation_type)
-        : null,
-      rating: typeof r.rating === "number" && [1, 2, 3, 4, 5].includes(r.rating) ? r.rating : null,
-    }))
+  if (problems.every(Boolean)) throw new FbError(problems[0] || "provider");
+  const reviews: FeedItem[] | null = ratings.status === "fulfilled"
+    ? ratings.value.slice(0, 10).map((r) => {
+      const id = (r.open_graph_story as RecordData | undefined)?.id;
+      return {
+        candidate: null,
+        story:
+          typeof id === "string" && /^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(id)
+            ? id
+            : undefined,
+        body: text(r.review_text),
+        at: date(r.created_time),
+        opinion:
+          ["positive", "negative"].includes(String(r.recommendation_type))
+            ? String(r.recommendation_type)
+            : null,
+        rating:
+          typeof r.rating === "number" && [1, 2, 3, 4, 5].includes(r.rating)
+            ? r.rating
+            : null,
+      };
+    })
     : null;
   let incomplete = false;
-  const comments = posts.status === "fulfilled"
-    ? posts.value.flatMap((p) => {
-      const list = (p.comments as RecordData | undefined)?.data;
+  const comments: FeedItem[] | null = posts.status === "fulfilled"
+    ? posts.value.slice(0, 5).flatMap((p) => {
+      const connection = p.comments as RecordData | undefined;
+      const list = connection?.data;
       if (!Array.isArray(list)) {
         incomplete = true;
         return [];
       }
-      return items(list).slice(0, 10).map((c) => ({
-        body: text(c.message),
-        at: date(c.created_time),
-        post: text(p.message, 100),
-      }));
+      if ((connection?.paging as RecordData | undefined)?.next) {
+        incomplete = true;
+      }
+      return items(list).slice(0, 10).map((c) => {
+        const target = candidate(page, p, c);
+        if (target && !rich) target.can = false;
+        return {
+          candidate: target,
+          body: text(c.message),
+          at: date(c.created_time),
+          post: text(p.message, 160),
+          postAt: date(p.created_time),
+        };
+      });
     }).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 20)
     : null;
   return { reviews, comments, incomplete, problems };
+}
+
+// Never retry a write. Any unconfirmed outcome remains locked for manual reconciliation.
+export async function postReply(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  target: Candidate,
+  message: string,
+) {
+  if (!target.can || !/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(target.cid)) {
+    throw new FbError("changed");
+  }
+  try {
+    const response = await fetcher(new URL(graph + target.cid + "/comments"), {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+      headers: { authorization: "Bearer " + token },
+      body: new URLSearchParams({
+        message,
+        appsecret_proof: await proof(secret, token),
+      }),
+    });
+    const data = await response.json();
+    if (
+      response.ok && !data.error && typeof data.id === "string" &&
+      /^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(data.id)
+    ) return "published";
+    if (
+      response.status >= 400 && response.status < 500 &&
+      [10, 100, 102, 190, 200, 283].includes(data?.error?.code)
+    ) return "refused";
+  } catch {
+    /* Network status cannot establish whether the write reached Meta. */
+  }
+  return "unknown";
 }
