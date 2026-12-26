@@ -101,6 +101,9 @@
     "api/document-ai.js": {
       "maxDuration": 180
     },
+    "api/facebook-draft.js": {
+      "maxDuration": 60
+    },
     "api/menu-titles.js": {
       "maxDuration": 60
     }

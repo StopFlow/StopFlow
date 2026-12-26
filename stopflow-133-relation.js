@@ -134,7 +134,7 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb8';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb9';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
@@ -349,7 +349,12 @@ SOFTWARE.
    moderate:'Facebook n’a pas confirmé le droit de modérer cette Page. La lecture reste active.',
    invalid:'Vérifie le texte et retire les caractères de contrôle.',
    stale:'Ce délai de validation est dépassé. Copie ton texte, puis actualise Facebook.',
-   changed:'Le commentaire ou sa publication a changé ou n’est plus accessible. Actualise Facebook.',
+   changed:'Le retour a changé ou n’est plus accessible. Copie ton brouillon puis actualise Facebook.',
+   no_thread:'Facebook ne confirme pas que tu peux commenter cet avis. Ton brouillon reste disponible.',
+   ai_limit:'Plafond mensuel atteint ou fixé à zéro. La rédaction manuelle reste disponible.',
+   ai_used:'Cette demande a déjà été prise en compte ou ce retour a été classé.',
+   ai_disabled:'La génération IA est indisponible sur ce pilote. Tu peux rédiger une réponse.',
+   ai_unavailable:'Brouillon IA indisponible. Ton texte a été conservé. Aucun nouvel essai automatique.',
    busy_reply:'Ce retour a déjà été pris en charge ou doit être vérifié. Actualise Facebook.',
    origin:'Utilise l’adresse habituelle du pilote StopFlow pour gérer Facebook.'
   };
@@ -476,7 +481,7 @@ SOFTWARE.
    draw();
   }
   const fbBucket=x=>({handled:'handled',published:'done',manual:'done',sending:'uncertain',unknown:'uncertain'})[x.replyState]||'open';
-  const fbCanSend=d=>!d.review&&allow('publish')&&reading?.replies&&d.item.canReply===true&&!!d.item.ref;
+  const fbCanSend=d=>allow('publish')&&reading?.replies&&d.item.canReply===true&&!!d.item.ref;
   function fbActions(x,key,review){
    const b=fbBucket(x);
    if(b==='uncertain')return tip('Envoi à vérifier sur Facebook. Un deuxième envoi est bloqué.','orange');
@@ -484,22 +489,66 @@ SOFTWARE.
    if(b!=='open')return row(badge(b==='handled'?'Ignoré':'Traité',b==='handled'?'grey':'green')+
     btn('fb-item-reopen','Remettre à traiter','rotate-ccw','lite',key),'fb-actions');
    return row(badge(x.replyState==='refused'?'Réponse refusée':'À traiter',x.replyState==='refused'?'orange':'blue')+
-    '<span class="spacer"></span>'+btn('fb-item-write',review?'Préparer une réponse':'Répondre','messages-square','primary',key)+
+    '<span class="spacer"></span>'+btn('fb-item-write',review&&!x.canReply?'Préparer une réponse':'Répondre','messages-square','primary',key)+
     (x.ref?btn('fb-item-ignore','Ignorer','','lite',key)+btn('fb-item-manual','Déjà traité','check','bare',key):''),'fb-actions');
+  }
+  function fbAssistant(d){
+   if(!d.item.ref)return '';
+   const context=d.item.brief;
+   const topics=Array.isArray(context?.tags)?context.tags.slice(0,4):[];
+   const brief=context?'<span class="fb-brief">'+E([context.tone,...topics].filter(Boolean).join(' · '))+'</span>':'';
+   const style=select('fbStyle','Style',{naturel:'Chaleureux',court:'Court',posé:'Professionnel'},d.style||'naturel');
+   return '<div class="fb-assist">'+row(style+btn('fb-item-ai',d.generated?'Autre proposition':'Générer avec l’IA','sparkles','primary'))+
+    (brief?'<div class="fb-brief-label">Analyse du retour '+brief+'</div>':'')+
+    '<small>OpenAI reçoit les thèmes et le ton, sans le texte du client. Chaque essai réserve 0,01 $ US sur le budget mensuel.</small></div>';
+  }
+  async function fbDraft(d,live){
+   if(d.ticket||!d.item.ref||!live())return;
+   const style=one('[name="fbStyle"]')?.value||'naturel';
+   const wording=d.body.trim()?'Générer une nouvelle réponse et remplacer ton texte si elle réussit ?':'Générer un brouillon avec OpenAI ?';
+   if(!confirm(wording+' Une réserve de 0,01 $ sera décomptée du plafond mensuel. Rien ne sera publié.'))return;
+   d.style=style;
+   const {data:sessionInfo}=await supabaseClient.auth.getSession();
+   const session=sessionInfo?.session;
+   if(!live()||reading?.edit!==d)return;
+   if(!session?.access_token||session.user?.id!==user)throw Error('SESSION');
+   feedback('Rédaction du brouillon…');
+   let answer;
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),46000);
+   const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
+   try{
+    const r=await fetch('/api/facebook-draft',{method:'POST',redirect:'error',cache:'no-store',signal:ctrl.signal,
+     headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},
+     body:JSON.stringify({ref:d.item.ref,style,requestId:crypto.randomUUID(),consent:true})});
+    if(r.status===401||r.status===403)answer={error:'denied'};
+    else if(r.ok)answer=await r.json();
+   }catch{/* Une génération interrompue ne doit jamais être relancée automatiquement. */}
+   finally{clearTimeout(timeout);signal.removeEventListener('abort',abort)}
+   if(!live()||reading?.edit!==d)return;
+   await current(user);
+   if(!live()||reading?.edit!==d)return;
+   if(typeof answer?.draft!=='string'||!answer.draft.trim()||answer.draft.length>1200){
+    d.warning=fbError[answer?.error]||fbError.ai_unavailable;return fbRedraw();
+   }
+   d.previous=d.body;d.body=answer.draft.trim();d.generated=true;
+   d.warning=answer.warning?'Le seuil d’alerte du budget IA est atteint. Consulte Coûts et alertes.':'';
+   fbRedraw();
   }
   function fbEditor(){
    const {edit:d,page,id}=reading,x=d.item,final=!!d.ticket,can=fbCanSend(d);
    const source=box(row(platform('facebook')+title(d.review?'Avis Facebook':'Commentaire public',x.at?date(x.at)+' · Bruxelles':'Date non renseignée'))+
     (d.review?'':'<div class="fb-post">'+ico('summary',17)+'<span><b>Publication</b> · '+E(x.post||'Extrait indisponible')+'</span></div>')+
     '<p class="fb-copy">'+E(x.body||'Texte non fourni')+'</p>','fb-context');
-   const intro=final?'Vérifier avant publication':can?'Répondre au commentaire':'Préparer une réponse';
+   const intro=final?'Vérifier avant publication':can?(d.review?'Répondre à l’avis':'Répondre au commentaire'):'Préparer une réponse';
    const field=area('fbText','Ta réponse',d.body,6,1200,'autocomplete="off" placeholder="Écris ta réponse…"');
-   const help=d.review?'Pour un avis ou une recommandation, copie ta réponse et publie-la sur Facebook.':
-    !reading.replies?'La Page est en lecture seule. Autorise les réponses publiques pour pouvoir publier ici.':
+   const help=!reading.replies?'La Page est en lecture seule. Pour publier depuis StopFlow, autorise les réponses publiques. Copie ton brouillon avant de quitter cet écran.':
+    d.review?'Facebook ne fournit pas de fil accessible pour cet avis. Copie le texte avant d’ouvrir Facebook.':
     'Facebook n’a pas confirmé le droit de répondre à ce commentaire. Tu peux copier ton texte.';
-   const allowGrant=!d.review&&!reading.replies&&reading.offersReplies&&allow('publish');
+   const allowGrant=!reading.replies&&reading.offersReplies&&allow('publish');
+   const generated=d.generated?row(badge('Brouillon IA · à relire')+
+    (d.previous?btn('fb-item-undo','Rétablir mon texte','rotate-ccw','bare'):'')):'';
    const link=/^\d{4,24}$/.test(id)?'<a href="https://www.facebook.com/'+id+(d.review?'/reviews/':'/')+'" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Ouvrir Facebook '+ico('external-link',16)+'</a>':'';
-   const footer=can?row(btn('fb-item-copy','Copier','copy','lite')+
+   const footer=can?(d.review?'<small>À la relecture, StopFlow vérifie que Facebook autorise une réponse sous cet avis précis.</small>':'')+row(btn('fb-item-copy','Copier','copy','lite')+
      btn('fb-item-review','Relire ma réponse','arrow-right','primary')):tip(help)+
      (allowGrant?row(btn('fb-enable','Autoriser les réponses publiques','settings-2','primary')):'')+
      row(btn('fb-item-copy','Copier la réponse','copy','lite')+link);
@@ -508,7 +557,7 @@ SOFTWARE.
     row(btn('fb-item-edit','Modifier','file-pen-line','lite')+btn('fb-item-publish','Publier sur Facebook','check','primary','',true));
    return row(btn('fb-item-back','Retour à la liste','arrow-left','bare')+badge(final?'Validation':'Brouillon temporaire'))+
     '<div class="fb-compose">'+source+box(title(intro,'Au nom de '+(page||'la Page'))+
-     (d.warning?tip(d.warning,'orange'):'')+(final?confirmStep:field+footer+
+     (d.warning?tip(d.warning,'orange'):'')+(final?confirmStep:fbAssistant(d)+generated+field+footer+
      '<small>Quitter cet écran efface le brouillon. Tu peux le copier avant de changer d’onglet.</small>'),'fb-editor')+'</div>';
   }
   function fbRedraw(){
@@ -537,6 +586,8 @@ SOFTWARE.
     message=({handled:'Ignoré dans StopFlow. Rien n’a été masqué sur Facebook.',manual:'Marqué comme traité dans StopFlow.',open:'Remis à traiter.'})[answer.state];
     draw();one('#workspace').scrollTop=scroll;return;
    }
+   if(act==='ai')return fbDraft(d,validView);
+   if(act==='undo'&&!d.ticket&&d.previous){d.body=d.previous;d.previous='';d.generated=false;d.warning='';return fbRedraw()}
    if(act==='back'){if(discard()){delete source.edit;draw()}return}
    if(act==='edit'){d.ticket='';d.warning='';return fbRedraw()}
    if(act==='copy'){
@@ -556,6 +607,9 @@ SOFTWARE.
    if(!validView()||source.edit!==d)return;
    d.ticket='';
    if(!post&&r.stage==='review'&&r.ticket){d.ticket=r.ticket;d.warning='';return fbRedraw()}
+   if(r.error==='no_thread'){
+    d.item.canReply=false;d.warning=fbError.no_thread;return fbRedraw();
+   }
    if(post&&r.state==='published'){
     d.item.replyState='published';delete source.edit;message='Facebook a confirmé la publication de ta réponse.';return draw();
    }
@@ -709,8 +763,8 @@ SOFTWARE.
    return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
      badge(label,connected?'green':'grey'))+
      '<p>'+(x.upgrade?'Autorisation des réponses sur la Page déjà associée. La lecture reste active.':
-       x.replies?'La direction peut répondre aux commentaires publics après relecture et confirmation.':
-       'Lecture à la demande, réservée à la direction. Les réponses publiques sont désactivées.')+'</p>'+
+       x.replies?'La direction peut répondre aux avis et commentaires autorisés par Facebook après relecture et confirmation.':
+       'Lecture à la demande et brouillons IA réservés à la direction. Les réponses publiques sont désactivées.')+'</p>'+
      (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+
      (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel');
   }
@@ -727,16 +781,16 @@ SOFTWARE.
    if(!valid())return;
    if(key==='finish'||key==='status')reconcileFacebook(answer,data);
    if(key==='finish'&&answer.stage==='waiting')answer.early=true;
-   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message=answer.replies?'Réponses publiques autorisées. Ouvre Messages pour lire les commentaires.':'Page associée. Consulte les recommandations dans Avis et les commentaires dans Messages.';
+   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message=answer.replies?'Réponses publiques autorisées. Ouvre Avis ou Messages pour répondre.':'Page associée. Consulte les recommandations dans Avis et les commentaires dans Messages.';
    if(key==='disconnect'&&answer.stage==='ready')message='Accès retiré de StopFlow.';
    data=answer;draw();
   }
   function settings(){
    const nav=row(Object.entries({connections:'Connexions',cost:'Coûts et alertes',team:'Droits',instructions:'Consignes IA',journal:'Journal'}).map(([k,t])=>btn('settings',t,'',section===k?'lite':'',k)).join(''));
    if(section==='connections')return nav+fbPanel()+`<div class="figures three">${Object.entries(limits).filter(([k])=>k!=='facebook').map(([k,v])=>box(row(platform(k)+title(channels[k])+badge('Non connecté','grey'))+`<p>${E(v)}</p><small>Dernière synchronisation · aucune</small>`+visibleLink(k)+btn('channel','Préparer la connexion','settings-2','lite',k))).join('')}</div>`;
-   if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réglage préparatoire en dollars US')+'<h1>0,00 $ / '+(data.cap_cents/100).toFixed(2)+' $</h1><progress value="0" max="100"></progress>'+tip('Agent IA, dictée, photos et envois payants désactivés. Aucun montant réservé. Ce compteur concerne uniquement Relation client.'))}
-    ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond de préparation ne peut pas dépasser 5 $.')+save()))}</div>`;
-   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Ces consignes sont enregistrées pour la future assistance. Aucun texte n’est transmis à une IA.')+save('Enregistrer les consignes')));
+   if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réponses Facebook · mois en cours à Bruxelles')+'<h1>'+(data.reserved==null?'—':(data.reserved/100).toFixed(2).replace('.',',')+' $')+' / '+(data.cap_cents/100).toFixed(2).replace('.',',')+' $</h1><progress value="'+(data.reserved||0)+'" max="'+Math.max(1,data.cap_cents)+'"></progress>'+tip('Chaque génération demandée réserve 0,01 $ US, même si la réponse du service se perd. Ce compteur est une estimation prudente. Zéro désactive la génération.'))}
+    ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond mensuel ne peut pas dépasser 5 $.')+save()))}</div>`;
+   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Pour Facebook, le vouvoiement et la signature de L’Union sont proposés par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
    if(section==='journal')return nav+box(title('Journal des interventions','300 dernières actions · Heure de Bruxelles')+data.map(l=>row(title(labels[l.action]||l.action,[l.seq?'RC-'+String(l.seq).padStart(3,'0'):'',l.affected,l.rev?'v'+l.rev:''].filter(Boolean).join(' · '))+`<span>${E(l.author)}</span><small>${date(l.at)}</small>`,'block')).join(''));
    const fixed=choice.role==='admin',enabled=choice.rights.includes('access'),rcap=choice.cap.filter(k=>k!=='access'),all=rcap.every(k=>choice.rights.includes(k));
    const editor=select('person','Collaborateur',Object.fromEntries(data.map(x=>[x.id,x.name+' · '+({admin:'Administrateur',responsable:'Responsable',employe:'Employé'})[x.role]])),choice.id)+
@@ -830,6 +884,10 @@ SOFTWARE.
   }
   async function loadSettings(){
    data=section==='connections'?reconcileFacebook(await facebook(),data):await rpc(['cost','instructions'].includes(section)?'settings':section);
+   if(section==='cost'&&fbAllowed()){
+    const usage=await facebook('draft_budget');
+    data.reserved=Number.isInteger(usage?.cents)?usage.cents:null;
+   }
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
@@ -986,6 +1044,7 @@ SOFTWARE.
   });
   root.addEventListener('change',e=>{
    const el=e.target,f=el.form;
+   if(el.name==='fbStyle'&&reading?.edit){reading.edit.style=el.value;return}
    if(el.name==='fbApprove'&&reading?.edit?.ticket){
     one('[data-act="fb-item-publish"]').disabled=!el.checked;return;
    }

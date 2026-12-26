@@ -1,3 +1,4 @@
+import { type Brief, brief, reserve } from "./rc-fb-draft.ts";
 // Public comment replies only. A preview is not an approval and an approval is not a POST.
 import {
   type DB,
@@ -10,6 +11,7 @@ import {
 import {
   type Candidate,
   currentCandidate,
+  currentReview,
   FbError,
   type FeedItem,
   postReply,
@@ -30,6 +32,8 @@ type Ref = {
   digest: string;
   can: boolean;
   until: number;
+  kind?: "review" | "comment";
+  brief?: Brief;
   bodyHash?: string;
   reviewed?: number;
 };
@@ -39,7 +43,12 @@ const fingerprint = (t: Candidate) =>
   hash(JSON.stringify([t.cid, t.pid, t.at, t.body, t.post]));
 const targetId = (page: string, cid: string) =>
   hash("facebook-comment:" + page + ":" + cid);
+const reviewKey = (page: string, story: string) =>
+  hash("facebook-review:" + page + ":story:" + story);
+const reviewDigest = (row: FeedItem) =>
+  hash(JSON.stringify([row.story, row.at, row.body, row.opinion, row.rating]));
 export const replyActions = [
+  "draft_claim",
   "reply_manual",
   "reply_review",
   "reply_publish",
@@ -74,7 +83,7 @@ export async function prepareWindow(
 ) {
   const { sql, who, secret, link } = ctx, page = link.page_id;
   async function mapRow(row: FeedItem, kind: "review" | "comment") {
-    const { candidate: t, story, ...visible } = row;
+    const { candidate: t, story, clipped, ...visible } = row;
     const fallback = JSON.stringify([
       row.at,
       row.body,
@@ -87,13 +96,16 @@ export async function prepareWindow(
       "facebook-" + kind + ":" + page + ":" +
         (story ? "story:" + story : "fallback:" + fallback),
     );
+    const review = kind === "review" && !!story && !clipped;
     const value: Ref = {
+      kind,
+      brief: brief(row),
       page,
       target: key,
-      cid: t?.cid || "",
+      cid: t?.cid || (review ? story! : ""),
       pid: t?.pid || "",
-      digest: t ? await fingerprint(t) : "",
-      can: !!t?.can && link.replies && kind === "comment",
+      digest: t ? await fingerprint(t) : review ? await reviewDigest(row) : "",
+      can: link.replies && (kind === "comment" ? !!t?.can : review),
       until: Date.now() + 10 * 60_000,
     };
     const ref = await seal(
@@ -101,7 +113,12 @@ export async function prepareWindow(
       "preview:" + owner(ctx),
       JSON.stringify(value),
     );
-    return { key, visible, ref, canReply: value.can };
+    return {
+      key,
+      visible: { ...visible, brief: value.brief },
+      ref,
+      canReply: value.can,
+    };
   }
   async function rows(list: FeedItem[] | null, kind: "review" | "comment") {
     if (!list) return null;
@@ -170,6 +187,12 @@ function checkMessage(value: unknown) {
 }
 export function validReplyInput(d: Record<string, unknown>) {
   const keys = Object.keys(d).sort().join(",");
+  if (d.action === "draft_claim") {
+    return keys === "action,consent,ref,requestId" && d.consent === true &&
+      typeof d.requestId === "string" &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
+        .test(d.requestId);
+  }
   if (d.action === "reply_review") return keys === "action,message,ref";
   if (d.action === "reply_publish") {
     return keys === "action,confirm,message,ticket" && d.confirm === true;
@@ -185,6 +208,7 @@ export async function replyAction(
   secret: string,
   fetcher: typeof fetch,
   d: Record<string, unknown>,
+  serverProof = "",
 ) {
   const [link] = await sql<Link[]>`select l.link_id,l.sealed,l.page_id,l.replies
     from private.rc_fb_links l join private.rc_fb_config c on l.page_id=c.pinned_page
@@ -199,6 +223,19 @@ export async function replyAction(
     publish ? d.ticket : d.ref,
   );
   const target = t.target;
+  if (d.action === "draft_claim") {
+    if (!t.brief) throw new FbError("stale");
+    return reserve(
+      sql,
+      who,
+      link.link_id,
+      String(d.requestId),
+      serverProof,
+      target,
+      t.until,
+      t.brief,
+    );
+  }
   if (d.action === "reply_reopen") {
     const rows =
       await sql`delete from private.rc_fb_replies where target=${target} and state in ('handled','manual') returning 1`;
@@ -215,7 +252,13 @@ export async function replyAction(
     return { state: next };
   }
   if (!link.replies) throw new FbError("engagement");
-  if (!t.can || !t.cid || !t.pid || await targetId(t.page, t.cid) !== target) {
+  const isReview = t.kind === "review";
+  if (
+    !t.can || !t.cid ||
+    (isReview
+      ? !!t.pid || await reviewKey(t.page, t.cid) !== target
+      : !t.pid || await targetId(t.page, t.cid) !== target)
+  ) {
     throw new FbError("changed");
   }
   const [rights] =
@@ -223,10 +266,21 @@ export async function replyAction(
   if (!rights?.allowed) throw new FbError("denied");
   const message = checkMessage(d.message);
   const digest = await hash(message);
+  const verifyStory = async () => {
+    const token = await unseal(
+      secret,
+      pageLabel(who.actor, link.page_id),
+      link.sealed,
+    );
+    const fresh = await currentReview(fetcher, secret, token, t.page, t.cid);
+    if (await reviewDigest(fresh) !== t.digest) throw new FbError("changed");
+    return { cid: t.cid, can: true };
+  };
   if (!publish) {
     const done =
       await sql`select 1 from private.rc_fb_replies where target=${target} and state<>'refused'`;
     if (done.length) throw new FbError("busy_reply");
+    if (isReview) await verifyStory();
     const reviewed = Date.now();
     const ticket = await seal(
       secret,
@@ -248,16 +302,22 @@ export async function replyAction(
     pageLabel(who.actor, link.page_id),
     link.sealed,
   );
-  const live = await currentCandidate(
-    fetcher,
-    secret,
-    token,
-    t.page,
-    t.pid,
-    t.cid,
-  );
-  if (!live?.can || await fingerprint(live) !== t.digest) {
-    throw new FbError("changed");
+  let live: { cid: string; can: boolean };
+  if (isReview) {
+    live = await verifyStory();
+  } else {
+    const comment = await currentCandidate(
+      fetcher,
+      secret,
+      token,
+      t.page,
+      t.pid,
+      t.cid,
+    );
+    if (!comment?.can || await fingerprint(comment) !== t.digest) {
+      throw new FbError("changed");
+    }
+    live = comment;
   }
   // Commit before calling Meta. A crash or timeout leaves the claim in place.
   const claim =

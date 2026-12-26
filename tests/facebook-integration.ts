@@ -1,3 +1,4 @@
+import { brief } from "../supabase/functions/_shared/rc-fb-draft.ts";
 // The runner grants network access to the disposable loopback database only.
 import postgres from "npm:postgres@3.4.7";
 import { handle } from "../supabase/functions/stopflow-facebook/handler.ts";
@@ -40,6 +41,7 @@ const jwt = (actor = 0, s = actor) =>
     /=/g,
     "",
   ) + ".sig";
+let storyMode = "", storyPosts = 0;
 let writes = 0, commentNo = 666666;
 let mode = "ok", calls = 0, directCalls = 0, listCalls = 0;
 const fetcher: typeof fetch = async (input, opts) => {
@@ -72,6 +74,25 @@ const fetcher: typeof fetch = async (input, opts) => {
     }
     assert.equal(args.get("fb_exchange_token"), "synthetic-short");
     return Response.json({ access_token: "synthetic-user" });
+  }
+  if (u.pathname === "/v26.0/222222_111111/comments") {
+    assert.equal(h.get("authorization"), "Bearer synthetic-page");
+    if (opts?.method === "GET") {
+      assert.equal(u.searchParams.get("summary"), "can_comment");
+      return Response.json({
+        data: [],
+        summary: storyMode === "noProof"
+          ? {}
+          : { can_comment: storyMode !== "closed" },
+      });
+    }
+    assert.equal(opts?.method, "POST");
+    assert.equal(
+      new URLSearchParams(String(opts.body)).get("message"),
+      "Merci pour votre visite à L’Union !",
+    );
+    storyPosts++;
+    return Response.json({ id: "222222_888888" });
   }
   if (u.pathname.endsWith("/comments")) {
     writes++;
@@ -157,7 +178,14 @@ const fetcher: typeof fetch = async (input, opts) => {
     if (mode === "partial") return fail(200);
     return Response.json({
       data: [{
-        review_text: "Bien",
+        ...(storyMode
+          ? {
+            open_graph_story: {
+              id: storyMode === "page" ? pageId : "222222_111111",
+            },
+          }
+          : {}),
+        review_text: storyMode === "edit" ? "Autre avis" : "Bien",
         recommendation_type: "positive",
         created_time: "2026-01-03T11:00Z",
         reviewer: { name: "synthetic-person" },
@@ -410,6 +438,7 @@ try {
     d: Record<string, unknown>,
     auth = jwt(),
     expected = 200,
+    ledger = "",
   ) => {
     const r = await handle(
       new Request(project + "/functions/v1/stopflow-facebook", {
@@ -417,6 +446,7 @@ try {
         headers: {
           origin,
           authorization: auth,
+          "x-stopflow-ledger": ledger,
           "content-type": "application/json",
         },
         body: JSON.stringify(d),
@@ -456,6 +486,73 @@ try {
   const readonly = await run("preview");
   assert(readonly.preview.comments[0].ref && !readonly.replies);
   assert(!readonly.preview.comments[0].canReply);
+  const anonBrief = brief({
+    body:
+      "Très mal accueilli, le chocolat chaud était froid et le vin chaud décevant. Test 1234",
+    candidate: null,
+    at: null,
+    opinion: "positive",
+  });
+  assert.equal(anonBrief.tone, "déçu");
+  assert(
+    anonBrief.tags.includes("chocolat chaud") &&
+      anonBrief.tags.includes("accueil"),
+  );
+  assert(!JSON.stringify(anonBrief).includes("Test"));
+  const proof = "a".repeat(64);
+  const draftRequest = {
+    action: "draft_claim",
+    ref: readonly.preview.reviews[0].ref,
+    consent: true,
+    requestId: crypto.randomUUID(),
+  };
+  const readBefore = calls;
+  await post(draftRequest, jwt(), 403);
+  await post(draftRequest, jwt(1), 403, proof);
+  await post({ ...draftRequest, consent: false }, jwt(), 400, proof);
+  await post({ ...draftRequest, raw: "injected" }, jwt(), 400, proof);
+  assert.equal(
+    (await post(draftRequest, jwt(0, 4), 200, proof)).error,
+    "stale",
+  );
+  assert.equal((await run("draft_budget")).cents, 0);
+  await sql.unsafe("update private.rc_config set cap_cents=2");
+  const gen = await post(draftRequest, jwt(), 200, proof);
+  assert(
+    gen.context && gen.stage === "reserved" && !gen.warning && gen.formal &&
+      gen.sign,
+  );
+  assert(!JSON.stringify(gen).includes("Bien"));
+  assert.equal((await post(draftRequest, jwt(), 200, proof)).error, "ai_used");
+  const concurrent = await Promise.all(
+    [0, 1].map(() =>
+      post(
+        {
+          ...draftRequest,
+          ref: readonly.preview.comments[0].ref,
+          requestId: crypto.randomUUID(),
+        },
+        jwt(),
+        200,
+        proof,
+      )
+    ),
+  );
+  assert.equal(
+    concurrent.filter((x) => x.stage === "reserved" && x.warning).length,
+    1,
+  );
+  assert.equal(concurrent.filter((x) => x.error === "ai_limit").length, 1);
+  assert.equal((await run("draft_budget")).cents, 2);
+  assert.equal(calls, readBefore);
+  assert(
+    !/Bien|Bonjour|synthetic/.test(
+      JSON.stringify(await sql.unsafe("select * from private.rc_fb_ai_slots")),
+    ),
+  );
+  console.log(
+    "PASS IA sur lecture seule, autorisations, thèmes sans texte client, plafond concurrent, aucun appel externe.",
+  );
   const readComment = readonly.preview.comments[0].ref,
     readReview = readonly.preview.reviews[0].ref;
   const beforeActions = calls;
@@ -623,6 +720,35 @@ try {
   const records = await sql.unsafe("select * from private.rc_fb_replies");
   assert.equal(records.length, 4);
   assert(!/555555_|Bonjour|Merci|synthetic/.test(JSON.stringify(records)));
+  mode = "grant";
+  storyMode = "page";
+  assert(!(await recent()).reviews[0].canReply);
+  storyMode = "ready";
+  const rating = (await recent()).reviews[0];
+  assert(rating.canReply && !JSON.stringify(rating).includes("222222_111111"));
+  const beforeApproval = { ...review, ref: rating.ref };
+  storyMode = "noProof";
+  assert.equal((await post(beforeApproval)).error, "no_thread");
+  storyMode = "ready";
+  const ratingTicket = (await post(beforeApproval)).ticket;
+  assert(ratingTicket);
+  const sendReview = { ...approved, ticket: ratingTicket };
+  storyMode = "closed";
+  assert.equal((await post(sendReview)).error, "no_thread");
+  storyMode = "edit";
+  assert.equal((await post(sendReview)).error, "changed");
+  storyMode = "";
+  assert.equal((await post(sendReview)).error, "changed");
+  storyMode = "ready";
+  assert.equal(storyPosts, 0);
+  assert.equal((await post(sendReview)).state, "published");
+  assert.equal((await post(sendReview)).error, "busy_reply");
+  assert.equal(storyPosts, 1);
+  assert.equal((await recent()).reviews[0].replyState, "published");
+  console.log(
+    "PASS avis simulé, vérification du fil exact, refus, modification, validation, publication unique.",
+  );
+  storyMode = "";
   mode = "grant";
   commentNo++;
   const another = (await recent()).comments[0].ref;

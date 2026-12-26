@@ -312,7 +312,94 @@ export type FeedItem = {
   rating?: number | null;
   candidate: Candidate | null;
   story?: string;
+  clipped?: boolean;
 };
+async function fetchRatings(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  allowFallback = true,
+) {
+  const fields = "created_time,recommendation_type,rating,review_text";
+  try {
+    return await read(
+      fetcher,
+      secret,
+      token,
+      page + "/ratings",
+      fields + ",open_graph_story{id}",
+      10,
+    );
+  } catch (e) {
+    if (
+      !allowFallback || !(e instanceof FbError) ||
+      !["provider", "permissions"].includes(e.message)
+    ) throw e;
+    return await read(fetcher, secret, token, page + "/ratings", fields, 10);
+  }
+}
+
+function rating(r: RecordData, page: string): FeedItem {
+  const id = (r.open_graph_story as RecordData | undefined)?.id;
+  return {
+    candidate: null,
+    clipped: typeof r.review_text === "string" &&
+      r.review_text.trim().length > 2400,
+    story: typeof id === "string" && id !== page &&
+        /^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(id)
+      ? id
+      : undefined,
+    body: text(r.review_text),
+    at: date(r.created_time),
+    opinion: ["positive", "negative"].includes(String(r.recommendation_type))
+      ? String(r.recommendation_type)
+      : null,
+    rating: typeof r.rating === "number" && [1, 2, 3, 4, 5].includes(r.rating)
+      ? r.rating
+      : null,
+  };
+}
+// /ratings is read-only. Only a story identified on this same Page with an
+// explicit can_comment=true on its comments edge may receive a direct reply.
+export async function currentReview(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  story: string,
+) {
+  if (!/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(story) || story === page) {
+    throw new FbError("no_thread");
+  }
+  const rows = (await fetchRatings(fetcher, secret, token, page, false)).map(
+    (r) => rating(r, page),
+  ).filter((r) => r.story === story);
+  if (rows.length !== 1 || rows[0].clipped) throw new FbError("changed");
+  const url = new URL(graph + story + "/comments");
+  url.search = new URLSearchParams({
+    fields: "id",
+    limit: "0",
+    summary: "can_comment",
+    appsecret_proof: await proof(secret, token),
+  }).toString();
+  try {
+    const result = await send(fetcher, url, {
+      method: "GET",
+      headers: { authorization: "Bearer " + token },
+    });
+    if (
+      !Array.isArray(result.data) ||
+      (result.summary as RecordData | undefined)?.can_comment !== true
+    ) throw new FbError("no_thread");
+  } catch (e) {
+    if (e instanceof FbError && ["expired", "slow"].includes(e.message)) {
+      throw e;
+    }
+    throw new FbError("no_thread");
+  }
+  return rows[0];
+}
 export async function preview(
   fetcher: Fetch,
   secret: string,
@@ -341,24 +428,8 @@ export async function preview(
     }
     return await read(fetcher, secret, token, page + "/posts", simpleFields, 5);
   };
-  const fetchRatings = async () => {
-    const fields = "created_time,recommendation_type,rating,review_text";
-    try {
-      return await read(
-        fetcher,
-        secret,
-        token,
-        page + "/ratings",
-        fields + ",open_graph_story{id}",
-        10,
-      );
-    } catch (e) {
-      if (!recover(e)) throw e;
-      return await read(fetcher, secret, token, page + "/ratings", fields, 10);
-    }
-  };
   const [ratings, posts] = await Promise.allSettled([
-    fetchRatings(),
+    fetchRatings(fetcher, secret, token, page),
     fetchPosts(),
   ]);
   const problems = [ratings, posts].map((x) =>
@@ -369,26 +440,7 @@ export async function preview(
   if (problems.includes("expired")) throw new FbError("expired");
   if (problems.every(Boolean)) throw new FbError(problems[0] || "provider");
   const reviews: FeedItem[] | null = ratings.status === "fulfilled"
-    ? ratings.value.slice(0, 10).map((r) => {
-      const id = (r.open_graph_story as RecordData | undefined)?.id;
-      return {
-        candidate: null,
-        story:
-          typeof id === "string" && /^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(id)
-            ? id
-            : undefined,
-        body: text(r.review_text),
-        at: date(r.created_time),
-        opinion:
-          ["positive", "negative"].includes(String(r.recommendation_type))
-            ? String(r.recommendation_type)
-            : null,
-        rating:
-          typeof r.rating === "number" && [1, 2, 3, 4, 5].includes(r.rating)
-            ? r.rating
-            : null,
-      };
-    })
+    ? ratings.value.slice(0, 10).map((r) => rating(r, page))
     : null;
   let incomplete = false;
   const comments: FeedItem[] | null = posts.status === "fulfilled"
@@ -423,7 +475,7 @@ export async function postReply(
   fetcher: Fetch,
   secret: string,
   token: string,
-  target: Candidate,
+  target: Pick<Candidate, "cid" | "can">,
   message: string,
 ) {
   if (!target.can || !/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(target.cid)) {

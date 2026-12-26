@@ -1,3 +1,4 @@
+import { budget } from "../_shared/rc-fb-draft.ts";
 import {
   authorized,
   codeLabel,
@@ -31,6 +32,7 @@ import {
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const allowed = new Set([
   "overview",
+  "draft_budget",
   "status",
   "start",
   "finish",
@@ -416,6 +418,7 @@ export async function handle(request: Request, dep: Dependencies) {
     if (!who) return json({ error: "denied" }, 403);
     const sql = dep.db();
     if (!await authorized(sql, who)) return json({ error: "denied" }, 403);
+    if (input.action === "draft_budget") return json(await budget(sql));
     if (isReply) {
       const publishing = ["reply_review", "reply_publish"].includes(
         input.action,
@@ -427,7 +430,16 @@ export async function handle(request: Request, dep: Dependencies) {
       ) {
         throw new FbError("engagement");
       }
-      return json(await replyAction(sql, who, dep.secret, dep.fetcher, input));
+      return json(
+        await replyAction(
+          sql,
+          who,
+          dep.secret,
+          dep.fetcher,
+          input,
+          request.headers.get("x-stopflow-ledger") || "",
+        ),
+      );
     }
     const result = await execute(input.action, input.id, sql, who, dep);
     return json(result);

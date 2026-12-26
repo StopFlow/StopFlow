@@ -104,3 +104,17 @@ main,.stack,.card,form,#matches{display:flex;flex-direction:column;gap:15px}main
  .fb-metrics button{padding:9px 6px;font-size:12px}
  .fb-filter-line select.fb-filter{width:120px;font-size:12px}
 }
+.fb-assist{display:grid;gap:9px;padding:14px;background:#f3f7ff;border:1px solid #d5e2ff;border-radius:12px}
+.fb-assist .row{align-items:flex-end;gap:10px}
+.fb-assist label{flex:1 1 124px;min-width:0;color:#385279;font-size:13px;font-weight:650}
+.fb-assist select{min-height:44px;background:white;font-size:15px;margin-top:4px;padding-block:6px}
+.fb-assist button{flex:1 1 auto}
+.fb-assist small{color:#486083;line-height:1.45}
+.fb-brief-label{font-size:13px;line-height:1.5;color:#42597a}
+.fb-brief{display:block;color:#1c4684;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .fb-assist{padding:10px;gap:8px}
+ .fb-assist .row{display:grid;grid-template-columns:1fr}
+ .fb-assist .row select{font-size:16px}
+ .fb-editor .row button,.fb-editor a{max-width:100%}
+}

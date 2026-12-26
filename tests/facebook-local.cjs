@@ -22,10 +22,14 @@ const {spawnSync}=require('node:child_process');
   const replies=fs.readdirSync(folder).filter(n=>n.endsWith('_stopflow_facebook_reponses.sql'));
   assert.equal(replies.length,1);
   await c.query(fs.readFileSync(folder+replies[0],'utf8'));
+  const drafts=fs.readdirSync(folder).filter(n=>n.endsWith('_stopflow_facebook_brouillons.sql'));
+  assert.equal(drafts.length,1);
+  await c.query(fs.readFileSync(folder+drafts[0],'utf8'));
+  await c.query("create table private.pilot_ai_budget(id boolean primary key,server_token_hash bytea);insert into private.pilot_ai_budget values(true,sha256(convert_to(repeat('a',64),'UTF8')));");
   const sessions=[...actors,actors[0]].map(()=>randomUUID());
   for(let n=0;n<sessions.length;n++)await c.query('insert into auth.sessions values ($1,$2,null)',[sessions[n],actors[n]||actors[0]]);
   await c.query("insert into private.rc_fb_config (app_id,config_id,expected_name) values ('123456','654321','Bistro Démo')");
-  for(const name of ['rc_fb_config','rc_fb_pending','rc_fb_links','rc_fb_replies','rc_fb_overview']){
+  for(const name of ['rc_fb_config','rc_fb_pending','rc_fb_links','rc_fb_replies','rc_fb_overview','rc_fb_ai_slots']){
    assert.equal((await c.query("select relrowsecurity from pg_class where oid=$1::regclass",['private.'+name])).rows[0].relrowsecurity,true);
    for(const role of ['anon','authenticated','service_role']){
     const ok=await c.query("select has_table_privilege($1,$2,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') as allowed",[role,'private.'+name]);
