@@ -138,6 +138,7 @@ SOFTWARE.
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
+  let fbTimer,fbRefreshing=false;
   const allow=k=>profile?.rights.includes(k),admin=()=>profile?.admin,manager=()=>profile?.manager,canCreate=()=>manager()&&['reviews','reply','booking','complaints'].some(allow);
   const one=s=>base.querySelector(s),many=s=>[...base.querySelectorAll(s)];
   const name=id=>team.find(t=>t.id===id)?.name||'Équipe';
@@ -146,7 +147,7 @@ SOFTWARE.
   const valid=()=>!signal.aborted&&user===actor();
   function stop(){
    if(signal.aborted)return;
-   controller.abort();clearInterval(clock);subscription?.unsubscribe();root.replaceChildren();active=null;
+   controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
    if(modal.open)modal.close();modal.remove();if(actor()===user&&!document.hidden)check(true);
   }
   active={stop};
@@ -158,7 +159,7 @@ SOFTWARE.
   document.addEventListener('visibilitychange',()=>{if(document.hidden){
     host.style.visibility='hidden';
     if(data?.preview&&section==='connections'&&screen==='settings'){delete data.preview;draw()}
-   }else void recheck()},{signal});
+   }else void recheck(true)},{signal});
   async function rpc(action,p={}){
    if(!valid())throw Error('SESSION');await current(user);
    const request=supabaseClient.rpc('pilot_relation',{p_action:action,p_data:p});
@@ -166,9 +167,12 @@ SOFTWARE.
    if(!valid())throw Error('SESSION');if(error)throw Error(error.code==='42501'?'RC_DENIED':error.message);
    return data;
   }
-  async function recheck(){
+  async function recheck(resumed=false){
    try{const p=await rpc('access');if(profile&&JSON.stringify(p)!==JSON.stringify(profile))return stop();
-    if(valid()&&!document.hidden)host.style.visibility='visible';
+    if(valid()&&!document.hidden){
+     host.style.visibility='visible';
+     if(resumed||data?.checkAt<=Date.now())void refreshPendingFacebook();
+    }
    }catch{stop()}
   }
   function feedback(t,error=false){
@@ -317,6 +321,7 @@ SOFTWARE.
    page_token:'Facebook a reconnu la Page sans donner de jeton de lecture. Vérifie les droits du profil sur cette Page et les accès de StopFlow dans Meta.',
    expired:'L’accès Facebook a expiré. Déconnecte la Page de StopFlow si nécessaire, puis reconnecte-la.',
    conflict:'Cette demande a expiré ou a déjà été traitée. Vérifie la connexion.',
+   inactive:'Cette demande a expiré ou a été annulée. Clique sur « Connecter Facebook » pour recommencer.',
    permissions:'Accès incomplet. Vérifie tes droits sur la Page et les autorisations de lecture dans Meta.',
    provider:'Facebook ne répond pas ou a refusé la demande. Vérifie la configuration Meta avant de réessayer.',
    slow:'Patiente quelques instants avant une nouvelle lecture.',
@@ -343,10 +348,40 @@ SOFTWARE.
      if(u.origin!=='https://www.facebook.com'||u.pathname!=='/v26.0/dialog/oauth'||
         u.searchParams.get('redirect_uri')!==returnUrl||u.searchParams.get('response_type')!=='code')return {error:'offline'};
     }
+    if(Number.isFinite(answer.remainingMs))answer.checkAt=Date.now()+answer.remainingMs;
     if(document.hidden)delete answer.preview;
     return answer;
    }catch(e){if(['SESSION','RC_DENIED'].includes(e.message))throw e;return {error:'offline'}}
    finally{clearTimeout(timeout);signal.removeEventListener('abort',abort)}
+  }
+  const fbPending=x=>['waiting','returned','checking','confirm'].includes(x?.stage);
+  function reconcileFacebook(next,previous){
+   if(!fbPending(previous)||next.error)return next;
+   if(next.stage==='ready')next.error='inactive';
+   // The login URL belongs to one attempt. A newer request in a second tab replaces it.
+   if(next.stage==='waiting'&&previous.stage==='waiting'&&next.expiresAt===previous.expiresAt)
+    next.url=previous.url;
+   return next;
+  }
+  function scheduleFacebook(){
+   clearTimeout(fbTimer);
+   if(screen!=='settings'||section!=='connections'||!fbPending(data)||!Number.isFinite(data.checkAt))return;
+   fbTimer=setTimeout(refreshPendingFacebook,Math.max(250,data.checkAt-Date.now()+100));
+  }
+  async function refreshPendingFacebook(){
+   const before=data;
+   const visible=()=>valid()&&!busy&&!popup&&!document.hidden&&screen==='settings'&&section==='connections'&&data===before;
+   if(fbRefreshing||!visible()||!fbPending(before)||!admin()||!allow('connections'))return;
+   fbRefreshing=true;
+   try{
+    // Only consult StopFlow. Exchange, association and preview require their own clicks.
+    const next=await facebook('status');
+    if(!visible())return;
+    data=reconcileFacebook(next,before);
+    if(data.stage===before.stage&&data.expiresAt===before.expiresAt&&!data.error)scheduleFacebook();
+    else draw();
+   }catch{if(valid())stop()}
+   finally{fbRefreshing=false}
   }
   function fbPreview(p){
    const line=x=>'<div class="block">'+row(
@@ -371,6 +406,8 @@ SOFTWARE.
      '<p>Dans Meta, ouvre Facebook Login for Business → Paramètres. Ajoute cette adresse aux URI de redirection OAuth valides.</p>'+
      '<code>'+returnUrl+'</code>'+fbButton('copy','Copier l’adresse de retour','lite')+
      '<p>Dans les secrets des fonctions du projet Supabase de développement, enregistre la clé secrète de l’application sous le nom <code>STOPFLOW_FACEBOOK_APP_SECRET</code>. Ne la colle jamais ici.</p></details>';
+   const until=fbPending(x)&&Number.isFinite(Date.parse(x.expiresAt))?
+    ' À terminer avant '+new Date(x.expiresAt).toLocaleTimeString('fr-BE',{timeZone:'Europe/Brussels',hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' (Bruxelles).':'';
    let controls='',label='Non connecté';
    if(stage==='setup'){
     label='À configurer';
@@ -378,9 +415,10 @@ SOFTWARE.
    }else if(stage==='ready'){
     controls=row(fbButton('start','Connecter Facebook','primary','arrow-right'))+setup;
    }else if(['waiting','returned','checking'].includes(stage)){
-    label='En attente';
-    controls=tip(stage==='waiting'?(x.url?'Autorise uniquement la Page du restaurant dans Facebook. Reviens ici et clique sur « Vérifier le retour » dans les 10 minutes.':'Si tu as déjà autorisé la Page dans Facebook, clique sur « Vérifier le retour ». Sinon, annule cette demande et recommence.'):
-      stage==='checking'?'Vérification en cours. Patiente un instant puis vérifie le retour.':'Facebook a répondu. Clique sur « Vérifier le retour » pour vérifier la Page.')+
+    label=stage==='returned'?'Retour reçu':stage==='checking'?'Vérification en cours':'En attente';
+    const hint=stage==='waiting'?(x.url?'Clique sur « Continuer sur Facebook ». Dans le nouvel onglet, autorise uniquement la Page du restaurant. Quand StopFlow te dit de fermer cet onglet, reviens ici.':'Termine dans l’onglet Facebook déjà ouvert. Si tu l’as fermé avant la fin, annule la demande et recommence.'):
+      stage==='checking'?'Vérification en cours. Patiente un instant puis vérifie le retour.':'Facebook a répondu. Clique sur « Vérifier le retour » pour vérifier la Page.';
+    controls=tip(hint+until)+
      row((x.url?'<a class="fb-open" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer" href="'+E(x.url)+'">Continuer sur Facebook '+ico('external-link')+'</a>':'')+
        fbButton('finish','Vérifier le retour',x.url?'lite':'primary','refresh-cw')+cancel);
    }else if(stage==='denied'){
@@ -388,7 +426,7 @@ SOFTWARE.
     controls=tip('Autorisation refusée ou annulée. Aucune Page associée.')+row(fbButton('start','Recommencer','primary')+cancel);
    }else if(stage==='confirm'){
     label='À confirmer';
-    controls=tip('Vérifie le nom et le numéro de la Page ci-dessus. La lecture restera manuelle.')+
+    controls=tip('Vérifie le nom et le numéro de la Page ci-dessus, puis clique sur « Associer cette Page ».'+until)+
      row(fbButton('confirm','Associer cette Page','primary')+cancel);
    }else if(connected){
     label='Connecté';
@@ -401,7 +439,8 @@ SOFTWARE.
    return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
      badge(label,connected?'green':'grey'))+
      '<p>Lecture à la demande, réservée à la direction. Aucune réponse, publication ou suppression sur Facebook.</p>'+
-     (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+controls,'fb-panel')+
+     (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+
+     (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel')+
      (connected&&x.preview?fbPreview(x.preview):'');
   }
   async function fbAction(key){
@@ -416,8 +455,8 @@ SOFTWARE.
     const state=await facebook('status');answer={...state,error:answer.error};
    }
    if(!valid())return;
-   if(key==='finish'&&answer.stage==='waiting'){answer.url=data?.url;message='Facebook n’a pas encore confirmé. Termine l’autorisation dans l’autre onglet.'}
-   if(key==='finish'&&answer.stage==='ready'&&!answer.error)answer.error='conflict';
+   if(key==='finish'||key==='status')reconcileFacebook(answer,data);
+   if(key==='finish'&&answer.stage==='waiting')answer.early=true;
    if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message='Page associée. Tu peux lancer une première lecture.';
    if(key==='disconnect'&&answer.stage==='ready')message='Accès retiré de StopFlow.';
    data=answer;draw();
@@ -500,6 +539,7 @@ SOFTWARE.
   }
   function draw(){
    if(!valid())return;
+   scheduleFacebook();
    popup='';dirty=false;const opts=pages();
    const images={desk:'layout-dashboard',messages:'messages-square',reviews:'star',cases:'clipboard-list',stats:'chart-no-axes-combined',settings:'settings-2'};
    const short={desk:'Vue',messages:'Messages',reviews:'Avis',cases:'Suivi',stats:'Stats',settings:'Réglages'};
@@ -519,7 +559,7 @@ SOFTWARE.
    if(one('.thread'))one('.thread').scrollTop=one('.thread').scrollHeight;
   }
   async function loadSettings(){
-   data=section==='connections'?await facebook():await rpc(['cost','instructions'].includes(section)?'settings':section);
+   data=section==='connections'?reconcileFacebook(await facebook(),data):await rpc(['cost','instructions'].includes(section)?'settings':section);
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){

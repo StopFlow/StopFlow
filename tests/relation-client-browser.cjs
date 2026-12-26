@@ -12,13 +12,19 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  await ctx.addInitScript(()=>{const Real=Date,start=Real.now(),fixed=Real.parse('2026-11-23T09:00:00Z');globalThis.Date=class extends Real{constructor(...a){super(...(a.length?a:[fixed+Real.now()-start]));}static now(){return fixed+Real.now()-start;}};});const user={id:ACTOR,email:'fiction@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:'2026-11-23T08:00Z',user_metadata:{},app_metadata:{provider:'email'}};
  const token=()=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:ACTOR,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'SYNTHETIC_SIGNATURE'].join('.');
  const json=(r,b,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version,cache-control,pragma','access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'},body:JSON.stringify(b)});
- const fb={stage:'setup'};
+ const fb={stage:'setup',actions:[]};
  const facebookStub=({action,id})=>{
+  fb.actions.push(action);
   const page={id:'111111111',page:'Page de démonstration'};
-  if(action==='status')return {stage:fb.stage};
-  if(action==='start')return {stage:fb.stage='waiting',url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
+  const timing=()=>({expiresAt:fb.expiresAt,remainingMs:fb.remainingMs??600000});
+  if(action==='status')return {stage:fb.stage,...(['waiting','returned','checking','confirm'].includes(fb.stage)?timing():{}),...(fb.stage==='confirm'?page:{})};
+  if(action==='start'){
+   fb.expiresAt='2026-11-23T09:10:57.000Z';
+   return {stage:fb.stage='waiting',...timing(),url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
+  }
+  if(action==='finish'&&fb.early)return {stage:'waiting',...timing()};
   if(action==='finish'&&fb.failure){fb.stage='ready';return {error:fb.failure}}
-  if(action==='finish')return {stage:fb.stage='confirm',...page};
+  if(action==='finish')return {stage:fb.stage='confirm',...timing(),...page};
   if(action==='confirm'){assert.equal(id,page.id);return {stage:fb.stage='connected',...page}}
   if(action==='preview')return {stage:fb.stage,...page,preview:{reviews:[{at:'2026-11-23T09:00Z',opinion:'positive',body:'<img src=x> Avis fictif'}],comments:[{at:'2026-11-23T10:00Z',post:'Menu',body:'Test'.repeat(160)}]}};
   if(['disconnect','cancel'].includes(action))return {stage:fb.stage='ready'};
@@ -123,6 +129,39 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await root.locator('.fb-panel').innerText(),/indisponible/);
  fb.stage='ready';await tap('facebook','status');await tap('facebook','start');await verify('fb-waiting');
  assert.equal(await root.locator('.fb-open').getAttribute('rel'),'noopener noreferrer');
+ const panel=root.locator('.fb-panel'),link=root.locator('.fb-open');
+ const resume=async()=>{
+  const req=page.waitForResponse(r=>r.url().endsWith('/stopflow-facebook')&&r.request().method()==='POST');
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await req;await idle();
+ };
+ assert.match(await panel.innerText(),/10:10:57/);
+ const href=await link.getAttribute('href');
+ await tap('refresh');assert.equal(await link.getAttribute('href'),href);
+ fb.early=true;await tap('facebook','finish');delete fb.early;
+ assert.match(await panel.innerText(),/pas encore reçu/);
+ assert.equal(await root.locator('#flash:visible').count(),0);
+ await verify('fb-early');
+ const previous=fb.actions.length;
+ fb.stage='returned';await resume();
+ assert.match(await panel.innerText(),/Retour reçu/);
+ assert.equal(await link.count(),0);assert.equal(await doAct('facebook','confirm').count(),0);
+ assert.deepEqual(fb.actions.slice(previous),['status']);
+ await verify('fb-returned');await tap('facebook','cancel');
+ await tap('facebook','start');fb.expiresAt='2026-11-23T09:11:12.000Z';await resume();
+ assert.equal(await link.count(),0);await verify('fb-other-tab');
+ await tap('facebook','cancel');
+ fb.remainingMs=800;await tap('facebook','start');delete fb.remainingMs;
+ const atTimeout=fb.actions.length;
+ fb.stage='ready';await doAct('facebook','start').waitFor();
+ assert.deepEqual(fb.actions.slice(atTimeout),['status']);
+ assert.equal(await link.count(),0);assert.equal(await doAct('facebook','finish').count(),0);
+ assert.match(await panel.innerText(),/expiré/);await verify('fb-expired');
+ await tap('facebook','start');await tap('facebook','finish');
+ fb.stage='ready';await resume();
+ assert.equal(await doAct('facebook','confirm').count(),0);
+ assert.match(await panel.innerText(),/expiré/);await verify('fb-resume-expired');
+ await tap('facebook','start');
  await tap('facebook','cancel');
  for(const [cause,hint] of [['pages_empty','aucune Page'],['page_access','d’autres Pages'],['page_token','jeton de lecture']]){
   fb.failure=cause;await tap('facebook','start');await tap('facebook','finish');

@@ -64,18 +64,23 @@ async function confirmation(secret: string, actor: string, id: string, sealed: s
   if (typeof name !== "string" || typeof token !== "string") throw new FbError("conflict");
   return { name, token };
 }
+// Use the original database deadline even when the browser reloads or its clock differs.
+function deadline(expiresAt: Date) {
+  return { expiresAt, remainingMs: Math.max(0, expiresAt.getTime() - Date.now()) };
+}
 async function status(sql: DB, cfg: Config, who: Identity, secret: string) {
   const { actor, session } = who;
   const [link] = await sql`select page_id, linked_at from private.rc_fb_links where actor=${actor}`;
   if (!secret) return { stage: "setup", linked: !!link };
-  const [pending] = await sql`select stage,page_id,case when stage='confirm' then sealed end as sealed
+  const [pending] =
+    await sql`select stage,page_id,expires_at,case when stage='confirm' then sealed end as sealed
     from private.rc_fb_pending
     where actor=${actor} and session_id=${session} and expires_at>now()`;
   if (pending) {
     const page = pending.stage === "confirm"
       ? (await confirmation(secret, actor, pending.page_id, pending.sealed, cfg)).name
       : cfg.expected_name;
-    return { stage: pending.stage, page, id: pending.page_id };
+    return { stage: pending.stage, page, id: pending.page_id, ...deadline(pending.expires_at) };
   }
   if (link) {
     return { stage: "connected", page: cfg.expected_name, id: link.page_id, since: link.linked_at };
@@ -105,9 +110,14 @@ async function execute(action: string, id: string, sql: DB, who: Identity, dep: 
       where not exists(select from private.rc_fb_links where actor=${actor})
       on conflict (actor) do update set challenge=excluded.challenge,session_id=excluded.session_id,
       expires_at=excluded.expires_at,stage='waiting',sealed=null,page_id=null
-      returning 1`;
+      returning expires_at`;
     if (!created.length) throw new FbError("conflict");
-    return { stage: "waiting", page: cfg.expected_name, url: loginUrl(cfg, state) };
+    return {
+      stage: "waiting",
+      page: cfg.expected_name,
+      url: loginUrl(cfg, state),
+      ...deadline(created[0].expires_at),
+    };
   }
   if (action === "finish") {
     // Claim exactly once, including across simultaneous requests and multiple tabs.
@@ -125,9 +135,9 @@ async function execute(action: string, id: string, sql: DB, who: Identity, dep: 
       const sealed = await seal(secret, pageLabel(actor, page.id), snapshot);
       const saved =
         await sql`update private.rc_fb_pending set stage='confirm', sealed=${sealed}, page_id=${page.id}
-        where challenge=${job.challenge} and stage='checking' and expires_at>now() returning 1`;
+        where challenge=${job.challenge} and stage='checking' and expires_at>now() returning expires_at`;
       if (!saved.length) throw new FbError("conflict");
-      return { stage: "confirm", page: page.name, id: page.id };
+      return { stage: "confirm", page: page.name, id: page.id, ...deadline(saved[0].expires_at) };
     } catch (err) {
       await sql`delete from private.rc_fb_pending where challenge=${job.challenge} and stage='checking'`;
       throw err;

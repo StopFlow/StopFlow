@@ -136,13 +136,16 @@ async function run(action: string, id?: string, auth = jwt(), status = 200) {
 const callback = (state: string, tail = "code=" + code) =>
   receive(new Request(redirect + "?state=" + state + "&" + tail), sql, secret);
 async function start() {
-  const u = new URL((await run("start")).url);
+  const result = await run("start");
+  const u = new URL(result.url);
   assert.equal(u.origin, "https://www.facebook.com");
   assert.equal(u.searchParams.get("config_id"), "654321");
   assert.equal(u.searchParams.get("redirect_uri"), redirect);
   const state = u.searchParams.get("state")!;
   const [saved] = await sql.unsafe("select * from private.rc_fb_pending");
   assert.equal(saved.challenge, await hash(state));
+  assert.equal(result.expiresAt, saved.expires_at.toISOString());
+  assert(result.remainingMs > 590000 && result.remainingMs <= 600000);
   return state;
 }
 const resetDelay = () => sql.unsafe("update private.rc_fb_links set last_attempt=null");
@@ -178,9 +181,19 @@ try {
   await run("cancel");
   assert.equal(await callback(b), "invalid");
   const expired = await start();
+  await sql.unsafe("update private.rc_fb_pending set expires_at=now()+interval '20 seconds'");
+  const waiting = await run("status");
+  assert.equal(waiting.stage, "waiting");
+  assert(waiting.remainingMs > 0 && waiting.remainingMs <= 20000);
+  const early = await run("finish");
+  assert.equal(early.stage, "waiting");
+  assert.equal(early.expiresAt, waiting.expiresAt);
+  assert(!early.url && !waiting.url);
   await sql.unsafe("update private.rc_fb_pending set expires_at=now()-interval '1 minute'");
   assert.equal(await callback(expired), "invalid");
-  assert.equal((await run("status")).stage, "ready");
+  const after = await run("status");
+  assert.equal(after.stage, "ready");
+  assert(!after.expiresAt && !after.remainingMs);
   assert.equal(calls, 0);
   for (
     const [condition, error] of Object.entries({
@@ -250,8 +263,12 @@ try {
   const listsBefore = listCalls;
   const renamed = await associate();
   assert.equal(listCalls, listsBefore);
-  assert.deepEqual(renamed, { stage: "confirm", id: pageId, page: "Bistro Démo du Marché" });
-  assert.deepEqual(await run("status"), renamed);
+  const { remainingMs, expiresAt, ...details } = renamed;
+  assert.deepEqual(details, { stage: "confirm", id: pageId, page: "Bistro Démo du Marché" });
+  assert(remainingMs > 0 && Number.isFinite(Date.parse(expiresAt)));
+  const refreshed = await run("status");
+  assert(refreshed.remainingMs <= remainingMs);
+  assert.deepEqual({ ...refreshed, remainingMs }, renamed);
   assert.equal((await run("confirm", "222222222")).error, "conflict");
   assert.equal((await run("confirm", pageId)).page, renamed.page);
   assert.equal((await run("preview")).preview.comments[0].body, "Bonjour");

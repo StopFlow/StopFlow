@@ -11,10 +11,18 @@ Le pilote permet à chaque administrateur actif de consulter à la demande les a
 
 3. Dans les secrets des fonctions Supabase du projet pilote, créer `STOPFLOW_FACEBOOK_APP_SECRET` avec la clé secrète de l’application Meta. La valeur reste côté serveur. Ne la copier ni dans une discussion, ni dans Git, ni dans le frontend.
 4. Sur l’[adresse stable du pilote](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/), ouvrir **Relation client → Paramètres → Connexions**. Sur téléphone, l’onglet s’appelle **Réglages**. Si nécessaire, cliquer sur **Vérifier la connexion**. Cliquer sur **Connecter Facebook**, puis **Continuer sur Facebook**.
-5. Autoriser uniquement la Page voulue. Revenir dans le même onglet StopFlow et cliquer sur **Vérifier le retour** sous dix minutes. Contrôler le nom renvoyé par Meta et le numéro, puis cliquer sur **Associer cette Page**. Un refus, une ambiguïté ou un droit de lecture manquant empêche l’association.
+5. Dans le nouvel onglet, autoriser uniquement la Page voulue. Aller jusqu’au message qui invite à fermer l’onglet. Revenir dans StopFlow et cliquer sur **Vérifier le retour**. Contrôler le nom renvoyé par Meta et le numéro, puis cliquer sur **Associer cette Page** avant l’heure indiquée. Un refus, une ambiguïté ou un droit de lecture manquant empêche l’association.
 6. Cliquer sur **Lire les avis et commentaires**. Vérifier séparément les deux listes. Un avertissement dans une liste indique un accès incomplet ou une erreur du fournisseur. Une liste vide signifie que l’API a répondu sans renvoyer d’élément.
 
 L’aperçu est limité à 10 recommandations et 20 commentaires, parmi les 10 derniers commentaires de chacune des 5 dernières publications renvoyées. Les auteurs, leurs identifiants et les pièces jointes sont exclus. Les textes eux-mêmes peuvent contenir des informations personnelles. L’aperçu s’efface en quittant l’écran ou en masquant l’onglet. La consultation n’entraîne aucune publication, réponse ou suppression sur Facebook.
+
+## Si la demande reste en attente
+
+La demande dure dix minutes, confirmation comprise. StopFlow affiche l’heure limite de Bruxelles fournie par le serveur. Revenir dans l’onglet ou cliquer sur **Actualiser** vérifie l’état de la demande sans prolonger le délai. Si le navigateur est resté ouvert, StopFlow vérifie aussi son état à l’échéance. Ces vérifications n’interrogent pas Facebook.
+
+- **En attente** indique que StopFlow attend encore la réponse. Utiliser **Continuer sur Facebook** ou terminer dans l’onglet déjà ouvert. Si le lien a disparu après un rechargement et que l’onglet Facebook est fermé, annuler la demande puis recommencer.
+- **Retour reçu** indique que la réponse est arrivée. Cliquer sur **Vérifier le retour**, puis vérifier la Page avant de l’associer.
+- Si la demande a expiré, cliquer sur **Connecter Facebook** pour obtenir un nouveau lien. Fermer tout ancien onglet d’autorisation.
 
 ## Vérification de la Page
 
