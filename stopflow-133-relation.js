@@ -1,4 +1,4 @@
-/* StopFlow · Relation client. Aucun compte externe ni traitement facturable dans cette édition. */
+/* StopFlow · Relation client. Dossiers manuels et consultation Facebook à la demande. */
 (() => {
  'use strict';
  const env=()=>window.stopflowEnvironment;
@@ -134,7 +134,7 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-rc1';
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-fb1';
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
@@ -155,7 +155,10 @@ SOFTWARE.
   modal.addEventListener('close',stop,{once:true});window.addEventListener('pagehide',stop,{signal,once:true});
   modal.showModal();base.innerHTML='<p style="padding:24px">Ouverture de Relation client…</p>';
   clock=setInterval(()=>{if(!valid())return stop();if(!busy&&profile)void recheck()},30000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)host.style.visibility='hidden';else void recheck()},{signal});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){
+    host.style.visibility='hidden';
+    if(data?.preview&&section==='connections'&&screen==='settings'){delete data.preview;draw()}
+   }else void recheck()},{signal});
   async function rpc(action,p={}){
    if(!valid())throw Error('SESSION');await current(user);
    const request=supabaseClient.rpc('pilot_relation',{p_action:action,p_data:p});
@@ -212,7 +215,7 @@ SOFTWARE.
    return `<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} À traiter</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
    ${box(row(title('Priorités du jour')+badge(urgent.length,'red'))+(urgent.slice(0,2).map(item).join('')||empty('Aucune urgence','Les dossiers prioritaires apparaîtront ici.'))+(urgent.length>2?btn('filter','Voir les priorités','flag','lite','priority'):''))}
    ${box(row(title('À reprendre',date(Date.now())+' · Bruxelles')+btn('page','Tout voir','chevron-right','bare','messages'))+(list.slice(0,5).map(item).join('')||empty('Aucun dossier en attente',manager()?'Ajoute une demande reçue en salle, au téléphone ou sur une plateforme.':'Les demandes qui te sont accessibles apparaîtront ici.')))}
-   ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+tip('Saisie manuelle uniquement. Aucun compte connecté et aucune réponse automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
+   ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+tip('Dossiers saisis manuellement. Aucun envoi automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
    </div>`;
   }
 
@@ -303,9 +306,120 @@ SOFTWARE.
      tip(wins.length?'Valoriser en équipe « '+wins[0][0]+' ».':'Les compliments seront regroupés ici par thème.')+
      '<small>Les notes publiques restent séparées. Aucune moyenne externe sans accès autorisé.</small>')}</div>`;
   }
+  const returnUrl='https://mmrdpyhoawwoplbzqwag.supabase.co/functions/v1/stopflow-facebook-retour';
+  const fbButton=(key,label,style='',icon='')=>btn('facebook',label,icon,style,key);
+  const fbError={
+   page:'La Page attendue est absente ou ambiguë. Autorise uniquement la Page du restaurant dans Facebook.',
+   expired:'L’accès Facebook a expiré. Déconnecte la Page de StopFlow si nécessaire, puis reconnecte-la.',
+   conflict:'Cette demande a expiré ou a déjà été traitée. Vérifie la connexion.',
+   permissions:'Accès incomplet. Vérifie tes droits sur la Page et les autorisations de lecture dans Meta.',
+   provider:'Facebook ne répond pas ou a refusé la demande. Vérifie la configuration Meta avant de réessayer.',
+   slow:'Patiente quelques instants avant une nouvelle lecture.',
+   setup:'Configuration du serveur incomplète. Aucun accès à Facebook.',
+   denied:'La session ne permet pas de gérer Facebook. Reconnecte-toi au pilote avec un compte de la direction.',
+   offline:'Le serveur de connexion est momentanément indisponible. Les dossiers manuels restent accessibles.',
+   origin:'Utilise l’adresse habituelle du pilote StopFlow pour gérer Facebook.'
+  };
+  async function facebook(action='status'){
+   if(!admin()||!allow('connections')||!valid())throw Error('RC_DENIED');
+   if(location.origin!=='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app')return {error:'origin'};
+   await current(user);
+   const payload={action};
+   if(action==='confirm')payload.id=data?.id;
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='status'?8000:50000);
+   const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
+   try{
+    const {data:answer,error}=await supabaseClient.functions.invoke('stopflow-facebook',{body:payload,signal:ctrl.signal});
+    if(!valid())throw Error('SESSION');
+    if([401,403].includes(error?.context?.status)){await recheck();return {error:'denied'}}
+    if(error||!answer||typeof answer!=='object')return {error:'offline'};
+    if(answer.url){
+     const u=new URL(answer.url);
+     if(u.origin!=='https://www.facebook.com'||u.pathname!=='/v26.0/dialog/oauth'||
+        u.searchParams.get('redirect_uri')!==returnUrl||u.searchParams.get('response_type')!=='code')return {error:'offline'};
+    }
+    if(document.hidden)delete answer.preview;
+    return answer;
+   }catch(e){if(['SESSION','RC_DENIED'].includes(e.message))throw e;return {error:'offline'}}
+   finally{clearTimeout(timeout);signal.removeEventListener('abort',abort)}
+  }
+  function fbPreview(p){
+   const line=x=>'<div class="block">'+row(
+     (x.opinion==='positive'?badge('Recommande','green'):x.opinion==='negative'?badge('Ne recommande pas','orange'):'')+
+     (x.rating?badge(x.rating+' / 5','grey'):'')+'<small>'+E(date(x.at))+'</small>')+
+     (x.post?'<small>Publication · '+E(x.post)+'</small>':'')+'<p>'+E(x.body||'Sans texte')+'</p></div>';
+   const panel=(name,rows,hint,i)=>box(title(name+(rows?' · '+rows.length:''),hint)+
+     (!rows?tip(fbError[p.problems?.[i]]||'Lecture indisponible pour le moment.','orange'):
+        rows.length?rows.map(line).join(''):'<p>Aucun résultat renvoyé par Facebook.</p>'));
+   return tip('Aperçu temporaire. Quitter cet écran efface les textes affichés. Aucun dossier n’est créé.')+
+     (p.incomplete?tip('Certains commentaires sont indisponibles. L’aperçu peut être incomplet.','orange'):'')+
+     '<div class="pair fb-results">'+panel('Avis',p.reviews,'Jusqu’à 10 recommandations de la Page',0)+
+     panel('Commentaires',p.comments,'Jusqu’à 20 commentaires sur les 5 dernières publications',1)+'</div>';
+  }
+  function fbPanel(){
+   if(!admin()||!allow('connections'))return '';
+   const x=data||{}, stage=x.stage, connected=stage==='connected';
+   const verify=fbButton('status','Vérifier la connexion','lite','refresh-cw');
+   const cancel=fbButton('cancel','Annuler la demande');
+   const disconnect=fbButton('disconnect','Déconnecter de StopFlow');
+   const setup='<details class="fb-setup"><summary>Configurer la connexion</summary>'+
+     '<p>Dans Meta, ouvre Facebook Login for Business → Paramètres. Ajoute cette adresse aux URI de redirection OAuth valides.</p>'+
+     '<code>'+returnUrl+'</code>'+fbButton('copy','Copier l’adresse de retour','lite')+
+     '<p>Dans les secrets des fonctions du projet Supabase de développement, enregistre la clé secrète de l’application sous le nom <code>STOPFLOW_FACEBOOK_APP_SECRET</code>. Ne la colle jamais ici.</p></details>';
+   let controls='',label='Non connecté';
+   if(stage==='setup'){
+    label='À configurer';
+    controls=tip('La clé de l’application doit être enregistrée sur le serveur avant la connexion.')+setup+row(verify+(x.linked?disconnect:''));
+   }else if(stage==='ready'){
+    controls=row(fbButton('start','Connecter Facebook','primary','arrow-right'))+setup;
+   }else if(['waiting','returned','checking'].includes(stage)){
+    label='En attente';
+    controls=tip(stage==='waiting'?(x.url?'Autorise uniquement la Page du restaurant dans Facebook. Reviens ici et clique sur « Vérifier le retour » dans les 10 minutes.':'Si tu as déjà autorisé la Page dans Facebook, clique sur « Vérifier le retour ». Sinon, annule cette demande et recommence.'):
+      stage==='checking'?'Vérification en cours. Patiente un instant puis vérifie le retour.':'Facebook a répondu. Clique sur « Vérifier le retour » pour vérifier la Page.')+
+     row((x.url?'<a class="fb-open" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer" href="'+E(x.url)+'">Continuer sur Facebook '+ico('external-link')+'</a>':'')+
+       fbButton('finish','Vérifier le retour',x.url?'lite':'primary','refresh-cw')+cancel);
+   }else if(stage==='denied'){
+    label='Annulé';
+    controls=tip('Autorisation refusée ou annulée. Aucune Page associée.')+row(fbButton('start','Recommencer','primary')+cancel);
+   }else if(stage==='confirm'){
+    label='À confirmer';
+    controls=tip('Vérifie le nom et le numéro de la Page ci-dessus. La lecture restera manuelle.')+
+     row(fbButton('confirm','Associer cette Page','primary')+cancel);
+   }else if(connected){
+    label='Connecté';
+    controls=row(fbButton('preview',x.preview?'Actualiser l’aperçu':'Lire les avis et commentaires','primary','refresh-cw')+
+      (x.preview?fbButton('clear','Masquer l’aperçu','lite'):'')+disconnect);
+   }else{
+    label='À vérifier';
+    controls=row(verify+(x.error==='origin'?'<a href="https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/">Ouvrir le pilote</a>':''));
+   }
+   return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
+     badge(label,connected?'green':'grey'))+
+     '<p>Lecture à la demande, réservée à la direction. Aucune réponse, publication ou suppression sur Facebook.</p>'+
+     (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+controls,'fb-panel')+
+     (connected&&x.preview?fbPreview(x.preview):'');
+  }
+  async function fbAction(key){
+   if(screen!=='settings'||section!=='connections'||!admin()||!allow('connections'))return;
+   if(key==='copy'){await navigator.clipboard.writeText(returnUrl);feedback('Adresse de retour copiée.');return}
+   if(key==='clear'){delete data.preview;draw();return}
+   if(key==='disconnect'&&!confirm('Retirer ton accès Facebook de StopFlow ? Aucun contenu Facebook ne sera modifié. Tu peux aussi retirer l’autorisation chez Meta.'))return;
+   if(!['status','start','finish','confirm','cancel','disconnect','preview'].includes(key))return;
+   feedback(key==='preview'?'Lecture sur Facebook…':'Vérification en cours…');
+   let answer=await facebook(key);
+   if(answer.error && key!=='status' && !['offline','denied','origin'].includes(answer.error)){
+    const state=await facebook('status');answer={...state,error:answer.error};
+   }
+   if(!valid())return;
+   if(key==='finish'&&answer.stage==='waiting'){answer.url=data?.url;message='Facebook n’a pas encore confirmé. Termine l’autorisation dans l’autre onglet.'}
+   if(key==='finish'&&answer.stage==='ready'&&!answer.error)answer.error='conflict';
+   if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message='Page associée. Tu peux lancer une première lecture.';
+   if(key==='disconnect'&&answer.stage==='ready')message='Accès retiré de StopFlow.';
+   data=answer;draw();
+  }
   function settings(){
    const nav=row(Object.entries({connections:'Connexions',cost:'Coûts et alertes',team:'Droits',instructions:'Consignes IA',journal:'Journal'}).map(([k,t])=>btn('settings',t,'',section===k?'lite':'',k)).join(''));
-   if(section==='connections')return nav+tip('Les liaisons externes seront configurées dans une étape distincte. Aucune synchronisation ou publication automatique.')+`<div class="figures three">${Object.entries(limits).map(([k,v])=>box(row(platform(k)+title(channels[k])+badge('Non connecté','grey'))+`<p>${E(v)}</p><small>Dernière synchronisation · aucune</small>`+visibleLink(k)+btn('channel','Préparer la connexion','settings-2','lite',k))).join('')}</div>`;
+   if(section==='connections')return nav+fbPanel()+`<div class="figures three">${Object.entries(limits).filter(([k])=>k!=='facebook').map(([k,v])=>box(row(platform(k)+title(channels[k])+badge('Non connecté','grey'))+`<p>${E(v)}</p><small>Dernière synchronisation · aucune</small>`+visibleLink(k)+btn('channel','Préparer la connexion','settings-2','lite',k))).join('')}</div>`;
    if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réglage préparatoire en dollars US')+'<h1>0,00 $ / '+(data.cap_cents/100).toFixed(2)+' $</h1><progress value="0" max="100"></progress>'+tip('Agent IA, dictée, photos et envois payants désactivés. Aucun montant réservé. Ce compteur concerne uniquement Relation client.'))}
     ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond de préparation ne peut pas dépasser 5 $.')+save()))}</div>`;
    if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Ces consignes sont enregistrées pour la future assistance. Aucun texte n’est transmis à une IA.')+save('Enregistrer les consignes')));
@@ -400,11 +514,11 @@ SOFTWARE.
    if(one('.thread'))one('.thread').scrollTop=one('.thread').scrollHeight;
   }
   async function loadSettings(){
-   data=section==='connections'?null:await rpc(['cost','instructions'].includes(section)?'settings':section);
+   data=section==='connections'?await facebook():await rpc(['cost','instructions'].includes(section)?'settings':section);
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
-   if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();
+   if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();else data=null;
    screen=k;selected=null;tab='conversation';filters=f;draw();
   }
   async function selectCase(id){
@@ -457,6 +571,7 @@ SOFTWARE.
     case 'popup':if(v==='create'&&!canCreate())return;return show(v);
     case 'taskDone':choice=v;return show('done');
     case 'channel':choice=v;return show('channel');
+    case 'facebook':return fbAction(v);
     case 'settings':section=v;return go('settings');
     case 'preview':return show('preview');
     case 'submit':return mutate('submit');

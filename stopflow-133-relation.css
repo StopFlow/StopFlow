@@ -31,3 +31,5 @@ main,.stack,.card,form,#matches{display:flex;flex-direction:column;gap:15px}main
 .metric:focus-visible{outline-color:white}
 @media(max-width:760px){.hero .big{line-height:1.2}.hero>div:first-child{padding-right:0}.hero .tiles{gap:6px}nav button{line-height:1.1}.heading button.primary{font-size:13px}.block{padding-top:10px}}
 @media(max-width:370px){nav button{font-size:9.75px}.heading button.primary{padding:9px 7px}}
+.fb-panel{border-color:#c4d9fa}.fb-panel .fb-open{padding:10px 15px;background:#194ede;color:white}.fb-setup{font-size:14px;color:#355078}.fb-setup summary{cursor:pointer;color:var(--blue);font-weight:700;line-height:2}.fb-setup p{margin:8px 0}.fb-setup code{overflow-wrap:anywhere;font-size:13px}.fb-setup>code{display:block;background:#f4f7fc;padding:12px;border-radius:8px;margin:6px 0}.fb-results p{margin-top:5px}.fb-results .block small{margin-top:4px}
+@media(max-width:760px){.fb-panel>.row:last-child>*{width:100%}.fb-results{grid-template-columns:1fr}}

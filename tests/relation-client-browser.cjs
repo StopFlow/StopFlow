@@ -12,7 +12,23 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  await ctx.addInitScript(()=>{const Real=Date,start=Real.now(),fixed=Real.parse('2026-11-23T09:00:00Z');globalThis.Date=class extends Real{constructor(...a){super(...(a.length?a:[fixed+Real.now()-start]));}static now(){return fixed+Real.now()-start;}};});const user={id:ACTOR,email:'fiction@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:'2026-11-23T08:00Z',user_metadata:{},app_metadata:{provider:'email'}};
  const token=()=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:ACTOR,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'SYNTHETIC_SIGNATURE'].join('.');
  const json=(r,b,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version,cache-control,pragma','access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'},body:JSON.stringify(b)});
+ const fb={stage:'setup'};
+ const facebookStub=({action,id})=>{
+  const page={id:'111111111',page:'Page de démonstration'};
+  if(action==='status')return {stage:fb.stage};
+  if(action==='start')return {stage:fb.stage='waiting',url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
+  if(action==='finish')return {stage:fb.stage='confirm',...page};
+  if(action==='confirm'){assert.equal(id,page.id);return {stage:fb.stage='connected',...page}}
+  if(action==='preview')return {stage:fb.stage,...page,preview:{reviews:[{at:'2026-11-23T09:00Z',opinion:'positive',body:'<img src=x> Avis fictif'}],comments:[{at:'2026-11-23T10:00Z',post:'Menu',body:'Test'.repeat(160)}]}};
+  if(['disconnect','cancel'].includes(action))return {stage:fb.stage='ready'};
+  throw Error('Action Facebook inattendue');
+ };
  const serve=async route=>{try{const req=route.request(),u=new URL(req.url());
+ if(u.origin===TARGET && req.method()==='POST' && u.pathname==='/functions/v1/stopflow-facebook'){
+  assert.match(req.headers().authorization,/^Bearer /);
+  if(fb.stage==='offline')return json(route,{error:'unavailable'},503);
+  return json(route,facebookStub(req.postDataJSON()));
+ }
  if(u.origin===TARGET && req.method()!=='OPTIONS' && u.pathname.includes('pilot_relation'))return rcApi(route,json,req,u);
  if(u.origin===ORIGIN && u.pathname==='/api/teo-journal')return require('./fixtures/teo-rights.cjs')(route);
  if(u.origin===TARGET){if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,OPTIONS'}});if(u.pathname==='/auth/v1/token')return json(route,{access_token:token(),refresh_token:'ISOLATED_SYNTHETIC_REFRESH_TOKEN',token_type:'bearer',expires_in:3600,user});if(u.pathname==='/auth/v1/user')return json(route,user);if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204});if(u.pathname.startsWith('/rest/v1/rpc/'))return json(route,await f.rpc(u.pathname.split('/').at(-1),req.postDataJSON()||{}));if(req.method()!=='GET')throw Error('UNEXPECTED_REST_WRITE');const name=u.pathname.split('/').at(-1);if(name==='profiles')return json(route,req.headers().accept?.includes('vnd.pgrst.object')?{id:ACTOR,email:user.email,prenom:'Équipe',nom:'Fictive',role:f.isManager()?'admin':'employe',actif:true}:[]);if(name==='app_settings')return json(route,{id:1,establishment:'Fixture StopFlow',manager:'Équipe fictive',footer:'Test uniquement'});if(!['orders','articles','suppliers','profile_permissions','proposal_notifications','team_banners','department_content','temperature_readings','checklist_runs','profile_card_preferences','article_categories','checklist_suggestions','profile_departments'].includes(name))unknown.add(name);return json(route,[]);}
@@ -22,7 +38,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  await ctx.routeWebSocket('**/*',r=>r.close());let page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
  try{
  await page.goto(ORIGIN);await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);await page.locator('#email').fill(user.email);await page.locator('#password').fill('SYNTHETIC_ONLY');await page.locator('#loginButton').tap();await page.locator('#app[data-sf80-startup-ready="1"]').waitFor({state:'visible'});await page.locator('#sf70Home').waitFor({state:'visible'});
-  await rcTest(page,ctx,f,errors,failed,engine);
+  await rcTest(page,ctx,f,errors,failed,engine,fb);
  }finally{await ctx.close();await browser.close()}
 }
 let db,failures=[],api=[];
@@ -47,7 +63,7 @@ const rcApi=async(route,json,req,url)=>{
  const {p_action,p_data}=req.postDataJSON();api.push(p_action);let r=await db.rpc(p_action,p_data);return json(route,r);
  }catch(e){failures.push(e.message);console.log('db',e.message);return json(route,{code:e.code,message:e.message},400)}
 };
-const rcTest=async(page,ctx,fixture,errors,failed,engine)=>{
+const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  page.setDefaultTimeout(5000);page.on('dialog',d=>d.accept());let stage='home',checks=0;
  const root=page.locator('#sfRelation'),doAct=(a,v)=>root.locator('[data-act="'+a+'"]'+(v!==undefined?'[data-v="'+v+'"]':'')).filter({visible:true}).first();
  const tap=async(a,v)=>{await doAct(a,v).tap();await idle()};
@@ -98,6 +114,24 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine)=>{
   await nav('stats');await verify('stats');assert.equal(await root.locator('.figures h2').first().textContent(),'5');if(w===1440)await shot('stats');await nav('settings');await verify('settings');
   for(const sec of ['team','cost','instructions','journal','connections']){await tap('settings',sec);await verify(sec)}
  }
+ stage='facebook';
+ await view(320,690);
+ await root.locator('.fb-setup summary').tap();await verify('fb-setup');
+ assert((await root.locator('.fb-setup').innerText()).includes(TARGET+'/functions/v1/stopflow-facebook-retour'));
+ fb.stage='offline';await tap('facebook','status');await verify('fb-offline');
+ assert.match(await root.locator('.fb-panel').innerText(),/indisponible/);
+ fb.stage='ready';await tap('facebook','status');await tap('facebook','start');await verify('fb-waiting');
+ assert.equal(await root.locator('.fb-open').getAttribute('rel'),'noopener noreferrer');
+ await tap('facebook','cancel');await tap('facebook','start');await tap('facebook','finish');
+ await verify('fb-confirm');await tap('facebook','confirm');await tap('facebook','preview');
+ await verify('fb-320');
+ assert.match(await root.locator('.fb-results').innerText(),/<img src=x> Avis fictif/);
+ assert.equal(await root.locator('.fb-results img').count(),0);
+ await view(390,844);await verify('fb-390');await shot('facebook');
+ await tap('facebook','clear');assert.equal(await root.locator('.fb-results').count(),0);
+ await view(1440,940);await tap('facebook','preview');await verify('fb-desktop');
+ await tap('settings','cost');await tap('settings','connections');assert.equal(await root.locator('.fb-results').count(),0);
+ await tap('facebook','disconnect');assert.equal(fb.stage,'ready');
  stage='rights';await tap('settings','team');await field('person').selectOption(db.actors[2]);await field('access').check();await field('all').check();await submit();assert((await db.rpc('team')).find(e=>e.id===db.actors[2]).rights.includes('reply'));
  await tap('settings','instructions');await field('instructions').fill('Rester courtois.');await submit();assert.equal((await db.rpc('settings')).instructions,'Rester courtois.');
  await tap('settings','cost');await field('cap').fill('4');await submit();assert.equal((await db.rpc('settings')).cap_cents,400);

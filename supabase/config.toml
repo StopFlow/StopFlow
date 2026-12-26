@@ -1,0 +1,8 @@
+project_id = "stopflow-pilote"
+
+[functions.stopflow-facebook]
+verify_jwt = true
+
+# Browser callback from Meta. The handler checks a short-lived, single-use state.
+[functions.stopflow-facebook-retour]
+verify_jwt = false
