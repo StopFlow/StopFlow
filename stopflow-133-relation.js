@@ -1,0 +1,540 @@
+/* StopFlow · Relation client. Aucun compte externe ni traitement facturable dans cette édition. */
+(() => {
+ 'use strict';
+ const env=()=>window.stopflowEnvironment;
+ const actor=()=>env()?.environment==='development' && env().supabaseUrl==='https://mmrdpyhoawwoplbzqwag.supabase.co'
+  && typeof session!=='undefined' && session?.authMode==='supabase' ? session.id : null;
+ const current=async id=>{if(!id||actor()!==id)throw Error('SESSION');
+  const {data}=await supabaseClient.auth.getSession();
+  if(data?.session?.user?.id!==id||actor()!==id)throw Error('SESSION')};
+ let latest, flight, active;
+ const summary=()=>actor() && latest?.user===actor() && latest.summary?.access?latest.summary:null;
+ function change(id,value){
+  if(actor()!==id)return;
+  const before=JSON.stringify(summary());latest={user:id,summary:value,at:Date.now()};
+  if(!value?.access&&active)active.stop();
+  if(JSON.stringify(summary())!==before)window.stopflowHarmony?.refresh();
+ }
+ function check(force=false){
+  const id=actor();if(!id){latest=null;return}
+  if(flight?.id===id||(!force&&latest?.user===id&&Date.now()-latest.at<45000))return;
+  const token=flight={id};
+  void (async()=>{
+   try{
+    await current(id);
+    const {data,error}=await supabaseClient.from('pilot_relation_home').select('summary').limit(1);
+    if(flight===token)change(id,error?null:data?.[0]?.summary);
+   }catch{if(flight===token)change(id,null)}
+   finally{if(flight===token)flight=null}
+  })();
+ }
+ function decorate(home){
+  check();
+  const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
+  let el=grid.querySelector('[data-sf70-card="relation"]');
+  const s=summary();if(!s){el?.remove();return}
+  if(!el){
+   el=document.createElement('button');el.type='button';el.className='sf70-action-card sf70-tone-blue';
+   el.dataset.sf70Card='relation';
+   el.innerHTML='<span class="sf70-card-icon"></span><span class="sf70-card-title">Relation client</span><span class="sf70-card-description"></span><span class="sf70-card-meta"><span></span><span class="sf70-card-arrow"></span></span>';
+   el.onclick=()=>open();grid.append(el);
+  }
+  const sub=el.querySelector('.sf70-card-description'),t=Number(s.pending)>0?Number(s.pending)+' à traiter · Messages et avis':'Messages, avis et suivi';
+  if(sub.textContent!==t)sub.textContent=t;
+ }
+ const channels={direct:'En direct',google:'Google',facebook:'Facebook',messenger:'Messenger',whatsapp:'WhatsApp',instagram:'Instagram',tripadvisor:'Tripadvisor',outlook:'Outlook'};
+ const kinds={booking:'Réservation',question:'Demande simple',review:'Avis',comment:'Commentaire public',complaint:'Réclamation',praise:'Compliment'};
+ const themes={welcome:'Qualité de l’accueil',staff:'Amabilité du personnel',wait:'Temps d’attente',food:'Qualité de la cuisine',heat:'Température des plats et boissons',portion:'Quantité dans les assiettes',value:'Rapport qualité-prix',clean:'Propreté',service:'Organisation du service',order:'Erreur de commande',booking:'Réservation et placement',other:'Autres remarques'};
+ const opinions={positive:'Positif',mixed:'Mitigé',negative:'Négatif'};
+ const stages={draft:'Brouillon',review:'À valider',approved:'Validé · non envoyé'};
+ const states={open:'À traiter',waiting:'Attente client',closed:'Clôturé'};
+ const rights={access:'Accès à Relation client',booking:'Consulter les demandes de réservation',reply:'Répondre aux demandes simples et aux réservations',complaints:'Consulter et traiter les réclamations',reviews:'Préparer les réponses aux avis',publish:'Publier les réponses publiques',gift:'Accorder un geste commercial',stats:'Consulter les statistiques sensibles',cost:'Consulter les coûts',instructions:'Modifier les consignes IA',connections:'Administrer les connexions'};
+ const labels={view:'Consultation',create:'Ouverture de dossier',grant:'Autorisations modifiées',config:'Réglages modifiés',draft:'Brouillon modifié',submit:'Demande de validation',approve:'Réponse validée',record:'Envoi externe déclaré',in:'Retour client',note:'Note interne',gift:'Geste consigné',praise:'Compliment',assign:'Suivi modifié',task:'Tâche ajoutée',done:'Mesure consignée',flag:'Passage en réclamation',request:'Demande de table préparée',link:'Lien client vérifié',unlink:'Lien retiré',wait:'Attente client',reopen:'Réouverture',close:'Clôture'};
+ const limits={google:'Fiche vérifiée et accès professionnel requis. Avis et réponses après autorisation.',facebook:'Droits distincts pour les commentaires et les recommandations de la Page.',messenger:'Autoriser la Page et contrôler le délai de réponse pour chaque échange.',whatsapp:'Compte Business. Vérifier la période de réponse, les modèles autorisés, le consentement et les tarifs.',instagram:'Compte professionnel et autorisations de messagerie requis.',tripadvisor:'Réponse sur le site. Connexion directe à vérifier avec le partenaire.',outlook:'Boîte clientèle à définir. Séparer lecture et envoi.'};
+ const sites={google:'https://business.google.com/',facebook:'https://business.facebook.com/',messenger:'https://business.facebook.com/latest/inbox/',instagram:'https://www.instagram.com/direct/inbox/',whatsapp:'https://web.whatsapp.com/',tripadvisor:'https://www.tripadvisor.com/Owners',outlook:'https://outlook.office.com/mail/'};
+ const E=v=>String(v??'').replace(/[<>"'&]/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
+ const logo='<svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40"><path fill="#184FDB" d="M37 5H14a10.5 10.5 0 0 0 0 21h7.5l4.8-7.5H14a3 3 0 0 1 0-6h18.2Z"/><path fill="#2087EC" d="M3 35h23a10.5 10.5 0 0 0 0-21h-7.5l-4.8 7.5H26a3 3 0 0 1 0 6H7.8Z"/></svg>';
+ /* ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+ // Channel marks from Simple Icons (CC0), for identification only.
+ const icons={"alarm-clock": " <circle cx=\"12\" cy=\"13\" r=\"8\" /> <path d=\"M12 9v4l2 2\" /> <path d=\"M5 3 2 6\" /> <path d=\"m22 6-3-3\" /> <path d=\"M6.38 18.7 4 21\" /> <path d=\"M17.64 18.67 20 21\" /> ", "arrow-left": " <path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" /> ", "arrow-right": " <path d=\"M5 12h14\" /> <path d=\"m12 5 7 7-7 7\" /> ", "calendar-days": " <path d=\"M8 2v3\" /> <path d=\"M16 2v3\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M8 13h.01\" /> <path d=\"M12 13h.01\" /> <path d=\"M16 13h.01\" /> <path d=\"M8 17h.01\" /> <path d=\"M12 17h.01\" /> <path d=\"M16 17h.01\" /> ", "calendar-plus": " <path d=\"M16 18h6\" /> <path d=\"M16 2v3\" /> <path d=\"M19 15v6\" /> <path d=\"M21 11.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8.3\" /> <path d=\"M3 9h18\" /> <path d=\"M8 2v3\" /> ", "cap": " <path d=\"M11.04 4.017a12 12 0 0 0-2.631 11.101\" /> <path d=\"M5 16c3.298 0 6-3 10-3a8 8 0 0 1 6.81 3.799 1.33 1.33 0 0 1 .19.701.5.5 0 0 1-.5.5c-.732.001-2.04-1.004-3.5-1-3.005.008-5.197 2.982-8 3-2.761 0-5-1.79-5-4-1.5 0-2.543-.664-2.713-1.3A8.5 8.5 0 1 1 19 12.5a8.6 8.6 0 0 1-.131 1.496\" /> ", "chart-no-axes-combined": " <path d=\"M12 16v5\" /> <path d=\"M16 14.639V21\" /> <path d=\"M20 10.656V21\" /> <path d=\"m22 3-8.646 8.646a.5.5 0 0 1-.708 0L9.354 8.354a.5.5 0 0 0-.707 0L2 15\" /> <path d=\"M4 18.463V21\" /> <path d=\"M8 14.656V21\" /> ", "check": " <path d=\"M20 6 9 17l-5-5\" /> ", "chevron-right": " <path d=\"m9 18 6-6-6-6\" /> ", "circle-check": " <circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m16 9-5.5 5.5L8 12\" /> ", "clipboard-list": " <rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" /> ", "contact-round": " <path d=\"M16 2v2\" /> <path d=\"M17.915 21a6 6 0 1 0-12 0\" /> <path d=\"M8 2v2\" /> <circle cx=\"12\" cy=\"11\" r=\"4\" /> <rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" /> ", "copy": " <rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" /> ", "download": " <path d=\"M12 15V3\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /> <path d=\"m7 10 5 5 5-5\" /> ", "external-link": " <path d=\"M15 3h6v6\" /> <path d=\"M10 14 21 3\" /> <path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" /> ", "eye": " <path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" /> ", "file-pen-line": " <path d=\"M14.364 13.634a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506l4.013-4.009a1 1 0 0 0-3.004-3.004z\" /> <path d=\"M14.487 7.858A1 1 0 0 1 14 7V2\" /> <path d=\"M20 19.645V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l2.516 2.516\" /> <path d=\"M8 18h1\" /> ", "flag": " <path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528\" /> ", "gift": " <path d=\"M12 7v14\" /> <path d=\"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\" /> <path d=\"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5\" /> <rect x=\"3\" y=\"7\" width=\"18\" height=\"4\" rx=\"1\" /> ", "heart": " <path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\" /> ", "history": " <path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> <path d=\"M12 7v5l4 2\" /> ", "hourglass": " <path d=\"M5 22h14\" /> <path d=\"M5 2h14\" /> <path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\" /> <path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\" /> ", "inbox": " <polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\" /> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11\" /> ", "info": " <circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 16v-4\" /> <path d=\"M12 8h.01\" /> ", "layout-dashboard": " <rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" /> ", "list-filter": " <path d=\"M2 5h20\" /> <path d=\"M6 12h12\" /> <path d=\"M9 19h6\" /> ", "list-plus": " <path d=\"M16 5H3\" /> <path d=\"M11 12H3\" /> <path d=\"M16 19H3\" /> <path d=\"M18 9v6\" /> <path d=\"M21 12h-6\" /> ", "lock-keyhole": " <circle cx=\"12\" cy=\"16\" r=\"1\" /> <rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\" /> <path d=\"M7 10V7a5 5 0 0 1 10 0v3\" /> ", "mail": " <path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\" /> <rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\" /> ", "messages-square": " <path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\" /> <path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\" /> ", "panel-right-open": " <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M15 3v18\" /> <path d=\"m10 15-3-3 3-3\" /> ", "person": " <path d=\"M12 8v6\" /> <path d=\"m15 21-.578-1.734A26.6 26.6 0 0 0 12 14a26.6 26.6 0 0 0-2.422 5.266L9 21\" /> <path d=\"M7 13s2.415-5 5-5 5 5 5 5\" /> <circle cx=\"12\" cy=\"4\" r=\"1\" fill=\"currentColor\" /> ", "plus": " <path d=\"M5 12h14\" /> <path d=\"M12 5v14\" /> ", "refresh-cw": " <path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" /> ", "reply": " <path d=\"M20 18v-2a4 4 0 0 0-4-4H4\" /> <path d=\"m9 17-5-5 5-5\" /> ", "rotate-ccw": " <path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> ", "save": " <path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\" /> ", "search": " <path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" /> ", "settings-2": " <path d=\"M14 17H5\" /> <path d=\"M19 7h-9\" /> <circle cx=\"17\" cy=\"17\" r=\"3\" /> <circle cx=\"7\" cy=\"7\" r=\"3\" /> ", "sparkles": " <path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" /> ", "star": " <path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\" /> ", "summary": " <path d=\"M15 4H7\" /> <path d=\"m18 16 3 3-3 3\" /> <path d=\"M3 4v13a2 2 0 0 0 2 2h16\" /> <path d=\"M7 14h7\" /> <path d=\"M7 9h12\" /> ", "unlink": " <path d=\"m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13\" /> <path d=\"m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11\" /> <path d=\"M17 20v2\" /> <path d=\"M2 7h2\" /> <path d=\"M20 17h2\" /> <path d=\"M7 2v2\" /> ", "user-round-check": " <path d=\"M2 21a8 8 0 0 1 13.292-6\" /> <circle cx=\"10\" cy=\"8\" r=\"5\" /> <path d=\"m16 19 2 2 4-4\" /> ", "user-round-search": " <circle cx=\"10\" cy=\"8\" r=\"5\" /> <path d=\"M2 21a8 8 0 0 1 10.434-7.62\" /> <circle cx=\"18\" cy=\"18\" r=\"3\" /> <path d=\"m22 22-1.9-1.9\" /> ", "brand-messenger": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Messenger</title><path d=\"M12 0C5.24 0 0 4.952 0 11.64c0 3.499 1.434 6.521 3.769 8.61a.96.96 0 0 1 .323.683l.065 2.135a.96.96 0 0 0 1.347.85l2.381-1.053a.96.96 0 0 1 .641-.046A13 13 0 0 0 12 23.28c6.76 0 12-4.952 12-11.64S18.76 0 12 0m6.806 7.44c.522-.03.971.567.63 1.094l-4.178 6.457a.707.707 0 0 1-.977.208l-3.87-2.504a.44.44 0 0 0-.49.007l-4.363 3.01c-.637.438-1.415-.317-.995-.966l4.179-6.457a.706.706 0 0 1 .977-.21l3.87 2.505c.15.097.344.094.491-.007l4.362-3.008a.7.7 0 0 1 .364-.13\"/></svg>", "brand-whatsapp": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>WhatsApp</title><path d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\"/></svg>", "brand-facebook": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Facebook</title><path d=\"M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z\"/></svg>", "brand-google": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Google</title><path d=\"M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z\"/></svg>", "brand-instagram": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Instagram</title><path d=\"M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077\"/></svg>", "brand-tripadvisor": "<svg fill=\"currentColor\" aria-hidden=\"true\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><title>Tripadvisor</title><path d=\"M12.006 4.295c-2.67 0-5.338.784-7.645 2.353H0l1.963 2.135a5.997 5.997 0 0 0 4.04 10.43 5.976 5.976 0 0 0 4.075-1.6L12 19.705l1.922-2.09a5.972 5.972 0 0 0 4.072 1.598 6 6 0 0 0 6-5.998 5.982 5.982 0 0 0-1.957-4.432L24 6.648h-4.35a13.573 13.573 0 0 0-7.644-2.353zM12 6.255c1.531 0 3.063.303 4.504.903C13.943 8.138 12 10.43 12 13.1c0-2.671-1.942-4.962-4.504-5.942A11.72 11.72 0 0 1 12 6.256zM6.002 9.157a4.059 4.059 0 1 1 0 8.118 4.059 4.059 0 0 1 0-8.118zm11.992.002a4.057 4.057 0 1 1 .003 8.115 4.057 4.057 0 0 1-.003-8.115zm-11.992 1.93a2.128 2.128 0 0 0 0 4.256 2.128 2.128 0 0 0 0-4.256zm11.992 0a2.128 2.128 0 0 0 0 4.256 2.128 2.128 0 0 0 0-4.256z\"/></svg>"};
+ const ico=(k,n=18)=>k?`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[k]||''}</svg>`:'';
+ const badge=(s,c='blue')=>`<span class="tag ${c}">${E(s)}</span>`;
+ const platform=k=>`<span aria-label="${E(channels[k])}" class="platform ${k}">${icons['brand-'+k]||ico(k==='outlook'?'mail':'messages-square',22)}</span>`;
+ const btn=(act,txt,icon='',cls='',v='',disabled=false)=>`<button type="button" class="${cls}" aria-label="${E(txt)}" data-act="${act}" data-v="${E(v)}" ${disabled?'disabled':''}>${ico(icon)}${E(txt)}</button>`;
+ const save=(t='Enregistrer',k='save')=>`<button type="submit" class="primary">${ico(k)}${E(t)}</button>`;
+ const row=(s,extra='')=>`<div class="row ${extra}">${s}</div>`;
+ const box=(s,extra='')=>`<section class="card ${extra}">${s}</section>`;
+ const tip=(t,tone='')=>`<div class="hint ${tone}">${ico(tone==='orange'?'lock-keyhole':'info')}<span>${E(t)}</span></div>`;
+ const title=(t,sub='')=>`<div class="grow"><h3>${E(t)}</h3>${sub?'<small>'+E(sub)+'</small>':''}</div>`;
+ const input=(key,label,v='',type='text',extra='')=>`<label>${E(label)}<input name="${key}" type="${type}" value="${E(v)}" ${extra}></label>`;
+ const area=(key,l,v='',r=4,len=4000,extra='')=>`<label>${E(l)}<textarea name="${key}" rows="${r}" maxlength="${len}" ${extra}>${E(v)}</textarea></label>`;
+ const select=(key,l,map,v='',blank='',required=false)=>`<label>${E(l)}<select name="${key}" ${required?'required':''}>${blank?'<option value="">'+E(blank)+'</option>':''}${Object.entries(map).map(([id,t])=>`<option value="${E(id)}" ${v===id?'selected':''}>${E(t)}</option>`).join('')}</select></label>`;
+ const checkBox=(name,t,on=false,disable=false)=>`<label class="tick"><input type="checkbox" name="${E(name)}" ${on?'checked':''} ${disable?'disabled':''}>${E(t)}</label>`;
+ const form=(k,s,attrs='')=>`<form autocomplete="off" data-form="${k}" ${attrs}>${s}</form>`;
+ const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
+ const time=t=>new Intl.DateTimeFormat('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t));
+ const date=t=>t?day(t).split('-').reverse().join('/')+' · '+time(t):'—';
+ const stamp=t=>t?day(t)+'T'+time(t):'';
+ function brussels(s){
+  if(!s)return null;
+  let ms=Date.parse(s+'Z');for(let i=0;i<3;i++)ms+=Date.parse(s+'Z')-Date.parse(stamp(ms)+'Z');
+  if(stamp(ms)!==s)throw Error('RC_DATE');return new Date(ms).toISOString();
+ }
+ const review=c=>['review','comment'].includes(c.kind);
+ const due=c=>c.status!=='closed'&&[c.due,c.task_due].some(t=>t&&Date.parse(t)<=Date.now());
+ const number=c=>'RC-'+String(c.seq).padStart(3,'0');
+ const visibleLink=k=>Object.hasOwn(sites,k)?`<a href="${sites[k]}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${ico('external-link',16)}Ouvrir ${E(channels[k])}</a>`:'';
+ const next=list=>list.filter(c=>c.status!=='closed').sort((a,b)=>Number(b.priority)-Number(a.priority)||Number(due(b))-Number(due(a))||Number(b.unread)-Number(a.unread)||Date.parse(b.changed_at)-Date.parse(a.changed_at));
+ async function open(initial='desk'){
+  const user=actor(); if(!user||active||!summary())return;
+  const modal=document.createElement('dialog'),host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+  modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
+  modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
+  const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
+  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261226-rc1';
+  root.append(style,base);modal.append(host);document.body.append(modal);
+  let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
+  let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
+  const allow=k=>profile?.rights.includes(k),admin=()=>profile?.admin,manager=()=>profile?.manager,canCreate=()=>manager()&&['reviews','reply','booking','complaints'].some(allow);
+  const one=s=>base.querySelector(s),many=s=>[...base.querySelectorAll(s)];
+  const name=id=>team.find(t=>t.id===id)?.name||'Équipe';
+  const ownerMap=()=>Object.fromEntries(team.map(x=>[x.id,x.name]));
+  const pages=()=>({desk:'Vue d’ensemble',messages:'Messages',...(allow('reviews')?{reviews:'Avis'}:{}),...(allow('complaints')?{cases:'Suivi'}:{}),...(admin()?{stats:'Statistiques',settings:'Paramètres'}:{})});
+  const valid=()=>!signal.aborted&&user===actor();
+  function stop(){
+   if(signal.aborted)return;
+   controller.abort();clearInterval(clock);subscription?.unsubscribe();root.replaceChildren();active=null;
+   if(modal.open)modal.close();modal.remove();if(actor()===user&&!document.hidden)check(true);
+  }
+  active={stop};
+  const discard=()=>!dirty||confirm('Quitter sans enregistrer les changements en cours ?');
+  modal.addEventListener('cancel',e=>{e.preventDefault();if(!busy&&discard()){if(popup)closePopup();else stop()}});
+  modal.addEventListener('close',stop,{once:true});window.addEventListener('pagehide',stop,{signal,once:true});
+  modal.showModal();base.innerHTML='<p style="padding:24px">Ouverture de Relation client…</p>';
+  clock=setInterval(()=>{if(!valid())return stop();if(!busy&&profile)void recheck()},30000);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)host.style.visibility='hidden';else void recheck()},{signal});
+  async function rpc(action,p={}){
+   if(!valid())throw Error('SESSION');await current(user);
+   const request=supabaseClient.rpc('pilot_relation',{p_action:action,p_data:p});
+   const {data,error}=await (request.abortSignal?request.abortSignal(signal):request);
+   if(!valid())throw Error('SESSION');if(error)throw Error(error.code==='42501'?'RC_DENIED':error.message);
+   return data;
+  }
+  async function recheck(){
+   try{const p=await rpc('access');if(profile&&JSON.stringify(p)!==JSON.stringify(profile))return stop();
+    if(valid()&&!document.hidden)host.style.visibility='visible';
+   }catch{stop()}
+  }
+  function feedback(t,error=false){
+   const el=one('#flash');if(!el)return;
+   el.textContent=t;el.className=error?'error':'success';el.hidden=!t;
+  }
+  async function work(cb){
+   if(busy||!valid())return;busy=true;base.setAttribute('aria-busy','true');base.inert=true;
+   try{await cb()}catch(e){
+    if(signal.aborted)return;
+    if(e.message==='SESSION')return stop();
+    const text=({RC_DENIED:'Accès refusé ou modifié. Actualise les autorisations.',RC_CONFLICT:'Ce dossier a changé. Copie tes modifications puis actualise avant de réessayer.',RC_INVALID:'Vérifie les champs et la prochaine action.',RC_PENDING:'Termine les tâches et traite ou efface le brouillon avant de clôturer.',RC_ASSIGNEE:'Cette personne ne peut pas consulter le dossier.',RC_DATE:'Cette heure n’existe pas à Bruxelles.',RC_CLOSED:'Le dossier est déjà clôturé.'})[e.message]||'Opération non confirmée. Vérifie les informations et actualise avant de réessayer.';
+    if(!one('#flash')||e.message==='RC_DENIED'){
+     base.innerHTML=box(title('Relation client')+tip(text,'orange')+btn('exit','Retour à l’accueil','arrow-left'));dirty=false;
+    }else feedback(text,true);
+   }finally{busy=false;base.inert=false;base.removeAttribute('aria-busy')}
+  }
+  async function load(){
+   const data=await rpc('list');items=data.cases.slice(0,500);team=data.team;allLoaded=data.cases.length<=500;
+   for(let offset=500;!allLoaded&&offset<10000;offset+=500){
+    const more=await rpc('list',{offset});items.push(...more.cases.slice(0,500));allLoaded=more.cases.length<=500;
+   }
+   items=Array.from(new Map(items.map(c=>[c.id,c])).values());
+  }
+  async function detail(id){
+   selected=await rpc('detail',{id});
+   const found=items.find(c=>c.id===id);if(found)found.unread=false;
+  }
+  function item(c){
+   const meta=stages[c.stage]||states[c.status], t=c.last_in;
+   return `<button type="button" data-act="item" data-v="${c.id}" class="item ${selected?.id===c.id?'sel':''}">
+    ${platform(c.channel)}<span class="grow"><span class="row"><strong class="grow">${E(c.customer)}</strong><small>${day(t)===day(Date.now())?time(t):date(t).slice(0,5)}</small></span>
+    <span class="snippet">${E(c.subject)}</span><span class="row meta">${badge(meta,c.status==='closed'?'green':'blue')}${c.priority?badge('Prioritaire','red'):''}${due(c)?badge('Relance','orange'):''}${c.unread?badge('Non lu','purple'):''}</span>
+    <small>${E(channels[c.channel])} · ${E(c.preview)}</small></span></button>`;
+  }
+  const empty=(text,sub='')=>`<div class="empty">${ico('inbox',31)}<strong>${E(text)}</strong><small>${E(sub)}</small></div>`;
+  const batch=(l,n)=>l.filter(n).length;
+  function home(){
+   const pending=items.filter(c=>c.status==='open'),list=next(items),unread=batch(pending,c=>c.unread),urgent=list.filter(c=>c.priority);
+   const tiles=[['priority','Prioritaires','flag',urgent.length],['unread','Non lus','mail',unread],['waiting','Attente client','hourglass',batch(items,c=>c.status==='waiting')],['late','Relances','alarm-clock',batch(items,due)]];
+   if(allow('reviews'))tiles.unshift(['new','Nouveaux avis','star',batch(list,c=>review(c)&&c.unread)]);
+   if(manager())tiles.push(['review','À valider','file-pen-line',batch(list,c=>c.stage==='review')]);
+   const metrics=tiles.map(([id,n,k,v])=>`<button type="button" class="metric" data-act="filter" data-v="${id}"><strong>${ico(k,20)} ${v}</strong>${n}</button>`).join('');
+   return `<div class="dashboard"><div class="hero"><div><h3>${ico('messages-square')} À traiter</h3><div class="big">${pending.length}</div><b>${unread} non lus · ${pending.length-unread} déjà lus</b>${btn('filter','Voir les dossiers','arrow-right','','open')}</div><div class="tiles">${metrics}</div></div>
+   ${box(row(title('Priorités du jour')+badge(urgent.length,'red'))+(urgent.slice(0,2).map(item).join('')||empty('Aucune urgence','Les dossiers prioritaires apparaîtront ici.'))+(urgent.length>2?btn('filter','Voir les priorités','flag','lite','priority'):''))}
+   ${box(row(title('À reprendre',date(Date.now())+' · Bruxelles')+btn('page','Tout voir','chevron-right','bare','messages'))+(list.slice(0,5).map(item).join('')||empty('Aucun dossier en attente',manager()?'Ajoute une demande reçue en salle, au téléphone ou sur une plateforme.':'Les demandes qui te sont accessibles apparaîtront ici.')))}
+   ${box(title('Canaux de réception')+row(platform('google')+platform('facebook')+platform('messenger')+platform('instagram')+platform('whatsapp')+platform('tripadvisor'))+tip('Saisie manuelle uniquement. Aucun compte connecté et aucune réponse automatique.')+(admin()?btn('page','Voir les connexions','settings-2','lite','settings'):'')+(admin()?overview():'') )}
+   </div>`;
+  }
+
+  function filtered(){
+   const f=filters;
+   return items.filter(c=>{
+    if(screen==='reviews'&&!review(c)||screen==='cases'&&!(c.sensitive||['praise','complaint'].includes(c.kind)||c.task_due))return false;
+    if(f.channel&&c.channel!==f.channel||f.kind&&c.kind!==f.kind||f.theme&&c.theme!==f.theme||f.responsible&&c.responsible!==f.responsible)return false;
+    if(f.from&&day(c.created_at)<f.from||f.to&&day(c.created_at)>f.to)return false;
+    if(f.text&&![c.subject,c.customer,c.preview,number(c)].join(' ').toLowerCase().includes(f.text.toLowerCase()))return false;
+    return !f.state||({priority:c.priority&&c.status!=='closed',late:due(c),new:c.status!=='closed'&&review(c)&&c.unread,unread:c.status==='open'&&c.unread,read:!c.unread})[f.state]||c.status===f.state||c.stage===f.state;
+   });
+  }
+  function filterForm(){
+   return form('filters',input('text','Nom, objet ou aperçu',filters.text,'search','maxlength="100"')+
+    row(select('channel','Plateforme',channels,filters.channel,'Toutes')+select('kind','Type',kinds,filters.kind,'Tous'))+
+    select('state','Suivi',{...states,unread:'Non lus à traiter',read:'Déjà lus',priority:'Prioritaires',late:'À relancer',new:'Avis non lus',...stages},filters.state,'Tous')+
+    select('theme','Thème',themes,filters.theme,'Tous')+(manager()?select('responsible','Responsable',ownerMap(),filters.responsible,'Tous'):'')+
+    row(input('from','Du',filters.from,'date')+input('to','Au',filters.to,'date'))+row(btn('clear','Effacer','rotate-ccw')+save('Appliquer','check')));
+  }
+  function describe(c){
+   const vote=c.rating?`<span class="stars" aria-label="${c.rating} sur 5">${'★'.repeat(c.rating)}${'☆'.repeat(5-c.rating)}</span>`:'';
+   return row(platform(c.channel)+title(c.customer,channels[c.channel]+' · '+number(c)+' · '+kinds[c.kind])+vote)+
+    row(badge(states[c.status])+badge(themes[c.theme],'grey')+(c.priority?badge('Prioritaire','red'):'')+(c.sensitive?badge('Réclamation','orange'):'')+(c.opinion?badge(opinions[c.opinion],c.opinion==='negative'?'red':'green'):''));
+  }
+  function thread(c){
+   const open=c.status!=='closed';
+   const entries=c.entries.filter(e=>['in','out'].includes(e.kind)).map(e=>`<div class="bubble ${e.kind}"><small>${e.kind==='in'?'Retour reçu':'Réponse déclarée envoyée'} · ${date(e.at)}</small><p>${E(e.body)}</p></div>`).join('');
+   const draft=c.canDraft&&open?form('draft',row(title(c.public?'Réponse publique':'Réponse privée')+(stages[c.stage]?badge(stages[c.stage]):'')+btn('help','Aide','sparkles','lite'))+
+    area('body','Texte destiné au client',c.draft,4)+row(save('Sauvegarder')+(c.stage==='draft'?btn('submit','Soumettre','arrow-right'):'')+(['draft','review'].includes(c.stage)&&(!c.public||admin())?btn('preview','Valider','eye','lite'):'')+(c.stage==='approved'?btn('preview','Voir le texte validé','eye','lite'):''))+
+    `<small>${c.public&&!admin()?'Publication réservée à la direction. ':''}Aucun envoi depuis StopFlow.</small>`):tip(open?'Consultation uniquement pour ce profil.':'Dossier clôturé.');
+   return box(describe(c)+`<h2>${E(c.subject)}</h2>`+row(btn('tab','Échanges','messages-square','lite','conversation')+btn('tab','Détails','panel-right-open','detailsOnly','details')+(manager()&&open?btn('popup','Nouveau retour','plus','','in'):'')+visibleLink(c.channel))+
+    `<div class="thread">${entries}</div>`+draft,'dialogue '+(tab==='details'?'hideNarrow':''));
+  }
+  function side(c){
+   const open=c.status!=='closed',manage=manager(),r=c.request;
+   const tasks=c.tasks.map(t=>`<div class="block">${title(t.title,name(t.responsible)+' · '+date(t.due))}${t.done_at?badge('Fait','green')+'<p>'+E(t.result)+'</p>':btn('taskDone','Consigner le résultat','check','lite',t.id)}</div>`).join('');
+   const notes=c.entries.filter(e=>['note','praise','gift'].includes(e.kind)).map(e=>`<div class="memo"><b>${E(labels[e.kind])}${e.amount?' · '+(e.amount/100).toFixed(2)+' €':''}</b><p>${E(e.body)}</p><small>${E(e.author)} · ${date(e.at)}</small></div>`).join('');
+   return box(btn('tab','Retour au fil','arrow-left','detailsOnly','conversation')+
+    (manage?title('Suivi par '+name(c.responsible),c.due?'Échéance · '+date(c.due):'Aucune échéance')+(open?btn('popup','Attribuer ou modifier','user-round-check','','assign'):'')+
+    (allow('booking')?(c.client?title(c.client.name,[c.client.phone,c.client.email].filter(Boolean).join(' · '))+btn('popup','Fiche et historique','contact-round','lite','client'):tip('Aucune fiche liée. Vérifie le nom et le téléphone avec le client avant de créer le lien.')+(open?btn('popup','Vérifier l’identité','user-round-search','','match'):'')):''):'')+
+    (r?title('Demande de réservation',r.day.split('-').reverse().join('/')+' · '+r.time+' · '+r.covers+' pers.')+tip('Demande uniquement. Aucune table confirmée par ce module.'):'')+
+    (open&&manage&&allow('booking')?btn('popup',r?'Modifier la demande':'Demande de réservation','calendar-plus','primary','request'):'')+
+    (open&&r&&manage&&allow('booking')&&window.stopflowReservations?.canOpen()?btn('booking','Ouvrir dans le carnet','calendar-days','lite'):'')+
+    (manage&&open?row(btn('popup','Tâche','list-plus','','task')+(!c.sensitive&&allow('complaints')?btn('flag','Réclamation','flag'):'')+btn('popup','Relancer','alarm-clock','','wait')):'')+tasks+
+    (manage?`<h3>${ico('lock-keyhole')} Notes internes</h3><small>Jamais incluses dans la réponse.</small>`+notes+(open?row(btn('popup','Note','plus','','note')+btn('popup','Compliment','heart','','praise')+(allow('gift')?btn('popup','Geste','gift','','gift'):'')):'')+btn(open?'close':'reopen',open?'Clôturer le dossier':'Rouvrir le dossier',open?'circle-check':'history'):'')+
+    (!manage?tip('Le responsable gère le suivi du dossier.'):''),
+   'side '+(tab==='details'?'':'hideNarrow'));
+  }
+  function inbox(){
+   const f=filtered(),count=Object.values(filters).filter(Boolean).length;
+   const list=box(row(title(f.length+' dossier'+(f.length===1?'':'s'))+btn('popup',count?'Filtres · '+count:'Filtres','list-filter','lite','filters'))+
+    (count?btn('clear','Tout afficher','rotate-ccw','bare'):'')+`<div class="stream">${f.map(item).join('')||empty('Aucun dossier',count?'Essaie un autre filtre.':'Aucune synchronisation externe active.')}</div>`,'listing '+(selected?'hidePhone':''));
+   return `<div class="inbox ${selected?'has':''}">${list}${selected?thread(selected)+side(selected):box(empty(f.length?'Choisis un dossier':'Tout est à jour','Ouvrir un message le marque comme lu, sans clôturer le dossier.')+(canCreate()?btn('popup','Ajouter un dossier','plus','primary','create'):''),'welcome')}</div>`;
+  }
+  function overview(){
+   const ans=items.filter(c=>c.first_reply),elapsed=ans.reduce((sum,c)=>sum+Date.parse(c.first_reply)-Date.parse(c.created_at),0);
+   return row(title('Première réponse',ans.length?Math.round(elapsed/ans.length/60000)+' min en moyenne':'Aucun délai mesuré')+btn('page','Statistiques','chart-no-axes-combined','bare','stats'));
+  }
+  function stats(){
+   const now=new Date(),start=day(now),parts=start.split('-').map(Number),year=parts[0],month=parts[1]-1;
+   let from=new Date(start+'T12:00Z');
+   if(range==='week')from.setUTCDate(from.getUTCDate()-(from.getUTCDay()+6)%7);
+   else from=new Date(Date.UTC(year,range==='year'?0:range==='quarter'?Math.floor(month/3)*3:month,1,12));
+   const a=items.filter(c=>day(c.created_at)>=day(from)&&day(c.created_at)<=start),compl=a.filter(c=>c.sensitive),positive=a.filter(c=>c.opinion==='positive'||c.kind==='praise'||c.has_praise),closed=batch(a,c=>c.status==='closed');
+   const local=a.filter(c=>c.channel==='direct'),scored=local.filter(c=>c.rating),avg=arr=>arr.length?(arr.reduce((v,c)=>v+c.rating,0)/arr.length).toFixed(1)+' / 5':'—';
+   const grouped=(list,map,by)=>Object.entries(map).map(([k,n])=>[n,batch(list,c=>c[by]===k)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+   const bars=(pairs,total)=>pairs.length?pairs.map(([s,n])=>`<div>${row('<span class="grow">'+E(s)+'</span><b>'+n+'</b>')}<progress max="${total||1}" value="${n}"></progress></div>`).join(''):`<small>Pas encore de données pour cette période.</small>`;
+   const problems=grouped(compl,themes,'theme'),wins=grouped(positive,themes,'theme');
+   let series=[];
+   const num=range==='week'?7:range==='month'?Math.ceil(parts[2]/7):range==='quarter'?month%3+1:month+1;
+   for(let j=0;j<num;j++){
+    const d=new Date(from);if(range==='week'||range==='month')d.setUTCDate(d.getUTCDate()+j*(range==='week'?1:7));else d.setUTCMonth(d.getUTCMonth()+j);
+    if(day(d)>start)break;
+    const end=new Date(d);if(range==='week'||range==='month')end.setUTCDate(end.getUTCDate()+(range==='week'?1:7));else end.setUTCMonth(end.getUTCMonth()+1);
+    const group=a.filter(c=>day(c.created_at)>=day(d)&&day(c.created_at)<day(end)),answered=group.filter(c=>c.first_reply);
+    const elapsed=answered.reduce((v,c)=>v+Date.parse(c.first_reply)-Date.parse(c.created_at),0);
+    series.push(row('<b>'+day(d).slice(5).split('-').reverse().join('/')+'</b><span>'+batch(group,c=>c.sensitive)+' récl.</span><span>'+avg(group.filter(c=>c.rating&&c.channel==='direct'))+'</span><span>'+(answered.length?Math.round(elapsed/60000/answered.length)+' min':'—')+'</span>','spread'));
+   }
+   return row(Object.entries({week:'Semaine',month:'Mois',quarter:'Trimestre',year:'Année'}).map(([k,s])=>btn('period',s,'',range===k?'primary':'',k)).join('')+btn('export','Bilan interne','download','bare'))+
+    `<small>Dossiers ouverts entre le ${day(from).split('-').reverse().join('/')} et le ${start.split('-').reverse().join('/')} · Mesures internes uniquement.</small>
+    <div class="figures">${[['Dossiers',a.length],['Réclamations',compl.length],['Clôturés',a.length?Math.round(100*closed/a.length)+' %':'—'],['Note directe',avg(scored)]].map(([n,v])=>box('<small>'+n+'</small><h2>'+v+'</h2>')).join('')}</div>
+    <div class="figures three">${box(title('Satisfaction','Retours directs qualifiés')+bars(grouped(local,opinions,'opinion'),local.length))}
+    ${box(title('Points à améliorer')+bars(problems,compl.length))}
+    ${box(title('Points forts')+bars(wins,positive.length))}</div>
+    <div class="pair">${box(title('Évolution','Début · Réclamations · Note directe · Délai')+series.join(''))}${box(title('À discuter en réunion')+
+     tip(problems.length?'Commencer par le thème « '+problems[0][0]+' ». Désigner un responsable et fixer une date de bilan.':'Consigner les actions et leur résultat dans le suivi.')+
+     tip(wins.length?'Valoriser en équipe « '+wins[0][0]+' ».':'Les compliments seront regroupés ici par thème.')+
+     '<small>Les notes publiques restent séparées. Aucune moyenne externe sans accès autorisé.</small>')}</div>`;
+  }
+  function settings(){
+   const nav=row(Object.entries({connections:'Connexions',cost:'Coûts et alertes',team:'Droits',instructions:'Consignes IA',journal:'Journal'}).map(([k,t])=>btn('settings',t,'',section===k?'lite':'',k)).join(''));
+   if(section==='connections')return nav+tip('Les liaisons externes seront configurées dans une étape distincte. Aucune synchronisation ou publication automatique.')+`<div class="figures three">${Object.entries(limits).map(([k,v])=>box(row(platform(k)+title(channels[k])+badge('Non connecté','grey'))+`<p>${E(v)}</p><small>Dernière synchronisation · aucune</small>`+visibleLink(k)+btn('channel','Préparer la connexion','settings-2','lite',k))).join('')}</div>`;
+   if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réglage préparatoire en dollars US')+'<h1>0,00 $ / '+(data.cap_cents/100).toFixed(2)+' $</h1><progress value="0" max="100"></progress>'+tip('Agent IA, dictée, photos et envois payants désactivés. Aucun montant réservé. Ce compteur concerne uniquement Relation client.'))}
+    ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond de préparation ne peut pas dépasser 5 $.')+save()))}</div>`;
+   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Ces consignes sont enregistrées pour la future assistance. Aucun texte n’est transmis à une IA.')+save('Enregistrer les consignes')));
+   if(section==='journal')return nav+box(title('Journal des interventions','300 dernières actions · Heure de Bruxelles')+data.map(l=>row(title(labels[l.action]||l.action,[l.seq?'RC-'+String(l.seq).padStart(3,'0'):'',l.affected,l.rev?'v'+l.rev:''].filter(Boolean).join(' · '))+`<span>${E(l.author)}</span><small>${date(l.at)}</small>`,'block')).join(''));
+   const fixed=choice.role==='admin',enabled=choice.rights.includes('access'),rcap=choice.cap.filter(k=>k!=='access'),all=rcap.every(k=>choice.rights.includes(k));
+   const editor=select('person','Collaborateur',Object.fromEntries(data.map(x=>[x.id,x.name+' · '+({admin:'Administrateur',responsable:'Responsable',employe:'Employé'})[x.role]])),choice.id)+
+    form('grant',checkBox('access',rights.access,enabled,fixed)+checkBox('all','Tout le module',all,fixed||!enabled)+rcap.map(k=>checkBox(k,rights[k],choice.rights.includes(k),fixed||!enabled)).join('')+(fixed?tip('Accès de direction assuré par le rôle administrateur.'):save('Enregistrer les accès')));
+   return nav+`<div class="pair">${box(title('Accès par collaborateur')+editor)}${box(title('Limites du profil','Les droits sont contrôlés par la base à chaque opération.')+Object.entries(rights).filter(([k])=>k!=='access').map(([k,t])=>row('<span class="grow">'+E(t)+'</span>'+badge(choice.cap.includes(k)?fixed?'Inclus':'Réglable':'Verrouillé',choice.cap.includes(k)?'blue':'grey'),'block')).join('')+tip('Tout le module sélectionne les droits permis sans changer le rôle.'))}</div>`;
+  }
+
+  function popupBody(k){
+   const c=selected;
+   if(k==='filters')return filterForm();
+   if(k==='create'){
+    const allowed=Object.fromEntries(Object.entries(kinds).filter(([key])=>allow(({booking:'booking',complaint:'complaints',question:'reply'})[key]||'reviews')));
+    return form('create',row(select('kind','Type de dossier',allowed)+select('channel','Origine',channels))+
+     input('customer','Nom ou pseudonyme disponible','','text','maxlength="100" required')+
+     input('subject','Objet','','text','maxlength="140" required')+
+     area('body','Résumé rédigé par l’équipe','',3,4000,'required')+tip('Saisir les informations utiles au suivi. Ne pas recopier l’avis d’une plateforme ni des données confidentielles.')+
+     select('theme','Thème',themes,'other')+row(select('opinion','Appréciation',opinions,'','Non qualifiée')+select('rating','Note directe',{1:'1 / 5',2:'2 / 5',3:'3 / 5',4:'4 / 5',5:'5 / 5'},'','Sans note'))+
+     row(checkBox('priority','Prioritaire')+(allow('complaints')?checkBox('sensitive','Réclamation confidentielle'):''))+
+     input('due','Échéance à Bruxelles','','datetime-local')+tip('Un retour négatif ou une note de 1 ou 2 ouvre un suivi confidentiel.')+save('Créer le dossier','plus'),`data-key="${crypto.randomUUID()}"`);
+   }
+   if(k==='channel')return row(platform(choice)+title(channels[choice])+badge('Non connecté','grey'))+tip(limits[choice])+
+    '<p>La connexion nécessitera un accès officiel de l’établissement. Aucun identifiant à saisir ici. Le lien ci-dessous ouvre le service d’origine sans le relier à StopFlow.</p>'+visibleLink(choice);
+   if(k==='help')return title('Aide à la rédaction','Modèles locaux sans frais')+tip('L’agent IA et la dictée seront configurés séparément. Ces textes sont des modèles à adapter. Aucune note interne n’est reprise.')+Object.entries(templates).map(([v,obj])=>box(title(obj[0])+'<p>'+E(obj[1])+'</p>'+btn('template','Utiliser ce modèle','file-pen-line','lite',v))).join('');
+   if(k==='preview'){
+    const ready=c.stage==='approved';
+    return row(platform(c.channel)+title((c.public?'Réponse publique · ':'Réponse privée · ')+channels[c.channel],c.customer+' · '+number(c)))+
+     `<p class="memo copy">${E(c.draft)}</p>`+tip('Seul le texte ci-dessus est destiné au client. Les notes et le suivi restent privés.')+
+     (ready?tip('Validation enregistrée. Rien n’a été envoyé par StopFlow. Si tu as envoyé ce texte toi-même, tu peux le consigner.')+
+      row(btn('copy','Copier','copy','lite')+visibleLink(c.channel))+(c.canRecord?btn('record','J’ai envoyé ce texte moi-même','check','primary'):tip('La personne qui a validé le texte peut consigner son envoi.')):
+      btn('approve','Valider sans envoyer','check','primary'));
+   }
+   if(k==='match')return form(k,tip('Vérifier le nom complet et le téléphone avec le client. Recherche exacte dans les fiches autorisées.')+
+    input('name','Nom complet','','text','minlength="3" maxlength="100" required')+input('phone','Téléphone avec indicatif international','','tel','maxlength="40" required')+save('Rechercher','search'))+'<div id="matches"></div>';
+   if(k==='client'){
+    const x=c.client;
+    return title(x.name,[x.phone,x.email].filter(Boolean).join(' · '))+title('Réservations','Les 50 plus récentes du carnet accessible')+
+     (x.visits.map(v=>row(title(date(v.starts_at),v.covers+' couverts · '+(v.label?'Table '+v.label:'Sans placement'))+badge(v.status==='cancelled'?'Annulée':v.presence_state==='arrived'?'Arrivée':v.presence_state==='departed'?'Terminée':v.status==='confirmed'?'Confirmée':'À vérifier',v.status==='cancelled'?'red':'grey'),'block')).join('')||'<small>Aucune réservation identifiée</small>')+
+     title('Dossiers et gestes associés')+x.previous.map(p=>row(title(number(p)+' · '+p.subject,date(p.created_at)+(p.gift?' · Gestes '+(p.gift/100).toFixed(2)+' €':''))+btn('item','Ouvrir','chevron-right','bare',p.id),'block')).join('')+
+     tip('Tickets Restomax et présence de l’équipe indisponibles sans liaison vérifiée.')+(c.status==='closed'?'':btn('unlink','Retirer le lien','unlink'));
+   }
+   if(k==='request'){
+    const r=c.request||{};
+    return form(k,row(input('day','Date',r.day,'date','required min="'+day(Date.now())+'"')+select('time','Arrivée',Object.fromEntries(window.stopflowServiceModel.arrivals.map(h=>[h,h])),r.time,'Choisir',true))+
+     input('covers','Couverts',r.covers,'number','min="1" max="300" required')+
+     input('name','Nom confirmé',r.name||c.client?.name,'text','maxlength="100"')+input('phone','Téléphone',r.phone||c.client?.phone,'tel','maxlength="40"')+area('note','Souhaits à transmettre au carnet',r.note,3,700)+tip('Enregistrer ici prépare une demande. La disponibilité et la confirmation se vérifient ensuite dans Réservations.')+save('Enregistrer la demande'));
+   }
+   if(k==='assign'||k==='task')return form(k,(k==='task'?input('body','Mesure à prendre','','text','maxlength="240" required'):select('theme','Thème',themes,c.theme)+checkBox('priority','Prioritaire',c.priority))+
+    select('responsible','Responsable',ownerMap(),c.responsible||user)+input('due','Échéance à Bruxelles',stamp(c.due),'datetime-local',k==='task'?'required':'')+save());
+   if(k==='wait')return form(k,input('due','Relancer à partir du',stamp(c.due),'datetime-local','required')+tip('La relance apparaîtra dans le tableau de bord. Aucun message automatique.')+save('En attente du client'));
+   if(['note','praise','gift','in','done'].includes(k))return form(k,(k==='gift'?input('amount','Montant déjà accordé (€)','','number','min="0.01" max="1000" step="0.01" required'):'')+
+    area('body',({note:'Observation interne',praise:'À valoriser en réunion',gift:'Motif du geste',in:'Résumé du retour du client',done:'Mesure prise et résultat'})[k],'',4,k==='done'?600:4000,'required')+
+    tip(k==='in'?'Une nouvelle information rouvre le suivi et impose de relire toute réponse en cours. Les résumés des demandes de réservation sont visibles par les personnes autorisées.':'Information réservée au suivi interne. Aucune opération de caisse.','orange')+save());
+   return '';
+  }
+  const templates={reservation:['Demande de table','Bonjour, merci pour votre demande. Pourriez-vous nous préciser la date, l’heure, le nombre de personnes et un numéro de téléphone ? Nous vérifierons les disponibilités avant de vous confirmer la réservation.'],
+   delay:['Attente prolongée','Bonjour, nous sommes désolés pour cette attente. Merci de nous l’avoir signalée. Nous ferons le point avec l’équipe sur le déroulement du service.'],
+   thanks:['Compliment','Bonjour, merci d’avoir pris le temps de nous écrire ! Nous transmettrons vos compliments à l’équipe. Au plaisir de vous revoir à L’Union.']};
+  let savedDirty=false;
+  function show(k){
+   popup=k;savedDirty=dirty;dirty=false;
+   const panel=one('#overlay'),wrap=one('#workspace');
+   wrap.inert=true;wrap.hidden=true;
+   const captions={filters:'Filtrer les dossiers',create:'Nouveau dossier',match:'Vérifier une identité',client:'Fiche client',channel:'Connexion à préparer',request:'Demande de table',assign:'Responsable et échéance',task:'Nouvelle tâche',done:'Terminer la tâche',preview:'Vérification finale',help:'Rédiger',gift:'Geste commercial',in:'Nouveau retour',wait:'Programmer la relance'};
+   panel.innerHTML=box(row(title(captions[k]||labels[k])+btn('back','Retour','arrow-left'))+popupBody(k));
+   panel.hidden=false;panel.scrollTop=0;feedback('');
+  }
+  function closePopup(){
+   dirty=savedDirty;popup='';one('#overlay').replaceChildren();one('#overlay').hidden=true;
+   one('#workspace').hidden=false;one('#workspace').inert=false;feedback('');
+  }
+  function draw(){
+   if(!valid())return;
+   popup='';dirty=false;const opts=pages();
+   const images={desk:'layout-dashboard',messages:'messages-square',reviews:'star',cases:'clipboard-list',stats:'chart-no-axes-combined',settings:'settings-2'};
+   const short={desk:'Vue',messages:'Messages',reviews:'Avis',cases:'Suivi',stats:'Stats',settings:'Réglages'};
+   const nav=Object.entries(opts).map(([k,t])=>`<button type="button" data-act="page" data-v="${k}" ${k===screen?'aria-current="page"':''}>${ico(images[k])}<span class="long">${t}</span><span class="short">${short[k]}</span></button>`).join('');
+   const heading=screen==='desk'?'Relation client':opts[screen];
+   const content=screen==='desk'?home():screen==='settings'?settings():screen==='stats'?'<div id="report" class="stack">'+stats()+'</div>':inbox();
+   base.innerHTML=`<div class="shell"><div role="status" id="flash" hidden></div><div id="workspace">
+    <header><div class="inside">${btn('exit','Accueil','arrow-left','bare')}<span class="logo">${logo}StopFlow</span><span class="place">L’Union · Nivelles</span><span class="spacer"></span>${badge('Mode manuel','grey')}${btn('refresh','Actualiser','refresh-cw','refresh')}<slot name="feedback"></slot></div></header>
+    <div class="heading inside">${selected?btn('list','Liste','arrow-left','back'):''}<h1>${E(heading)}</h1><span class="spacer"></span>${canCreate()&&!['settings','stats'].includes(screen)?btn('popup','Nouveau','plus','primary','create'):''}</div>
+    <nav class="inside" aria-label="Relation client">${nav}</nav>
+    <main class="inside">${allLoaded?'':tip('Affichage limité aux 10 000 dossiers les plus récents. Statistiques partielles.') }${content}</main></div>
+    <div id="overlay" hidden></div></div>`;
+   if(section==='team'&&screen==='settings'){
+    const all=one('[name="all"]');if(all)all.indeterminate=choice.rights.some(k=>k!=='access')&&!all.checked;
+   }
+   if(message){feedback(message);message=''}
+   if(one('.thread'))one('.thread').scrollTop=one('.thread').scrollHeight;
+  }
+  async function loadSettings(){
+   data=section==='connections'?null:await rpc(['cost','instructions'].includes(section)?'settings':section);
+   if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
+  }
+  async function go(k,f={}){
+   if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();
+   screen=k;selected=null;tab='conversation';filters=f;draw();
+  }
+  async function selectCase(id){
+   await detail(id);tab='conversation';
+   if(!['messages','reviews','cases'].includes(screen)||!filtered().some(c=>c.id===id)){screen='messages';filters={}}
+   draw();
+  }
+  async function mutate(k,p={}){
+   const data=await rpc(k,{id:selected?.id,rev:selected?.rev,...p});
+   message=({create:'Dossier ajouté.',approve:'Texte validé. Rien n’a été envoyé.',record:'Envoi effectué ailleurs, consigné dans le suivi.',request:'Demande enregistrée. Aucune table bloquée.',draft:'Brouillon enregistré.',close:'Dossier clôturé.'})[k]||'Modification enregistrée.';
+   dirty=false;
+   await load();await selectCase(data.id);
+  }
+  function report(){
+   const text=['L’Union · Relation client',date(Date.now()),one('#report').innerText].join('\n');
+   const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
+   a.href=url;a.download='StopFlow-bilan-'+day(Date.now())+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  }
+  async function action(act,v){
+   if(act==='back'){if(discard())closePopup();return}
+   if(act==='exit'){if(discard())stop();return}
+   if(act==='help')return show('help');
+   if(act==='template'){
+    const field=one('textarea[name="body"]');
+    if(field.value&&!confirm('Remplacer le texte en cours par ce modèle ?'))return;
+    field.value=templates[v][1]+'\n\nL’équipe de L’Union';closePopup();dirty=true;return;
+   }
+   if(act==='copy'){await navigator.clipboard.writeText(selected.draft);feedback('Texte copié. Aucun envoi.');return}
+   if(act==='link'){
+    const x=matches[Number(v)];
+    if(x&&confirm('As-tu vérifié le nom complet et le téléphone avec le client ?'))await mutate('link',{client:x.id,name:x.name,phone:x.phone,confirmed:true});return;
+   }
+   if(act==='export')return report();
+   if(dirty&&['submit','preview','approve','record'].includes(act)){feedback('Enregistre le brouillon modifié avant de le valider.',true);return}
+   if(act==='tab'){
+    tab=v;
+    one('.dialogue')?.classList.toggle('hideNarrow',v==='details');
+    one('.side')?.classList.toggle('hideNarrow',v!=='details');
+    one('#workspace').scrollTop=0;return;
+   }
+   if(!discard())return;
+   switch(act){
+    case 'page':if(v==='settings')section='connections';return go(v);
+    case 'list':selected=null;return draw();
+    case 'period':range=v;return draw();
+    case 'refresh':profile=await rpc('access');await load();if(selected)return selectCase(selected.id);return go(screen,filters);
+    case 'clear':return go(screen);
+    case 'filter':return go(v==='new'?'reviews':'messages',{state:v});
+    case 'item':return selectCase(v);
+    case 'popup':if(v==='create'&&!canCreate())return;return show(v);
+    case 'taskDone':choice=v;return show('done');
+    case 'channel':choice=v;return show('channel');
+    case 'settings':section=v;return go('settings');
+    case 'preview':return show('preview');
+    case 'submit':return mutate('submit');
+    case 'approve':return mutate('approve',{body:selected.draft});
+    case 'record':if(confirm('Confirmer que tu as déjà transmis cette réponse au client en dehors de StopFlow ?'))await mutate('record',{confirmed:true});return;
+    case 'unlink':if(confirm('Retirer le lien sans modifier la fiche du carnet ?'))await mutate(act);return;
+    case 'flag':if(confirm('Passer ce dossier en réclamation prioritaire et en limiter l’accès ?'))await mutate(act);return;
+    case 'reopen':return mutate('reopen');
+    case 'close':if(confirm('Les mesures et la réponse ont-elles été vérifiées ?'))await mutate('close');return;
+    case 'booking':{
+     const r=selected.request,ctx=window.stopflowReservations?.bookingContext?.();
+     if(!r||!allow('booking')||!window.stopflowServiceModel.arrivals.includes(r.time)||!ctx?.establishmentId||ctx.actor!==user||r.day<day(Date.now())){feedback('Vérifie la date et tes droits dans le carnet.',true);return}
+     if(!confirm('Préremplir une nouvelle réservation dans le carnet ? Vérifie les doublons et les disponibilités avant de la confirmer.'))return;
+     await current(user);stop();
+     await window.stopflowService.openFromHome({actor:user,est:ctx.establishmentId,day:r.day,period:r.time>='16:30'?'soir':'midi',target:'new',relation:r});return;
+    }
+   }
+  }
+  let matches=[];
+  async function submit(f){
+   const k=f.dataset.form,p=Object.fromEntries(new FormData(f).entries());
+   if(k==='filters')return go(screen,p);
+   if(k==='grant'||k==='config'){
+    if(k==='grant'){
+     const selectedRights=Object.keys(rights).filter(key=>p[key]==='on');
+     await rpc(k,{actor:choice.id,role:choice.role,rev:choice.rev,rights:selectedRights});
+    }else await rpc(k,{...data,...(section==='cost'?{cap_cents:Math.round(Number(p.cap)*100),warn:Number(p.warn)}:{instructions:p.instructions})});
+    message='Paramètres enregistrés.';return go('settings');
+   }
+   if(k==='create'){
+    if(!allow('complaints')&&(p.opinion==='negative'||p.rating&&Number(p.rating)<=2)){
+     feedback('Les retours négatifs sont confidentiels. Confie ce dossier à une personne autorisée.',true);return;
+    }
+    p.id=f.dataset.key;p.rating=p.channel==='direct'&&p.rating?Number(p.rating):null;
+    p.priority=!!p.priority;p.sensitive=!!p.sensitive;p.opinion=p.opinion||null;
+   }
+   if(k==='request'&&!window.stopflowServiceModel.arrivals.includes(p.time))throw Error('RC_INVALID');
+   if(k==='assign')p.priority=!!p.priority;
+   if('due' in p)p.due=brussels(p.due);
+   if(k==='done')p.task=choice;
+   if(k==='gift')p.amount=Math.round(100*Number(p.amount));
+   if(k==='match'){
+    matches=await rpc('match',{id:selected.id,rev:selected.rev,...p});
+    one('#matches').innerHTML=matches.length===1?box(title(matches[0].name,matches[0].phone)+btn('link','Confirmer le lien','user-round-check','primary','0')):tip(matches.length?'Plusieurs fiches possibles. Aucun lien créé.':'Aucune fiche exacte accessible. Vérifie le nom, l’indicatif et tes droits.');
+    return;
+   }
+   return mutate(k,k==='request'?{request:p}:p);
+  }
+  root.addEventListener('input',e=>{
+   const f=e.target.closest('form');if(!f)return;
+   dirty=true;if(f.dataset.form==='match'){matches=[];one('#matches').replaceChildren()}
+  });
+  root.addEventListener('change',e=>{
+   const el=e.target,f=el.form;
+   if(el.name==='person'){
+    if(!discard()){el.value=choice.id;return}
+    choice=data.find(x=>x.id===el.value);draw();return;
+   }
+   if(f?.dataset.form==='create'&&el.name==='channel'){
+    const field=f.elements.rating;field.disabled=el.value!=='direct';if(field.disabled)field.value='';
+   }
+   if(f?.dataset.form!=='grant')return;
+   const r=f.elements,fields=[...f.querySelectorAll('input')].filter(x=>!['access','all'].includes(x.name));
+   if(el.name==='access'){
+    fields.forEach(x=>{x.disabled=!el.checked;if(!el.checked)x.checked=false});
+    r.all.disabled=!el.checked;if(el.checked&&r.booking)r.booking.checked=true;
+   }
+   if(el.name==='all')fields.forEach(x=>x.checked=el.checked);
+   if(choice.role==='employe'&&r.reply&&r.booking){if(el.name==='reply'&&el.checked)r.booking.checked=true;if(!r.booking.checked)r.reply.checked=false}
+   r.all.checked=fields.every(x=>x.checked);r.all.indeterminate=!r.all.checked&&fields.some(x=>x.checked);
+  });
+  root.addEventListener('submit',e=>{e.preventDefault();void work(()=>submit(e.target))});
+  root.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;e.preventDefault();void work(()=>action(b.dataset.act,b.dataset.v))});
+  await work(async()=>{
+   subscription=supabaseClient.auth.onAuthStateChange?.((evt,s)=>{if(evt==='SIGNED_OUT'||s?.user?.id&&s.user.id!==user)stop()})?.data?.subscription;
+   profile=await rpc('access');await load();await go(initial);
+  });
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!active)check(true)});
+ window.stopflowRelation=Object.freeze({open,summary,decorate});
+})();

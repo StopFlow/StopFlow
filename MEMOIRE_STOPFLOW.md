@@ -20,6 +20,17 @@
 
 ## Parcours à préserver
 
+### Relation client · 26 décembre 2026
+
+**Premier usage.** Ouvrir la carte Relation client puis Nouveau pour enregistrer un résumé interne. Une lecture retire le repère « Non lu ». Le dossier reste à traiter jusqu’à une décision explicite. Le suivi conserve les responsables, priorités, relances, tâches et résultats, compliments et gestes déjà accordés. Aucun mouvement de caisse. Les statistiques concernent les dossiers saisis et les notes directes. Les délais vont de la création à la première réponse déclarée.
+
+**Accès.** La [migration du pilote](supabase/migrations/20261226102740_stopflow_relation_client.sql) crée sept tables privées protégées, la vue `pilot_relation_home` et le point d’entrée `pilot_relation`. Les administrateurs actifs y ont accès dès le départ. Les droits individuels se règlent dans Relation client → Paramètres → Droits. « Tout le module » respecte le plafond du profil. Le serveur contrôle les droits à chaque opération. Une réponse publique est validée par la direction. Le journal est réservé à la direction. Les réclamations et notes internes restent masquées aux employés. Les rattachements demandent un nom et un numéro concordants ainsi qu’une confirmation humaine et les droits du carnet. Ouvrir dans le carnet préremplit un formulaire sans le confirmer.
+
+**Mode manuel.** Aucun import, envoi ou traitement IA. Les modèles sont locaux. La validation rend le texte copiable et la personne qui l’a validé peut déclarer son envoi externe. Un nouveau retour exige une nouvelle lecture. Les liens ouvrent les services d’origine. Les connexions, consignes et seuils préparent une étape ultérieure. Le plafond de 5 USD et l’alerte à 75 % n’activent ni dépense ni notification. Les comptes, autorisations des fournisseurs, conditions de conservation, pièces jointes, tickets et présences restent à traiter séparément. Ne pas mettre de secret dans l’interface ou le dépôt.
+
+**Essais isolés.** Utiliser uniquement une instance jetable PostgreSQL 17 sur la boucle locale avec droits de création de rôles et de bases, le module Node `pg` et `STOPFLOW_RC_LOCAL_TEST=1`. Définir `PGPORT` et `PGUSER` pour cette instance. Lancer `node tests/relation-client-db.cjs` puis `node tests/relation-client-browser.cjs` avec Playwright, Chromium, WebKit et `STOPFLOW_AUTH_DIRECTORY` pointant sur une compilation de test avec le SDK local. Les scénarios interceptent le trafic. Vérifications sur quatre profils, conflit entre deux connexions et 111 contrôles d’affichage par moteur sur sept formats. Aucun test sur téléphone physique.
+
+
 ### Accueil et accès de l’équipe
 
 - Conserver les grandes cibles tactiles et la position dans les listes. Les quatre raccourcis se personnalisent par compte et appareil. Les droits restent contrôlés à l’ouverture. « Entretien & hygiène » est en travaux.

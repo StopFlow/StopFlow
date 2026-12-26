@@ -7,6 +7,7 @@
   const esc = text => String(text ?? '').replace(/[<>&"']/g, c =>
     ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;', "'":'&#39;'})[c]);
   const paths = {
+    relation:'M21 12a2 2 0 0 1-2 2H10l-6 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2zM9 18h7l4 3v-4M8 8h9',
     plan:'M4 3H20Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 4 3ZM3 12H21M12 3V21',
     new:'M12 4V20M4 12H20', home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
     modules:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
@@ -33,10 +34,10 @@
   const icon = (id, n=20) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]||paths.modules}"/></svg>`;
   const logo = '<svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40"><path fill="#184FDB" d="M37 5H14a10.5 10.5 0 0 0 0 21h7.5l4.8-7.5H14a3 3 0 0 1 0-6h18.2Z"/><path fill="#2087EC" d="M3 35h23a10.5 10.5 0 0 0 0-21h-7.5l-4.8 7.5H26a3 3 0 0 1 0 6H7.8Z"/></svg>';
   const modules = {
-    'zone:cuisine':['chef','blue'], 'zone:salle':['room','green'], 'zone:nettoyage':['star','grey'],
+    'relation':['relation','blue'],'zone:cuisine':['chef','blue'], 'zone:salle':['room','green'], 'zone:nettoyage':['star','grey'],
     'zone:reservations':['calendar','orange'], 'assistant-telephone':['phone','purple'], 'zone:general':['gear','slate']
   };
-  const quickIcons = {lunch:'book',reservations:'note',teo:'phone','salle-tasks':'tasks',temperatures:'temp',
+  const quickIcons = {relation:'relation',lunch:'book',reservations:'note',teo:'phone','salle-tasks':'tasks',temperatures:'temp',
     'receipt:cuisine':'box','receipt:salle':'box','inventory:cuisine':'modules','inventory:salle':'modules',idea:'message',suggestions:'book'};
   const spanIcon = (id,color) => `<span class="sf131-icon sf131-${color}">${icon(id)}</span>`;
   const actor = () => typeof session !== 'undefined' && session?.authMode==='supabase' && session.id || '';
@@ -96,6 +97,7 @@
   }
   function follow(s,v){
     const row=(id,ic,color,text)=>controls(id,spanIcon(ic,color)+`<span>${text}</span>`+icon('next',16));
+    const urgent=window.stopflowRelation?.summary()?.urgent;
     const todo=s.calls?.todo;
     const calls=typeof todo!=='number'||s.calls.partial&&!todo?'Vérifier le journal de Téo':
       todo?(s.calls.partial?'Au moins ':'')+num(todo,'appel','appels')+' de Téo à vérifier':'Aucun appel de Téo à traiter';
@@ -104,6 +106,7 @@
     return `<section class="sf131-follow sf131-panel"><header><h2>À suivre</h2>${controls('retry',icon('refresh',18),'aria-label="Actualiser le tableau de bord"')}</header>
       ${s.journal?row('teo','phone','purple',calls):''}
       ${row(v.pending?'pending':'plan','calendar','orange',v.pending?num(v.pending,'réservation','réservations')+' à placer':'Toutes les réservations sont placées')}
+      ${urgent?row('relation','relation','orange',num(urgent,'dossier prioritaire','dossiers prioritaires')):''}
       ${s.temp?row('temperatures','temp','blue',temp):''}</section>`;
   }
   function arrivals(v){
@@ -142,6 +145,7 @@
       const h=document.createElement('h2');h.className='sf131-modules';h.textContent='Modules';intro.prepend(h);
       intro.tabIndex=-1;
     }
+    window.stopflowRelation?.decorate(home);
     for(const card of home.querySelectorAll('.sf70-card-grid .sf70-action-card:not([data-sf131])')){
       const pair=modules[card.dataset.sf70Card];if(!pair)continue;
       card.dataset.sf131=pair[1];const pic=card.querySelector('.sf70-card-icon');
@@ -190,6 +194,7 @@
       dest?.scrollIntoView({block:'start'});dest?.focus({preventScroll:true});return;
     }
     if(go==='retry')return renew();
+    if(go==='relation')return window.stopflowRelation?.open();
     if(go==='teo')return window.stopflowTeo?.open();
     if(go==='temperatures'&&s.temp&&readings())return window.stopflow070TemperatureV3?.open();
     if(go==='midi'||go==='soir'){

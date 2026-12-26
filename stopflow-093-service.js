@@ -247,9 +247,11 @@
  if(broadcast)broadcast.onmessage=ev=>{if(planSync&&ev.data?.kind==='service-positions'){if(ev.data.day===S.day)planSync.wake();return}if(root()&&S.key&&!S.busy&&!layout?.active()&&!S.editor&&!root().querySelector?.('.sf123-pop[open]'))void refresh()};
  // A shortcut reuses the authenticated service, its closure checks and its form.
  // Never write, place a guest or discard an unresolved operation on navigation.
- async function openFromHome({actor,est,day,period,target,booking}){
+ async function openFromHome({actor,est,day,period,target,booking,relation}){
   const active=()=>context()?.actor===actor && context()?.establishmentId===est;
-  if(!active() || !actor || !est || dirty() || S.busy || day!==M.today() ||
+  const fromRequest=target==='new' && relation?.day===day && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+    day>=M.today() && M.period(day+'T'+relation.time)===period && Number.isInteger(relation.covers) && relation.covers>0 && relation.covers<=300;
+  if(!active() || !actor || !est || dirty() || S.busy || (!fromRequest && day!==M.today()) ||
      !['midi','soir'].includes(period) || !['new','plan','list','booking'].includes(target))return;
   const before=S.seq;
   await window.stopflowReservations.open();
@@ -276,6 +278,14 @@
      S.notice='Ce service vient de fermer. Choisissez un autre service.';render();return;
     }
     await action('new');
+    // Keep availability checks, placement and final confirmation in the existing editor.
+    if(fromRequest&&ready()&&S.form&&!S.form.id){
+     Object.assign(S.form,{name:String(relation.name||'').slice(0,100),phone:String(relation.phone||'').slice(0,40),
+      covers:String(relation.covers),arrival:M.arrivals.includes(relation.time)?relation.time:'',
+      note:String(relation.note||'').slice(0,700),dirty:true});
+     S.notice='Demande Relation client · vérifier les doublons, le service et les disponibilités avant confirmation.';
+     render();
+    }
     root()?.querySelector('#sf93BookingForm input[name=phone]')?.focus();
    }else if(target==='booking'){
     if(S.rows.some(b=>b.id===booking&&M.inService(b,period)))await action('select',booking);
