@@ -180,7 +180,13 @@ SOFTWARE.
     if(valid()&&!document.hidden&&epoch===visibilityEpoch){
      if(suspended){
       if(!resumed)return;
-      await resumeReader(epoch);
+      // Pendant l’attente, seuls ces mots sont visibles. Le lecteur reste masqué.
+      const notice=document.createElement('p');
+      if(suspended.view?.edit?.sending){
+       notice.setAttribute('role','status');notice.style.padding='24px';
+       notice.textContent='Vérification de l’envoi dans StopFlow…';modal.append(notice);
+      }
+      try{await resumeReader(epoch)}finally{notice.remove()}
       if(!valid()||document.hidden||epoch!==visibilityEpoch||suspended)return;
      }
      host.style.visibility='visible';
@@ -446,39 +452,44 @@ SOFTWARE.
    const position=one('#workspace')?.scrollTop||0;
    const cursor=field?[field.selectionStart,field.selectionEnd,field.scrollTop]:null;
    forgetFacebook();
-   if(d?.sending){
-    message='Envoi à vérifier sur Facebook. Actualise la liste avant toute nouvelle action.';return;
-   }
    if(!fbWorkspace()||!view.preview||view.pending||view.notice||!ref||popup||(busy&&!d))return;
-   if(Date.now()>=until){message='La lecture a expiré. Actualise Facebook.';return}
+   const expired={expired:true,sent:!!d?.sending};
+   if(Date.now()>=until){suspended=expired;return}
    // A previous review ticket and checkbox must never survive a tab switch.
    if(d?.ticket){
-    d.ticket='';d.warning='Ton texte est conservé. Relis-le à nouveau avant de publier.';
+    d.ticket='';if(!d.sending)d.warning='Ton texte est conservé. Relis-le à nouveau avant de publier.';
    }
    suspended={view:{...view},ref,until,position,cursor};
    suspendTimer=setTimeout(()=>{
-    if(suspended)suspended={expired:true};
+    if(suspended)suspended=expired;
    },until-Date.now());
   }
   async function resumeReader(epoch){
    const paused=suspended;
+   // Wait for the one request started by the explicit confirmation. Reading
+   // its status too early could mistake a pending write for an open item.
+   const pending=paused.view?.edit?.sending;
+   const receipt=pending?await pending:null;
+   const currentView=()=>valid()&&!document.hidden&&epoch===visibilityEpoch&&!!suspended;
+   if(!currentView())return;
    // StopFlow checks the existing reference against the current session, Page
    // and access rights. It does not read Facebook or extend the preview.
-   const check=!paused.expired&&Date.now()<paused.until?
+   const check=paused===suspended&&!paused.expired&&Date.now()<paused.until?
     await facebook('resume_view',{ref:paused.ref}):null;
-   if(!valid()||document.hidden||epoch!==visibilityEpoch||!suspended)return;
+   if(!currentView())return;
    const restore=paused===suspended&&check?.stage==='resumed'&&Date.now()<paused.until&&fbWorkspace();
    forgetFacebook();
    if(!restore){
-    feedback('La lecture a expiré ou l’accès a changé. Actualise Facebook pour rouvrir les retours.',true);return;
+    feedback(pending||paused.sent?'Impossible de vérifier l’envoi dans StopFlow. Ne renvoie rien avant d’avoir vérifié le fil sur Facebook.':
+     'La lecture a expiré ou l’accès a changé. Actualise Facebook pour rouvrir les retours.',true);return;
    }
    reading=paused.view;
    const d=reading.edit;
-   if(d&&!['open','refused'].includes(check.state)){
-    d.item.replyState=check.state;delete reading.edit;
-    message='Le statut de ce retour a changé. Vérifie-le avant de répondre.';
-   }
-   fbRedraw();
+   if(pending||d&&!['open','refused'].includes(check.state)){
+    // "open" alone is never proof that a submitted reply was rejected.
+    const result=check.state==='open'&&beforeSendError(receipt?.error)?receipt:{state:check.state};
+    showReplyResult(d,result);
+   }else fbRedraw();
    one('#workspace').scrollTop=paused.position;
    const field=one('[name="fbText"]');
    if(field&&paused.cursor){
@@ -720,6 +731,26 @@ SOFTWARE.
   function fbRedraw(){
    const d=reading?.edit;draw();dirty=!!d?.body;
   }
+  const beforeSendError=error=>['stale','changed','engagement','permissions','expired','slow','denied','provider','invalid','no_thread'].includes(error);
+  function showReplyResult(d,result){
+   d.ticket='';delete d.sending;
+   if(beforeSendError(result.error)){
+    if(result.error==='no_thread')d.item.canReply=false;
+    d.warning=fbError[result.error];return fbRedraw();
+   }
+   if(result.state==='refused'){
+    d.item.replyState='refused';d.warning='Facebook a refusé la réponse. Vérifie les droits de la Page avant de réessayer.';return fbRedraw();
+   }
+   const state=['published','manual','handled','sending'].includes(result.state)?result.state:'unknown';
+   d.item.replyState=state;delete reading.edit;
+   // Keep the queue moving, but show the result if it was the last open item.
+   if(reading.mode==='open'&&!fbRows(reading.preview,reading.group,'open').some(x=>
+    screen!=='desk'||!reading.lane||x.lane===reading.lane))reading.mode='all';
+   fbRedraw();
+   if(state==='published')feedback('Facebook a confirmé la publication de la réponse. Ce retour est dans « Traités ».');
+   else if(state==='manual'||state==='handled')feedback('Le classement de ce retour a changé. Vérifie le fil avant de répondre.',true);
+   else feedback('Envoi non confirmé. Ne renvoie rien. Vérifie le fil sur Facebook puis consulte « À vérifier ».',true);
+  }
   async function fbItem(act,v){
    if(!fbWorkspace()||!reading?.preview||reading.notice||document.hidden)return;
    const source=reading,validView=()=>valid()&&!document.hidden&&source===reading&&fbWorkspace();
@@ -776,23 +807,23 @@ SOFTWARE.
    if(!post)d.body=d.body.trim();
    if(!d.body||d.body.length>1200)return feedback('Écris une réponse de 1 à 1 200 caractères.',true);
    feedback(post?'Envoi en cours…':'Vérification de la réponse…');
-   d.sending=post;
-   const r=await facebook(post?'reply_publish':'reply_review',post?
+   const request=facebook(post?'reply_publish':'reply_review',post?
     {message:d.body,ticket:d.ticket,confirm:true}:{message:d.body,ref:d.item.ref});
+   if(post)d.sending=request;
+   const r=await request;
    if(!validView()||source.edit!==d)return;
-   d.sending=false;d.ticket='';
-   if(!post&&r.stage==='review'&&r.ticket){d.ticket=r.ticket;d.warning='';return fbRedraw()}
+   if(post){
+    if(['offline','busy_reply'].includes(r.error)){
+     // Lost receipt or concurrent action. Only read the internal status, once.
+     const check=await facebook('resume_view',{ref:d.item.ref});
+     if(!validView()||source.edit!==d)return;
+     if(check.stage==='resumed')return showReplyResult(d,{state:check.state});
+    }
+    return showReplyResult(d,r);
+   }
+   if(r.stage==='review'&&r.ticket){d.ticket=r.ticket;d.warning='';return fbRedraw()}
    if(r.error==='no_thread'){
     d.item.canReply=false;d.warning=fbError.no_thread;return fbRedraw();
-   }
-   if(post&&r.state==='published'){
-    d.item.replyState='published';delete source.edit;message='Facebook a confirmé la publication de ta réponse.';return draw();
-   }
-   if(post&&r.state==='refused'){
-    d.item.replyState='refused';d.warning='Facebook a refusé la réponse. Vérifie les droits de la Page avant de réessayer.';return fbRedraw();
-   }
-   if(post&&!['stale','changed','engagement','busy_reply','permissions','expired','slow','denied','provider','invalid'].includes(r.error)){
-    d.item.replyState='unknown';delete source.edit;draw();feedback('Envoi non confirmé. Vérifie la publication sur Facebook avant toute autre action.',true);return;
    }
    d.warning=fbError[r.error]||'Vérification interrompue. Actualise Facebook avant de réessayer.';fbRedraw();
   }

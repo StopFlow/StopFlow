@@ -67,7 +67,9 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   }
   if(action==='reply_publish'){
    assert(fb.writeGranted&&confirm&&ticket==='testOnly'&&message===fb.confirmed);
-   return {state:fb.statuses[fb.hit]='published'};
+   fb.statuses[fb.hit]='published';
+   if(fb.lostReceipt){delete fb.lostReceipt;return {error:'offline'}}
+   return {state:'published'};
   }
   if(action==='reply_done'||action==='reply_manual'||action==='reply_reopen'){
    return {state:fb.statuses[ref]=({reply_done:'handled',reply_manual:'manual',reply_reopen:'open'})[action]};
@@ -93,6 +95,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   assert.match(req.headers().authorization,/^Bearer /);
   if(fb.stage==='offline')return json(route,{error:'unavailable'},503);
   if(fb.gate&&req.postDataJSON().action==='preview')await fb.gate;
+  if(fb.publishGate&&req.postDataJSON().action==='reply_publish')await fb.publishGate;
   if(req.postDataJSON().action==='resume_view')assert.deepEqual(Object.keys(req.postDataJSON()).sort(),['action','ref']);
   return json(route,facebookStub(req.postDataJSON()));
  }
@@ -344,14 +347,15 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  delete fb.read;await tap('fb-read');await tap('popup','create');
  assert.equal(await field('kind').inputValue(),'review');assert.equal(await field('body').inputValue(),'');
  await tap('back');await tap('fb-read');
- const hideAndResume=async()=>{
+ const hideAndResume=async(afterReturn)=>{
   await page.evaluate(()=>{
    Object.defineProperty(document,'hidden',{value:true,configurable:true});
    document.dispatchEvent(new Event('visibilitychange'));
    const shadow=document.querySelector('#sfRelation').firstElementChild.shadowRoot;
-   if(shadow.querySelector('.fb-copy,.fb-return,.rc-feedback,[name="fbText"]'))throw Error('preview still in DOM');
+   if(shadow.querySelector('.fb-copy,.fb-return,.rc-feedback,[name="fbText"],[name="fbApprove"]'))throw Error('preview still in DOM');
    delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
   });
+  afterReturn?.();
   await page.waitForFunction(()=>document.querySelector('#sfRelation')?.firstElementChild?.style.visibility==='visible');
   await idle()
  };
@@ -498,7 +502,17 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(await field('fbText').inputValue(),body+' À bientôt.');
  await verify('resume-review');await tap('fb-item-review');assert.equal(await doAct('fb-item-publish').isDisabled(),true);
  await field('fbApprove').check();await verify('validate-desktop');await shot('validate-desktop');
- await tap('fb-item-publish');assert.equal(fb.actions.filter(x=>x==='reply_publish').length,1);
+ // Safari can hide the page between the click and the receipt. Hold only the
+ // simulated write so the resumed UI must wait for this same request.
+ const readsAtPublish=nReads();
+ fb.publishGate=new Promise(r=>{release=r});
+ const submitted=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='reply_publish');
+ await doAct('fb-item-publish').tap();await submitted;
+ await hideAndResume(()=>{release();delete fb.publishGate});
+ assert.equal(fb.actions.filter(x=>x==='reply_publish').length,1);
+ assert.equal(nReads(),readsAtPublish);
+ assert.match(await root.locator('#flash').innerText(),/Facebook a confirmé.*Traités/);
+ assert.equal(await doAct('fb-item-publish').count(),0);
  assert.match(await results.innerText(),/Réponse publiée/);
  assert.equal(await doAct('fb-item-write','c-1').count(),0);
  await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('done').innerText(),'1');
@@ -550,7 +564,11 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('fb-item-back');await tap('fb-read');await tap('fb-item-write','r-0');
  await tap('fb-item-ai');await field('fbText').fill('Réponse relue et modifiée.');await tap('fb-item-review');
  assert.equal(await doAct('fb-item-ai').count(),0);assert(await doAct('fb-item-publish').isDisabled());
+ // Lose the response after acceptance. Only an internal status read may follow.
+ const reviewReads=nReads();fb.lostReceipt=true;
  await verify('ai-review-approval');await field('fbApprove').check();await tap('fb-item-publish');
+ assert.equal(nReads(),reviewReads);assert.match(await root.locator('#flash').innerText(),/Facebook a confirmé.*Traités/);
+ assert.match(await results.innerText(),/Réponse publiée/);
  assert.equal(fb.confirmed,'Réponse relue et modifiée.');assert.equal(fb.statuses.r0,'published');
  assert.equal(fb.actions.filter(a=>a==='reply_publish').length,2);
  stage='Facebook incomplete and unavailable';
