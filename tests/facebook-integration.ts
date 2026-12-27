@@ -44,6 +44,9 @@ const jwt = (actor = 0, s = actor) =>
 let storyMode = "", storyPosts = 0;
 let writes = 0, commentNo = 666666;
 let mode = "ok", calls = 0, directCalls = 0, listCalls = 0;
+let directTasks: unknown = ["MODERATE"];
+let accountTasks: unknown;
+let accountId = pageId;
 const fetcher: typeof fetch = async (input, opts) => {
   const u = new URL(String(input)), h = new Headers(opts?.headers);
   if (u.origin === project) {
@@ -154,7 +157,7 @@ const fetcher: typeof fetch = async (input, opts) => {
     if (mode === "slow") return fail(4);
     if (["fallback", "noaccess", "empty"].includes(mode)) return fail(100);
     return Response.json({
-      tasks: mode === "grant" ? ["MODERATE"] : [],
+      tasks: mode === "grant" ? directTasks : [],
       name: mode === "renamed" ? "Bistro Démo du Marché" : "Bistro Démo",
       id: mode === "different" ? "222222222" : pageId,
       access_token: mode === "missing" ? undefined : "synthetic-page",
@@ -165,7 +168,8 @@ const fetcher: typeof fetch = async (input, opts) => {
     if (["empty", "renamed"].includes(mode)) return Response.json({ data: [] });
     const page = {
       name: mode === "wrong" ? "Autre" : "Bistro Démo",
-      id: mode === "noaccess" ? "222222222" : pageId,
+      id: mode === "noaccess" ? "222222222" : accountId,
+      ...(mode === "grant" ? { tasks: accountTasks } : {}),
       access_token: mode === "missing" ? undefined : "synthetic-page",
     };
     return Response.json({
@@ -502,6 +506,45 @@ try {
   mode = "grant";
   assert((await upgrade()).upgrade);
   await run("cancel");
+  // A task only authorizes the pinned Page. Keep the existing read-only
+  // link on rejection and until a separate, explicit confirmation.
+  for (
+    const tasks of [
+      ["PROFILE_PLUS_FULL_CONTROL", "MANAGE", "PROFILE_PLUS_MANAGE"],
+      ["PROFILE_PLUS_MODERATE_DELEGATE_COMMUNITY", "MODERATE_COMMUNITY"],
+      ["PROFILE_PLUS_MESSAGING", "PROFILE_PLUS_CREATE_CONTENT"],
+      ["NOT_MODERATE", "profile_plus_moderate", "PROFILE_PLUS_MODERATE "],
+      "PROFILE_PLUS_MODERATE",
+      [{ task: "PROFILE_PLUS_MODERATE" }],
+      undefined,
+    ]
+  ) {
+    directTasks = accountTasks = tasks;
+    assert.equal((await upgrade()).error, "moderate");
+    assert.equal((await run("status")).replies, false);
+  }
+  directTasks = undefined;
+  accountTasks = ["PROFILE_PLUS_MODERATE"];
+  accountId = "222222222";
+  assert.equal((await upgrade()).error, "moderate");
+  accountId = pageId;
+  const viaList = await upgrade();
+  assert.equal(viaList.stage, "confirm", viaList.error);
+  assert.equal(viaList.id, pageId);
+  assert.equal(viaList.upgrade, true);
+  await run("cancel");
+  accountTasks = undefined;
+  directTasks = ["PROFILE_PLUS_MESSAGING", "PROFILE_PLUS_MODERATE"];
+  const listsBeforeGrant = listCalls;
+  const viaPage = await upgrade();
+  assert.equal(viaPage.stage, "confirm", viaPage.error);
+  assert.equal(viaPage.id, pageId);
+  assert.equal(listCalls, listsBeforeGrant);
+  await run("cancel");
+  assert.equal(writes, 0);
+  console.log(
+    "PASS Tâches de modération, Page directe et liste, refus et annulation.",
+  );
   assert.equal((await run("status")).replies, false);
   assert.equal(
     (await sql.unsafe("select link_id from private.rc_fb_links"))[0].link_id,
@@ -662,7 +705,9 @@ try {
   assert.equal((await run("overview")).overview.ignored, 2);
   assert.deepEqual(await post(resume), { stage: "resumed", state: "handled" });
   assert.equal(calls, beforeActions);
-  console.log("PASS Retour dans l’onglet sans extraction, budget ni publication. Autre session refusée.");
+  console.log(
+    "PASS Retour dans l’onglet sans extraction, budget ni publication. Autre session refusée.",
+  );
   assert.equal(
     (await post({ action: "reply_reopen", ref: readComment })).state,
     "open",

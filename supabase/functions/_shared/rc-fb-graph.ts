@@ -159,8 +159,14 @@ async function pinnedPage(
   upgrade = false,
 ) {
   const fields = upgrade ? pageFields + ",tasks" : pageFields;
+  // Meta's Pages guide and /me/accounts examples use two names for the
+  // moderation task. Require an exact match on the selected Page.
   const eligible = (r: RecordData) =>
-    !upgrade || (Array.isArray(r.tasks) && r.tasks.includes("MODERATE"));
+    !upgrade ||
+    (Array.isArray(r.tasks) &&
+      r.tasks.some((task) =>
+        task === "MODERATE" || task === "PROFILE_PLUS_MODERATE"
+      ));
   if (!isPageId(id)) throw new FbError("page");
   let direct: RecordData | undefined;
   try {
