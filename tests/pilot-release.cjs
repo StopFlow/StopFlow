@@ -21,7 +21,7 @@ try {
   assert.equal(release.pilot_commit, env.STOPFLOW_PILOT_COMMIT);
   assert.equal(release.project_ref, 'mmrdpyhoawwoplbzqwag');
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
-  assert(index.includes('stopflow-122-feedback.js?v=20261226-rc1'));
+  assert(index.includes('stopflow-122-feedback.js?v=20261227-team1'));
   assert(release.source_assets['stopflow-122-feedback.js']);
   assert(index.includes('stopflow-133-relation.js?v=20261227-fb13'));
   assert(release.source_assets['stopflow-133-relation.js']);

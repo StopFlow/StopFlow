@@ -15,3 +15,21 @@ html body #sf93Service .sf94-toolbar{padding-right:76px}html body #sf93Service .
 .sf122-updates p{font-size:16px;line-height:1.45;margin:8px 0 0;color:#122f47}
 .sf122-dialog .sf122-response{margin-top:14px}
 .sf122-dialog [data-fb=classify]{width:100%}
+#suggestions .sf100-tabs{flex-wrap:wrap}
+#suggestions [hidden]{display:none!important}
+#suggestions .sf122-state[data-done=true]{background:#dff5e9;color:#116146;font-weight:700}
+#suggestions .sf122-open>strong:empty,.sf122-context:empty{display:none}
+#suggestions .sf122-filters label{min-width:min(100%,160px)}
+.sf122-updates p,.sf122-dialog [data-fb-content]>p{white-space:pre-wrap;overflow-wrap:anywhere}
+.sf122-updates b{display:block;color:#115385}
+.sf122-dialog [data-fb-info]{display:block;margin-top:8px;line-height:1.45}
+.sf122-dialog [data-fb-audience]{max-width:100%;font-size:16px;min-height:44px}
+@media (max-width:600px){
+ #suggestions .sf122-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px}
+ #suggestions .sf122-filters label,#suggestions .sf122-filters select{min-width:0;font-size:14px}
+ #suggestions .sf122-open time{grid-column:2/-1;align-self:center}
+ #suggestions .sf122-open>b{grid-column:1/3;align-self:center}
+ #suggestions .sf122-state{grid-column:3}
+ #suggestions .sf122-list-bar .btn{min-height:44px}
+}
+@media (max-width:380px){#suggestions .sf122-filters{grid-template-columns:1fr}}
