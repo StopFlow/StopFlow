@@ -36,7 +36,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    const done=states.filter(x=>x==='manual'||x==='published').length;
    return {reviews,comments,ignored,done,uncertain:0,open:reviews+comments-done-ignored,incomplete:true,checked_at:'2026-12-15T15:40Z'};
   };
-  if(action==='overview')return {stage:fb.stage,overview:overview()};
+  if(action==='overview')return {stage:fb.upgrade?'connected':fb.stage,replies:!!fb.writeGranted,overview:overview()};
   if(action==='resume_view'){
    assert(ref);
    return fb.resumeError?{error:'stale'}:{stage:'resumed',state:fb.statuses?.[ref]||'open'};
@@ -152,7 +152,11 @@ const rcApi=async(route,json,req,url,fb)=>{
 const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  page.setDefaultTimeout(5000);page.on('dialog',d=>d.accept());let stage='home',checks=0;
  const root=page.locator('#sfRelation'),doAct=(a,v)=>root.locator('[data-act="'+a+'"]'+(v!==undefined?'[data-v="'+v+'"]':'')).filter({visible:true}).first();
- const tap=async(a,v)=>{await doAct(a,v).tap();await idle()};
+ const tap=async(a,v)=>{
+  if((a==='facebook'||a==='fb-item-manual')&&!await doAct(a,v).count())await root.locator('.menuwrap summary:visible').first().tap();
+  if(a==='fb-item-ai'&&!await doAct(a).count())await root.locator('.fb-assist:not([open]) summary').tap();
+  await doAct(a,v).tap();await idle()
+ };
  const idle=async()=>{await page.waitForTimeout(140);await page.waitForFunction(()=>{const e=document.getElementById('sfRelation');return !e||e.firstElementChild.shadowRoot.querySelector('[aria-busy],.fb-loading')===null});};
  const field=n=>root.locator('[name="'+n+'"]').filter({visible:true}).first();
  const submit=async()=>{await root.locator('button[type="submit"]').filter({visible:true}).last().tap();await idle()};
@@ -161,17 +165,21 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  const verify=async(name)=>{
   let state=await root.evaluate((el)=>{
    const shadow=el.firstElementChild.shadowRoot;
-   const bad=Array.from(shadow.querySelectorAll('button,textarea,select,input,.card,.inside,.hero,.row,.bubble,.tag,.item,.thread,.hint,.stack,.tag,.side,.inbox,#workspace,#overlay')).filter(n=>n.getBoundingClientRect().width>0).filter(n=>{
+   const bad=Array.from(shadow.querySelectorAll('button,summary,textarea,select,input,.service,.surface,.bar,.editor,.reader,.card,.inside,.hero,.row,.bubble,.tag,.item,.thread,.hint,.stack,.tag,.side,.inbox,#workspace,#overlay')).filter(n=>n.getBoundingClientRect().width>0).filter(n=>{
    const d=n.getBoundingClientRect();return d.left< -2||d.right>innerWidth+2||n.scrollWidth>n.clientWidth+3||(n.tagName==='BUTTON'&&(d.height<43||d.width<42))
    }).map(n=>n.className+' '+n.textContent.slice(0,20)+' '+n.offsetWidth+' / '+n.scrollWidth);
    return {bad,txt:shadow.querySelector('#flash')?.className==='error'?shadow.querySelector('#flash').textContent:''}
   });
   if(state.bad.length||state.txt)failures.push([engine,name,(await page.viewportSize()).width,state.bad.slice(0,4),state.txt]);checks++;
  };
- const nav=(v)=>tap('page',v);
+ const nav=async v=>{
+  if(['summary','reviews','cases'].includes(v)){
+   await tap('page','messages');await tap('cases-view',v);
+  }else await tap('page',v);
+ };
  try{
  await view(1440,940);
- await page.locator('[data-sf70-card="relation"]').waitFor();await shot('home');await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.hero').waitFor();
+ await page.locator('[data-sf70-card="relation"]').waitFor();await shot('home');await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.rc-reception').waitFor();
  await shot('desk');await verify('desk');
  await nav('reviews');await root.locator('.item').filter({hasText:'Invité test'}).tap();await idle();
  await tap('help');await tap('template','delay');await submit();await tap('submit');await tap('preview');await tap('approve');
@@ -189,8 +197,9 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  for(let [w,h] of [[320,568],[375,667],[390,844],[844,390],[834,1112],[1180,820],[1440,900]]){
   await view(w,h);await nav('desk');await verify('desk');
   if(w===390)await shot('mobile');
-  if(w<=760)assert.equal(await root.locator('nav .short:visible').count(),6);
+  if(w<=760)assert.equal(await root.locator('nav .short:visible').count(),4);
   assert.equal(await root.locator('[slot=feedback]:visible').count(),1);
+  await nav('summary');await verify('summary');
   for(const s of ['reviews','messages']){
    await nav(s);await verify(s+'-list');let it=root.locator('.item').filter({hasText:s==='reviews'?'Invité test':'Camille'});await it.tap();await idle();
    await verify(s+'-detail');if(w===390&&s==='messages')await shot('camille');
@@ -198,7 +207,9 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   }
   await tap('popup','request');await verify('request');await tap('back');await tap('popup','create');await verify('create');await tap('back');
   await nav('stats');await verify('stats');assert.equal(await root.locator('.figures h2').first().textContent(),'5');if(w===1440)await shot('stats');await nav('settings');await verify('settings');
-  for(const sec of ['team','cost','instructions','journal','connections']){await tap('settings',sec);await verify(sec)}
+  await tap('preferences');await verify('cost');
+  for(const sec of ['team','instructions','journal']){await tap('settings',sec);await verify(sec)}
+  await nav('settings');await verify('connections');
  }
  stage='facebook';
  await view(320,690);
@@ -208,7 +219,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await root.locator('.fb-panel').innerText(),/indisponible/);
  fb.stage='ready';await tap('facebook','status');await tap('facebook','start');await verify('fb-waiting');
  assert.equal(await root.locator('.fb-open').getAttribute('rel'),'noopener noreferrer');
- const panel=root.locator('.fb-panel'),link=root.locator('.fb-open');
+ const panel=root.locator('.fb-panel,.service'),link=root.locator('.fb-open');
  const resume=async()=>{
   const req=page.waitForResponse(r=>r.url().endsWith('/stopflow-facebook')&&r.request().method()==='POST');
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
@@ -216,7 +227,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  };
  assert.match(await panel.innerText(),/10:10:57/);
  const href=await link.getAttribute('href');
- await tap('refresh');assert.equal(await link.getAttribute('href'),href);
+ await nav('settings');assert.equal(await link.getAttribute('href'),href);
  fb.early=true;await tap('facebook','finish');delete fb.early;
  assert.match(await panel.innerText(),/pas encore reçu/);
  assert.equal(await root.locator('#flash:visible').count(),0);
@@ -250,147 +261,92 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  delete fb.failure;await tap('facebook','start');await tap('facebook','finish');
  await verify('fb-confirm');await tap('facebook','confirm');await verify('fb-settings-connected');
  await view(1440,940);await shot('fb-settings-connected');await view(320,690);
- const results=root.locator('.fb-results');
- assert.equal(await root.locator('[data-act="facebook"][data-v="preview"]').count(),0);
- assert.equal(await results.count(),0);assert.equal(fb.actions.includes('preview'),false);
- const beforeRead=api.filter(k=>k==='create').length;
- await panel.locator('[data-v="reviews"]').tap();await idle();
- assert.equal(fb.actions.at(-1),'preview');
- await verify('fb-320');
- assert.match(await results.innerText(),/<img src=x> Avis fictif/);
- assert.equal(await results.locator('img').count(),0);
- assert.match(await results.innerText(),/Recommande · 1/);
- assert.doesNotMatch(await results.innerText(),/Menu|TestTest/);
- await view(390,844);await verify('fb-390');await shot('facebook');
- await tap('fb-group','comments');await verify('fb-comments-mobile');
- assert.equal(await root.locator('nav [aria-current="page"]').getAttribute('data-v'),'messages');
- assert.match(await results.innerText(),/Publication · Menu/);assert.doesNotMatch(await results.innerText(),/Avis fictif/);
- assert.equal(fb.actions.filter(x=>x==='preview').length,1);
- await tap('popup','create');
- assert.equal(await results.count(),0);assert.equal(await field('kind').inputValue(),'comment');
- assert.equal(await field('channel').inputValue(),'facebook');assert.equal(await field('body').inputValue(),'');
- assert.equal(await field('customer').inputValue(),'');assert.equal(await field('subject').inputValue(),'');
- assert.equal(await field('opinion').inputValue(),'');assert(await field('rating').isDisabled());
- await tap('back');await verify('fb-back');
- // Start in Messages with zero manual cases. A missing collection must not look like a zero.
- await view(1440,940);
- fb.noCases=true;await tap('refresh');
- assert.equal(await root.locator('.item').count(),0);
- assert.equal(await root.locator('.inbox').count(),0);
- await shot('fb-entry-messages');
- // Two entry points into one temporary view, without re-reading or persisting any text.
- fb.read={reviews:[
-  {at:'2026-12-19T13:10Z',opinion:'negative',body:'Le plat était bon, mais nous avons attendu longtemps avant de pouvoir commander.'},
-  {at:'2026-12-18T18:35Z',opinion:'positive',body:'Accueil chaleureux. Nous reviendrons pour la tarte al djote !'},
-  {at:'2026-12-16T12:15Z',opinion:'positive',body:'Le lunch du jour nous a beaucoup plu. Merci à toute l’équipe.'}
- ],comments:[{body:'Proposez-vous aussi le plat du jour le samedi ?',post:'Lunch de la semaine du 14 au 18 décembre',at:'2026-12-16T10:09Z'}],
- problems:[null,null],incomplete:false};
- const requests=fb.actions.length;
- await nav('messages');assert.equal(fb.actions.length,requests);await tap('fb-read');await verify('fb-no-cases');
- assert.equal(await root.locator('.item').count(),0);
- await verify('fb-reader-comments');await shot('fb-reader-comments');
- assert.match(await results.innerText(),/le samedi/);assert.doesNotMatch(await results.innerText(),/Accueil chaleureux/);
- await nav('reviews');await verify('fb-reader-reviews');await shot('fb-reader-reviews');
- assert.equal(await results.locator('.fb-return').count(),3);
- assert.match(await results.innerText(),/Recommande · 2/);assert.match(await results.innerText(),/Ne recommande pas · 1/);
- assert.doesNotMatch(await results.innerText(),/le samedi/);
- await view(390,844);await verify('fb-reader-phone');await shot('fb-reader-phone');
- await nav('messages');assert.match(await results.innerText(),/le samedi/);
- assert.equal(fb.actions.length,requests+1);
- await view(1440,940);await nav('cases');await verify('fb-cases');await shot('fb-cases');
- assert.equal(await results.count(),0);assert.equal(await doAct('fb-read').count(),0);
- assert.match(await root.locator('main').innerText(),/Aucun dossier de suivi/);
- assert.equal(fb.actions.length,requests+1);
- // Direct access, merged list, no setting or manual case required on reopening the module.
- await tap('exit');await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.hero').waitFor();
- assert.equal(fb.actions.length,requests+1);
- await tap('fb-open','all');await verify('fb-all-desktop');await shot('fb-all');
- assert.equal(fb.actions.at(-1),'preview');
- assert.equal(await results.locator('.fb-return').count(),4);
- assert.match(await results.locator('.fb-return').last().innerText(),/le samedi/);
- await view(320,690);await verify('fb-all-mobile');await shot('fb-all-mobile');
- const first=results.locator('.fb-return p').first();
- assert((await first.boundingBox()).y<525);
- assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>JSON.stringify(s).includes('Accueil chaleureux'))),[false,false]);
- await tap('refresh');assert.equal(await results.locator('.fb-return').count(),4);
- await nav('messages');assert.equal(await results.locator('.fb-return').count(),1);
- await nav('reviews');assert.equal(await results.locator('.fb-return').count(),3);
- await tap('fb-group','all');assert.equal(await results.locator('.fb-return').count(),4);
- assert.equal(fb.actions.filter(x=>x==='preview').length,3);
- await view(1440,940);await nav('settings');assert.match(await panel.innerText(),/Connecté/);
- assert.equal(await results.count(),0);
- assert.equal(fb.actions.filter(x=>x==='confirm').length,1);
- assert.equal(fb.actions.filter(x=>x==='disconnect').length,0);
- fb.read={comments:[{body:'Merci pour le menu',post:'Lunch de démonstration',at:'2026-07-14T22:15Z'}],
-   reviews:null,problems:['permissions',null],incomplete:true};
- await nav('messages');await tap('fb-read');await verify('fb-comments-desktop');await shot('fb-comments-desktop');
- assert.match(await results.innerText(),/15\/07\/2026 · 00:15/);
- assert.match(await panel.innerText(),/Lecture partielle/);assert.match(await panel.innerText(),/Avis indisponibles/);
- assert.doesNotMatch(await panel.innerText(),/Avis · 0/);
- await tap('fb-group','reviews');assert.doesNotMatch(await results.innerText(),/Aucun avis/);
- await tap('fb-close');assert.equal(await results.count(),0);
- assert.equal(await doAct('fb-read').innerText(),'Lire les avis');
- await verify('fb-reviews-empty');await shot('fb-empty');
- fb.read={reviews:[
-  {at:'2026-11-22T12:05Z',body:'Retour de démonstration',opinion:'positive'},
-  {at:'2026-11-23T09:00Z',body:'Service lent',opinion:'negative'},
-  {at:null,body:'Sans choix',opinion:null}
- ],comments:null,problems:[null,'permissions']};
- await nav('reviews');await tap('fb-read');await verify('fb-desktop');await shot('fb-desktop');
- assert.match(await panel.innerText(),/Commentaires indisponibles/);assert.doesNotMatch(await panel.innerText(),/Commentaires · 0/);
- assert.match(await results.locator('.fb-return').first().innerText(),/Service lent/);
- assert.match(await results.innerText(),/Sans choix · 1/);
- await view(834,1112);await verify('fb-tablet');await shot('fb-tablet');
- await tap('fb-group','comments');await verify('fb-missing');assert.doesNotMatch(await results.innerText(),/Aucun commentaire/);
- fb.read={reviews:[],comments:[]};await tap('fb-read');assert.match(await results.innerText(),/Aucun commentaire reçu/);
- await tap('fb-group','reviews');assert.match(await results.innerText(),/Aucun avis reçu/);
- delete fb.read;await tap('fb-read');await tap('popup','create');
- assert.equal(await field('kind').inputValue(),'review');assert.equal(await field('body').inputValue(),'');
- await tap('back');await tap('fb-read');
  const hideAndResume=async(afterReturn)=>{
   await page.evaluate(()=>{
    Object.defineProperty(document,'hidden',{value:true,configurable:true});
    document.dispatchEvent(new Event('visibilitychange'));
    const shadow=document.querySelector('#sfRelation').firstElementChild.shadowRoot;
-   if(shadow.querySelector('.fb-copy,.fb-return,.rc-feedback,[name="fbText"],[name="fbApprove"]'))throw Error('preview still in DOM');
+   if(shadow.querySelector('.fb-list,.reader,.full,[name="fbText"],[name="fbApprove"]'))throw Error('preview still in DOM');
    delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
   });
   afterReturn?.();
   await page.waitForFunction(()=>document.querySelector('#sfRelation')?.firstElementChild?.style.visibility==='visible');
   await idle()
  };
- const preSwitchCount=fb.actions.filter(a=>a==='preview').length;
- await hideAndResume();assert.equal(await results.count(),1);
- assert.equal(fb.actions.filter(a=>a==='preview').length,preSwitchCount);
- await verify('resume-list');
- let release;fb.gate=new Promise(r=>{release=r});
- const pending=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
- await doAct('fb-read').tap();await pending;
- await page.evaluate(()=>{
-  Object.defineProperty(document,'hidden',{value:true,configurable:true});
-  document.dispatchEvent(new Event('visibilitychange'));
-  delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
- });
- release();delete fb.gate;await idle();
- assert.equal(await results.count(),0);assert.equal(await root.locator('#flash:visible').count(),0);
- await tap('fb-read');await nav('cases');assert.equal(await results.count(),0);
- // A late response cannot reopen Facebook after leaving the tab.
- fb.gate=new Promise(r=>{release=r});
- const delayed=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
- await nav('messages');await doAct('fb-read').tap();await delayed;
- await doAct('page','reviews').tap();
- release();delete fb.gate;await idle();
- assert.match(await results.innerText(),/Avis fictif/);
- await nav('settings');assert.equal(await results.count(),0);
- fb.gate=new Promise(r=>{release=r});
- const leaving=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
- await nav('reviews');await doAct('fb-read').tap();await leaving;await nav('desk');
- release();delete fb.gate;await idle();
- assert.equal(await results.count(),0);assert.equal(await root.locator('.hero').count(),1);
- await nav('messages');await nav('settings');assert.equal(await results.count(),0);
- fb.slow=true;await nav('reviews');await doAct('fb-read').tap();
+
+ const results=root.locator('.mailbox'),lines=root.locator('.fb-list .line');
+ const nReads=()=>fb.actions.filter(a=>a==='preview').length;
+ const metric=k=>root.locator('.tabs [data-v="'+k+'"] .number');
+ const choose=async k=>{await tap('fb-select',k);assert.equal(await root.locator('.line.active').getAttribute('data-v'),k)};
+ const changeType=async k=>{await field('fbType').selectOption(k);await idle()};
+ const options=async()=>{if(!await field('fbStyle').count())await root.locator('.fb-assist summary').tap()};
+ const beforeRead=api.filter(k=>k==='create').length;
+ assert.equal(await panel.locator('button:visible').count(),2); // refresh + inbox count
+ assert.equal(await doAct('facebook','disconnect').count(),0);
+ assert.equal(await root.locator('.future[open]').count(),0);
+ await root.locator('.catalogHead').tap();
+ assert.equal(await root.locator('.other').count(),7);await verify('catalog');
+ await root.locator('.other summary').first().tap();await verify('catalog-info');
+ await tap('channel','google');await verify('catalog-modal');await tap('back');
+ await root.locator('.catalogHead').tap();
+ await nav('desk');await verify('fb-before-refresh');await nav('stats');await nav('settings');
+ assert.equal(nReads(),0);
+ await tap('fb-sync');assert.equal(nReads(),1);
+ assert.equal(await root.locator('nav [aria-current]').getAttribute('data-v'),'desk');
+ assert.equal(await lines.count(),2);assert.equal(await metric('open').innerText(),'2');
+ assert.match(await root.locator('.rc-heading .source').innerText(),/Aujourd’hui à [0-9]{2}:[0-9]{2}/);
+ assert.match(await results.innerText(),/<img src=x> Avis fictif/);
+ assert.equal(await results.locator('img').count(),0);
+ await verify('fb-320');await choose('c-0');await verify('fb-long');
+ assert.match(await results.innerText(),/Publication · Menu/);await tap('fb-list');
+ await view(390,844);await verify('fb-390');await shot('facebook');
+ await changeType('recommendations');assert.equal(await lines.count(),1);
+ await choose('r-0');assert.match(await results.innerText(),/Recommande/);
+ await tap('fb-list');await changeType('reviews');assert.equal(await lines.count(),0);
+ await changeType('all');await hideAndResume();assert.equal(nReads(),1);
+ await view(1440,940);
+ await nav('messages');assert.equal(await results.count(),0);
+ await tap('popup','create');
+ for(const k of ['body','customer','subject','opinion'])assert.equal(await field(k).inputValue(),'');
+ await tap('back');fb.noCases=true;await tap('refresh');await verify('fb-empty-folders');
+ await nav('reviews');await verify('fb-empty-reviews');assert.equal(nReads(),1);
+ await nav('desk');assert.equal(await lines.count(),0);
+ fb.read={comments:[{body:'Merci pour le menu',post:'Lunch de démonstration',at:'2026-07-14T22:15Z'}],
+  reviews:null,problems:['permissions',null],incomplete:true};
+ await tap('fb-sync');await verify('fb-no-reviews');
+ assert.match(await results.innerText(),/15\/07\/2026 · 00:15/);
+ assert.match(await root.locator('main').innerText(),/Lecture partielle/);assert.match(await root.locator('main').innerText(),/Avis indisponibles/);
+ assert.doesNotMatch(await root.locator('main').innerText(),/Avis · 0/);
+ fb.read={reviews:[
+  {at:'2026-11-22T12:05Z',body:'Retour de démonstration',opinion:'positive'},
+  {at:'2026-11-23T09:00Z',body:'Service lent',opinion:'negative'},
+  {at:null,body:'Sans choix',opinion:null},{rating:4,opinion:'positive',body:'Bel accueil'}
+ ],comments:null,problems:[null,'permissions']};
+ await tap('fb-sync');await verify('fb-no-comments');await shot('fb-desktop');
+ assert.match(await root.locator('main').innerText(),/Commentaires indisponibles/);assert.doesNotMatch(await root.locator('main').innerText(),/Commentaires · 0/);
+ assert.match(await lines.first().innerText(),/Service lent/);assert.equal(await lines.count(),4);
+ await changeType('reviews');assert.equal(await lines.count(),2);
+ assert.match(await lines.last().innerText(),/4 \/ 5/);
+ await changeType('all');delete fb.read;
+ // While a manual refresh is pending, leaving or hiding the tab must invalidate its results.
+ let release;
+ for(const leave of ['hidden','settings','exit']){
+  fb.gate=new Promise(r=>{release=r});
+  const pending=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
+  await doAct('fb-sync').tap();await pending;
+  if(leave==='hidden')await hideAndResume();
+  else if(leave==='settings')await nav('settings');
+  else await tap('exit');
+  release();delete fb.gate;await idle();
+  assert.equal(await results.locator('.line').count(),0);
+  if(leave==='exit'){
+   await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.rc-reception').waitFor();
+  }
+  await nav('desk');assert.equal(await lines.count(),0);
+ }
+ await tap('fb-sync');fb.slow=true;await doAct('fb-sync').tap();
  await root.locator('.fb-loading').filter({hasText:'secondes'}).waitFor();
- await results.waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
+ await lines.first().waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
  await nav('settings');
  assert.equal(api.filter(k=>k==='create').length,beforeRead);
  stage='Facebook overview';
@@ -399,60 +355,42 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   comments:[{at:'2026-12-15T11:00Z',postAt:'2026-12-06T09:00Z',ref:'c0',body:'Un message sur un ancien menu',post:'Premier menu'},
     {at:'2026-12-12T11:00Z',postAt:'2026-12-11T09:00Z',ref:'c1',body:'Merci pour votre accueil',post:'Menu plus récent'}],
     incomplete:true,problems:[null,null]};
- await tap('catalog','future');assert.equal(await panel.count(),0);assert.match(await root.locator('main').innerText(),/X \(Twitter\)/);
- await verify('catalog-future');await tap('catalog','active');assert.equal(await panel.count(),1);
- assert.equal(await root.locator('.rc-integration').count(),0);await verify('catalog-active');
- await tap('fb-sync');assert.match(await root.locator('#flash').innerText(),/3 à traiter/);
- const board=root.locator('.rc-columns');
- assert.equal(await board.locator('[data-lane]').count(),3);
- assert.equal(await board.locator('[data-source="facebook"]').count(),3);
- assert.equal(await board.locator('[data-lane="recommendations"] article').count(),1);
- assert.match(await board.locator('[data-lane="messages"] article').first().innerText(),/Menu plus récent/);
- const nReads=()=>fb.actions.filter(a=>a==='preview').length;
+
+ await tap('fb-sync');assert.equal(await lines.count(),3);
+ assert.equal(await results.locator('[data-lane="recommendations"]').count(),1);
+ assert.match(await lines.first().innerText(),/ancien menu/);
+ assert.match(await lines.last().innerText(),/Super !/);
+ assert.match(await root.locator('main').innerText(),/Lecture partielle/);
  const beforeDesk=nReads();await nav('desk');assert.equal(nReads(),beforeDesk);
- const desk=root.locator('.fb-desk'),metric=k=>desk.locator('[data-v="'+k+'"] strong');
- assert.equal(await metric('open').innerText(),'3');assert.match(await desk.innerText(),/Lecture partielle/);
+ assert.equal(await metric('open').innerText(),'3');
  await verify('queue-desk');await shot('queue-desk');
- await view(1366,920);await verify('board-wide');await shot('board-wide');await tap('fb-sync');
- assert.equal(nReads(),beforeDesk+1);assert.equal(await desk.count(),1);
- await view(320,690);await verify('queue-phone');await shot('queue-phone');
- assert((await root.locator('.rc-selector').isVisible()));await tap('fb-lane','recommendations');
- await tap('fb-item-write','r-0');await verify('board-editor');assert.match(await root.locator('.fb-context').innerText(),/Recommande/);await tap('fb-item-back');
- await tap('fb-lane','messages');assert(await board.locator('[data-lane="messages"]').isVisible());
- await tap('fb-item-ignore','c-0');assert.equal(await board.locator('article').count(),2);assert.equal(await metric('open').innerText(),'2');
- await field('fbMode').selectOption('handled');await tap('fb-item-reopen','c-0');
- await field('fbMode').selectOption('open');assert.equal(await board.locator('article').count(),3);
- await tap('fb-open','open');assert.equal(await results.locator('article').count(),3);
+ for(const [w,h] of [[320,690],[375,667],[390,844],[761,900],[844,390],[834,1112],[1180,820],[1366,920]]){
+  await view(w,h);await verify('queue');
+  await choose('c-1');await verify('queue-item');
+  if(w<=760)await tap('fb-list');
+ }
+ await shot('board-wide');await tap('fb-sync');assert.equal(nReads(),beforeDesk+1);
+ await view(320,690);await shot('queue-phone');
+ await choose('r-0');await tap('fb-item-write','r-0');await verify('board-editor');assert.match(await root.locator('.reader').innerText(),/Recommande/);await tap('fb-item-back');
+ await tap('fb-list');await choose('c-0');await tap('fb-item-ignore','c-0');
+ assert.equal(await lines.count(),2);assert.equal(await metric('open').innerText(),'2');
+ await tap('fb-mode','handled');await choose('c-0');await tap('fb-item-reopen','c-0');
+ await tap('fb-mode','open');assert.equal(await lines.count(),3);assert.equal(nReads(),beforeDesk+1);
+ await choose('r-0');await tap('fb-item-ignore','r-0');
+ await nav('settings');assert.match(await panel.innerText(),/2 à traiter/);
  assert.equal(nReads(),beforeDesk+1);
- assert.match(await results.locator('article').first().innerText(),/ancien menu/);
- await verify('queue-open');await tap('fb-item-ignore','r-0');
- assert.equal(await results.locator('article').count(),2);assert.equal(fb.statuses.r0,'handled');
- assert.doesNotMatch(await results.innerText(),/Recommande · 1/);
- assert.match(await panel.innerText(),/Avis · 0/);
- await verify('queue-filtered');
- await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('handled').innerText(),'1');
- // Un rechargement doit restituer les compteurs sans consulter Meta ni perdre le classement.
- const readsBeforeReload=nReads();
- await page.reload();await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);
- await page.locator('#sf70Home').waitFor({state:'visible',timeout:12000});
- await page.locator('[data-sf70-card="relation"]').scrollIntoViewIfNeeded();
- // Sur mobile, une carte ne s’ouvre pas dans les 220 ms suivant un défilement.
- await page.waitForTimeout(330);await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.hero').waitFor();
- assert.equal(nReads(),readsBeforeReload);
- assert.equal(await metric('handled').innerText(),'1');assert.equal(await metric('open').innerText(),'2');
- assert.equal(await results.count(),0);await verify('queue-reload');
- await tap('fb-open','handled');assert.equal(await results.locator('article').count(),1);
- await tap('fb-item-reopen');await tap('fb-reset');assert.equal(await results.locator('article').count(),3);
- await nav('messages');assert.match(await results.locator('article').first().innerText(),/Menu plus récent/);
+ await tap('fb-sync');assert.equal(await lines.count(),2);
+ await tap('fb-mode','handled');await choose('r-0');await tap('fb-item-reopen');
+ await tap('fb-mode','open');await choose('c-1');
  await tap('fb-item-write','c-1');await verify('compose-disabled');assert.equal(await doAct('fb-item-publish').count(),0);
- await field('fbStyle').selectOption('court');await tap('fb-item-ai');
+ await options();await field('fbStyle').selectOption('court');await tap('fb-item-ai');
  assert.equal(fb.style,'court');assert.equal(fb.nDraft,1);assert.match(await field('fbText').inputValue(),/notre lunch/);
  assert.equal(await doAct('fb-item-publish').count(),0);
  await verify('ai-readonly');await shot('ai-readonly');
  const beforeSwitch=[nReads(),fb.nDraft];
  const draftBefore=await field('fbText').inputValue();
  await hideAndResume();assert.equal(await field('fbText').inputValue(),draftBefore);
- assert.equal(await field('fbStyle').inputValue(),'court');assert.deepEqual([nReads(),fb.nDraft],beforeSwitch);
+ assert.equal(await root.locator('[name=fbStyle]').inputValue(),'court');assert.deepEqual([nReads(),fb.nDraft],beforeSwitch);
  assert.equal(await doAct('fb-item-publish').count(),0);
  await verify('resume-ia-readonly');
  await page.evaluate(()=>window.denyCopy=true);await tap('fb-enable');
@@ -474,14 +412,14 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await panel.innerText(),/lecture reste active/);await verify('pending-can-read');
  const preNav=nReads();
  await nav('messages');await nav('reviews');assert.equal(nReads(),preNav);
- await tap('fb-read');assert.equal(await results.locator('article').count(),1);await nav('settings');
- assert.equal(fb.stage,'waiting');await tap('fb-sync');assert.equal(await board.locator('article').count(),3);
+ await nav('desk');await verify('fb-waiting-authorization');await nav('settings');
+ assert.equal(fb.stage,'waiting');await tap('fb-sync');assert.equal(await lines.count(),3);
  await nav('settings');await tap('facebook','finish');
  assert.match(await panel.innerText(),/Activer les réponses/);await tap('facebook','confirm');
  assert.equal(fb.writeGranted,true);
- await nav('messages');await tap('fb-read');await tap('fb-item-write','c-1');await verify('compose-phone');await shot('compose-phone');
+ await tap('fb-sync');await choose('c-1');await tap('fb-item-write','c-1');await verify('compose-phone');await shot('compose-phone');
  const custom='Nous somme ravis de votre visite !';
- await tap('fb-item-proof');assert(!fb.proofs);
+ assert.equal(await doAct('fb-item-proof').count(),0);assert(!fb.proofs);
  await field('fbText').fill('Contact 0477 00 00 00');await tap('fb-item-proof');assert(!fb.proofs);
  await field('fbText').fill(custom);await tap('fb-item-proof');assert.equal(fb.proofs,1);
  assert.equal(await field('fbText').inputValue(),custom);assert.equal(await doAct('fb-item-review').count(),0);
@@ -516,11 +454,11 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await results.innerText(),/Réponse publiée/);
  assert.equal(await doAct('fb-item-write','c-1').count(),0);
  await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('done').innerText(),'1');
- await tap('fb-open','reviews');await tap('fb-item-write','r-0');
+ await tap('fb-mode','open');await choose('r-0');await tap('fb-item-write','r-0');
  assert.equal(await doAct('fb-item-review').count(),0);assert.equal(await doAct('fb-item-copy').count(),1);
  await tap('fb-item-back');await tap('fb-item-manual','r-0');await nav('desk');
  assert.equal(await metric('open').innerText(),'1');
- await tap('fb-open','comments');await tap('fb-item-write','c-0');await field('fbText').fill('Texte temporaire de test');
+ await choose('c-0');await tap('fb-item-write','c-0');await field('fbText').fill('Texte temporaire de test');
  const afterRestore=nReads();
  await field('fbText').evaluate(e=>e.setSelectionRange(3,8));
  await hideAndResume();assert.equal(await field('fbText').inputValue(),'Texte temporaire de test');
@@ -531,17 +469,17 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(nReads(),afterRestore);assert.match(await root.locator('#flash').innerText(),/accès a changé/);
  assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>/Merci pour votre visite|Texte temporaire de test|ancien menu/.test(JSON.stringify(s)))),[false,false]);
  stage='AI review';fb.story=true;
- await nav('desk');await tap('fb-open','reviews');await tap('fb-item-reopen','r-0');await tap('fb-item-write','r-0');
- assert.equal(await field('fbStyle').inputValue(),'direction');
+ await tap('fb-sync');await tap('fb-mode','done');await choose('r-0');await tap('fb-item-reopen','r-0');await tap('fb-mode','open');await choose('r-0');await tap('fb-item-write','r-0');
+ assert.equal(await root.locator('[name=fbStyle]').inputValue(),'direction');
  await field('fbText').fill('Brouillon à préserver');fb.aiFail=true;await tap('fb-item-ai');
  assert.match(await root.locator('.fb-editor').innerText(),/Plafond mensuel atteint/);assert.equal(await field('fbText').inputValue(),'Brouillon à préserver');
  fb.aiFail=false;await tap('fb-item-ai');assert.match(await field('fbText').inputValue(),/notre lunch/);
  await tap('fb-item-undo');assert.equal(await field('fbText').inputValue(),'Brouillon à préserver');
  await tap('fb-item-ai');assert.equal(fb.variant,1);assert.equal(fb.style,'direction');
  assert.match(await root.locator('.fb-editor').innerText(),/Proposition maison/);
- await field('fbStyle').selectOption('court');await tap('fb-item-ai');
+ await options();await field('fbStyle').selectOption('court');await tap('fb-item-ai');
  assert.match(await root.locator('.fb-editor').innerText(),/Brouillon IA/);
- await tap('fb-item-undo');assert.equal(await field('fbStyle').inputValue(),'direction');
+ await tap('fb-item-undo');assert.equal(await root.locator('[name=fbStyle]').inputValue(),'direction');
  assert.match(await root.locator('.fb-editor').innerText(),/Proposition maison/);
  await verify('restore-house');
  const aiBeforeLocal=fb.nDraft;
@@ -561,7 +499,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(await field('fbText').inputValue(),'Réponse relue et modifiée.');
  assert.equal(await doAct('fb-item-review').count(),0);assert.equal(await doAct('fb-item-copy').count(),1);
  assert.equal(fb.actions.filter(a=>a==='reply_publish').length,1);fb.noThread=false;
- await tap('fb-item-back');await tap('fb-read');await tap('fb-item-write','r-0');
+ await tap('fb-item-back');await tap('fb-sync');await choose('r-0');await tap('fb-item-write','r-0');
  await tap('fb-item-ai');await field('fbText').fill('Réponse relue et modifiée.');await tap('fb-item-review');
  assert.equal(await doAct('fb-item-ai').count(),0);assert(await doAct('fb-item-publish').isDisabled());
  // Lose the response after acceptance. Only an internal status read may follow.
@@ -571,47 +509,51 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await results.innerText(),/Réponse publiée/);
  assert.equal(fb.confirmed,'Réponse relue et modifiée.');assert.equal(fb.statuses.r0,'published');
  assert.equal(fb.actions.filter(a=>a==='reply_publish').length,2);
- stage='Facebook incomplete and unavailable';
- await view(320,690);
+
+ await nav('settings');await view(320,690);
  fb.read.reviews=[{ref:'r0',at:'2026-12-03T11:00Z',opinion:'negative',body:'Avis sans confirmation'},
  {ref:'r9',body:'Partie visible',truncated:true,canDraft:false}];
  fb.statuses.r0='unknown';
  const beforeUnavailable=fb.nDraft;
- await tap('fb-read');await verify('fb-uncertain-and-clipped');
+ await tap('fb-sync');await verify('fb-uncertain-and-clipped');
+ await tap('fb-mode','uncertain');await choose('r-0');
  assert.match(await results.innerText(),/Un deuxième envoi est bloqué/);
+ assert.equal(await doAct('fb-item-write').count(),0);
+ assert.equal(await doAct('fb-item-ignore').count(),0);
+ await tap('fb-list');await tap('fb-mode','open');await choose('r-1');
  assert.match(await results.innerText(),/Texte coupé/);
- assert.equal(await results.locator('a[href="https://www.facebook.invalid/111111111/reviews/"]').count(),2);
+ assert.equal(await results.locator('a[href="https://www.facebook.invalid/111111111/reviews/"]').count(),1);
  assert.equal(await doAct('fb-item-write').count(),0);
  assert.equal(await doAct('fb-item-ignore').count(),1);
- await nav('messages');
- fb.problem='offline';await tap('fb-read');
- assert.match(await results.innerText(),/sur un ancien menu/);assert.match(await panel.innerText(),/dernière lecture reste visible/);
+ await tap('fb-list');await view(1440,940);
+ fb.problem='offline';await tap('fb-sync');
+ assert.match(await results.innerText(),/sur un ancien menu/);assert.match(await root.locator('main').innerText(),/dernière lecture reste visible/);
  assert.equal(await doAct('fb-item-write').count(),0);assert.equal(await doAct('fb-item-ignore').count(),0);
  await verify('fb-temporary-outage');
- delete fb.problem;await tap('fb-read');
+ delete fb.problem;await tap('fb-sync');await choose('c-0');
  assert.equal(await doAct('fb-item-write').count(),1);
- assert.doesNotMatch(await panel.innerText(),/dernière lecture reste visible/);
+ assert.doesNotMatch(await root.locator('main').innerText(),/dernière lecture reste visible/);
  await verify('fb-recovered');
- fb.problem='expired';await tap('fb-read');assert.equal(await results.count(),0);
- assert.doesNotMatch(await root.innerText(),/sur un ancien menu/);
+ fb.problem='expired';await tap('fb-sync');assert.equal(await lines.count(),0);
+ assert.doesNotMatch(await root.locator('main').innerText(),/sur un ancien menu/);
  delete fb.problem;
  assert.equal(fb.nDraft,beforeUnavailable);assert.equal(fb.actions.filter(a=>a==='reply_publish').length,2);
- await view(1440,940);
  await nav('settings');assert.equal(api.filter(k=>k==='create').length,beforeRead);
  delete fb.statuses;delete fb.read;
  await tap('facebook','disconnect');assert.equal(fb.stage,'ready');
- await nav('reviews');await tap('fb-read');assert.match(await panel.innerText(),/Connecte la Page/);
- assert.equal(await results.count(),0);
- fb.stage='offline';await tap('fb-read');assert.match(await panel.innerText(),/indisponible/);
+ await nav('desk');assert.match(await results.innerText(),/Vérifie la connexion/);assert.equal(await lines.count(),0);
+ fb.stage='offline';await nav('settings');assert.match(await panel.innerText(),/indisponible/);
  fb.stage='ready';fb.noCases=false;
- const readCount=fb.actions.length;
- fb.restricted=true;await tap('refresh');assert.equal(await doAct('fb-read').count(),0);
- await nav('messages');assert.equal(await doAct('fb-read').count(),0);assert.equal(fb.actions.length,readCount);
- fb.restricted=false;await tap('refresh');await view(1440,940);await nav('settings');
+ await nav('messages');const readCount=fb.actions.length;
+ fb.restricted=true;await tap('refresh');assert.equal(await doAct('fb-sync').count(),0);
+ await nav('desk');assert.equal(await root.locator('.rc-reception').count(),0);
+ assert.equal(await doAct('page','settings').count(),0);assert.equal(await doAct('preferences').count(),0);
+ await nav('messages');assert.equal(await doAct('fb-sync').count(),0);assert.equal(fb.actions.length,readCount);
+ fb.restricted=false;await tap('refresh');await view(1440,940);await tap('preferences');
  stage='rights';await tap('settings','team');await field('person').selectOption(db.actors[2]);await field('access').check();await field('all').check();await submit();assert((await db.rpc('team')).find(e=>e.id===db.actors[2]).rights.includes('reply'));
  await tap('settings','instructions');await field('instructions').fill('Rester courtois.');await submit();assert.equal((await db.rpc('settings')).instructions,'Rester courtois.');
  await tap('settings','cost');await field('cap').fill('4');await submit();assert.equal((await db.rpc('settings')).cap_cents,400);
- stage='new';await nav('desk');await tap('popup','create');await field('customer').fill('Visiteur test');await field('subject').fill('Réservation à préparer');await field('body').fill('Exemple <b>réservation</b>');await submit();await root.locator('.bubble').waitFor();
+ stage='new';await nav('messages');await tap('popup','create');await field('customer').fill('Visiteur test');await field('subject').fill('Réservation à préparer');await field('body').fill('Exemple <b>réservation</b>');await submit();await root.locator('.bubble').waitFor();
  await tap('popup','request');await field('day').fill('2026-11-28');await field('time').selectOption('19:30');await field('covers').fill('6');await field('name').fill('Test Un');await submit();
  stage='carnet';await tap('booking');await page.locator('#sf93BookingForm').waitFor();
  assert.equal(await page.locator('#sf93BookingForm [name=name]').inputValue(),'Test Un');assert.equal(await page.locator('#sf93BookingForm [name=date]').inputValue(),'2026-11-28');assert.equal(await page.locator('#sf93BookingForm [name=covers]').inputValue(),'6');
