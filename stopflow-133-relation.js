@@ -338,6 +338,14 @@ SOFTWARE.
   }
   const returnUrl='https://mmrdpyhoawwoplbzqwag.supabase.co/functions/v1/stopflow-facebook-retour';
   const fbButton=(key,label,style='',icon='')=>btn('facebook',label,icon,style,key);
+  const fbChecks={
+   unlisted:'Facebook ne liste pas cette Page pour ton profil. Dans Meta Business Suite, vérifie la Page sélectionnée et les personnes qui y ont accès.',
+   unlisted_no_business:'La Page reste lisible mais elle manque dans la liste des Pages de ton profil. Vérifie ton accès à cette Page dans Meta Business Suite. Pour une Page liée à un portefeuille, Meta peut aussi exiger business_management. Cet accès étendu est à examiner avec la direction.',
+   no_tasks:'Facebook reconnaît la Page sans préciser tes droits. Dans Meta Business Suite, vérifie les accès de ton profil sur cette Page.',
+   no_moderation:'Facebook a fourni tes droits sur cette Page. La modération des commentaires manque. Dans Meta Business Suite, vérifie l’accès de ton profil à l’activité de la communauté.',
+   no_page_token:'Facebook n’a pas donné de nouvel accès à la Page pour les réponses. Vérifie que tu as sélectionné la Page affichée ici pendant l’autorisation. La connexion précédente reste en place.',
+   task_lookup:'Impossible de récupérer les droits de ton profil auprès de Facebook. La connexion précédente reste en place. Réessaie plus tard.'
+  };
   const fbError={
    page:'Le numéro de Page ne correspond pas à celui enregistré dans StopFlow. Association bloquée.',
    page_access:'Facebook a renvoyé d’autres Pages. Vérifie que la Page indiquée ci-dessus est autorisée pour StopFlow dans Meta.',
@@ -930,12 +938,14 @@ SOFTWARE.
     label='Connecté · Autorisation en cours';
     if(fbAllowed())controls=row(btn('fb-sync','Actualiser Facebook','refresh-cw','lite'))+controls;
    }
+   const check=x.error==='moderate'&&Object.hasOwn(fbChecks,x.check)?x.check:null;
+   const pagesLink=check&&check!=='task_lookup'?row('<a class="fb-open" href="https://business.facebook.com/settings/pages/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Vérifier mes accès à la Page '+ico('external-link')+'</a>'):'';
    return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
      badge(label,fbReadable(x)?'green':'grey'))+
      '<p>'+(x.upgrade?(fbReadable(x)?'La lecture reste active. Cette demande permet de répondre plus tard. Rien ne sera publié.':'Association à vérifier avant de répondre.'):
        x.replies?'La direction peut répondre aux avis et commentaires autorisés par Facebook après relecture et confirmation.':
        'Lecture seule · L’autorisation s’effectue une fois pour la Page. Aucune réponse ne part pendant cette étape.')+'</p>'+
-     (x.error?tip(fbError[x.error]||fbError.offline,'orange'):'')+
+     (x.error?tip(check?fbChecks[check]:fbError[x.error]||fbError.offline,'orange'):'')+pagesLink+
      (x.early?tip('StopFlow n’a pas encore reçu le retour de Facebook. Termine l’autorisation dans l’autre onglet.','orange'):'')+controls,'fb-panel');
   }
   async function fbAction(key){
@@ -947,7 +957,7 @@ SOFTWARE.
    feedback('Vérification en cours…');
    let answer=await facebook(key);
    if(answer.error && key!=='status' && !['offline','denied','origin'].includes(answer.error)){
-    const state=await facebook('status');answer={...state,error:answer.error};
+    const state=await facebook('status');answer={...state,error:answer.error,check:answer.check};
    }
    if(!valid())return;
    if(key==='finish'||key==='status')reconcileFacebook(answer,data);

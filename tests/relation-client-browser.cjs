@@ -48,6 +48,10 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    fb.upgrade=true;fb.expiresAt='2026-11-23T09:20:00.000Z';
    return {stage:fb.stage='waiting',upgrade:true,remainingMs:600000,expiresAt:fb.expiresAt};
   }
+  if(action==='finish'&&fb.upgrade&&fb.check){
+   fb.stage='connected';delete fb.upgrade;
+   return {error:'moderate',check:fb.check};
+  }
   if(action==='finish'&&fb.upgrade)return {...page,stage:fb.stage='confirm',upgrade:true,remainingMs:600000,expiresAt:fb.expiresAt};
   if(action==='confirm'&&fb.upgrade){
    assert.equal(id,page.id);fb.writeGranted=true;delete fb.upgrade;
@@ -451,6 +455,17 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await field('fbText').inputValue(),/notre lunch/);assert(!fb.actions.includes('enable_replies'));
  await page.evaluate(()=>window.denyCopy=false);await tap('fb-enable');assert.equal(fb.stage,'connected');assert(!fb.actions.includes('enable_replies'));
  assert.match(await page.evaluate(()=>window.syntheticCopy),/notre lunch/);
+ for(const [check,hint] of [['no_moderation','La modération'],['no_tasks','sans préciser'],['unlisted','ne liste pas'],['unlisted_no_business','business_management'],['task_lookup','Impossible de récupérer'],['no_page_token','nouvel accès']]){
+  fb.check=check;
+  await tap('facebook','enable_replies');await tap('facebook','finish');
+  assert.equal(fb.stage,'connected');assert(!fb.writeGranted);
+  assert((await panel.innerText()).includes(hint));
+  assert.equal(await panel.locator('[data-v="confirm"]').count(),0);
+  assert.equal(await panel.locator('[data-act="fb-sync"]').count(),1);
+  if(check!=='task_lookup')assert.equal(await panel.locator('a.fb-open').getAttribute('href'),'https://business.facebook.com/settings/pages/');
+  await verify('fb-access-'+check);
+ }
+ delete fb.check;
  await tap('facebook','enable_replies');assert.equal(fb.stage,'waiting');
  assert.match(await panel.innerText(),/lecture reste active/);await verify('pending-can-read');
  const preNav=nReads();

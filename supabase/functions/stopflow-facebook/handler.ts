@@ -16,6 +16,7 @@ import {
 import {
   FbError,
   loginUrl,
+  ModerationError,
   preview,
   resolvePage,
 } from "../_shared/rc-fb-graph.ts";
@@ -453,6 +454,11 @@ export async function handle(request: Request, dep: Dependencies) {
     return json(result);
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "invalid" }, 400);
+    if (e instanceof ModerationError) {
+      // Closed diagnostic codes only. No account, token or Meta response.
+      console.info("fb_moderation_check=" + e.check);
+      return json({ error: "moderate", check: e.check });
+    }
     if (e instanceof FbError) {
       return json({ error: e.message }, e.message === "denied" ? 403 : 200);
     }

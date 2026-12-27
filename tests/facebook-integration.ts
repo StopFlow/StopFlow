@@ -47,6 +47,9 @@ let mode = "ok", calls = 0, directCalls = 0, listCalls = 0;
 let directTasks: unknown = ["MODERATE"];
 let accountTasks: unknown;
 let accountId = pageId;
+let assignedCalls = 0, assignedFailure = 0, listFailure = 0;
+let assignments: Record<string, unknown>[] = [];
+let business = false, tokenInListOnly = false, hidePage = false;
 const fetcher: typeof fetch = async (input, opts) => {
   const u = new URL(String(input)), h = new Headers(opts?.headers);
   if (u.origin === project) {
@@ -127,6 +130,7 @@ const fetcher: typeof fetch = async (input, opts) => {
         "pages_show_list",
         "pages_read_engagement",
         "pages_read_user_content",
+        ...(business ? ["business_management"] : []),
         ...(["no_task", "grant"].includes(mode)
           ? ["pages_manage_engagement"]
           : []),
@@ -146,35 +150,51 @@ const fetcher: typeof fetch = async (input, opts) => {
     );
   if (u.pathname === "/v26.0/" + pageId) {
     directCalls++;
-    assert.equal(
-      u.searchParams.get("fields"),
-      ["no_task", "grant"].includes(mode)
-        ? "id,name,access_token,tasks"
-        : "id,name,access_token",
-    );
+    assert.equal(u.searchParams.get("fields"), "id,name,access_token");
     assert(!u.searchParams.has("limit"));
     if (mode === "expired") return fail(190);
     if (mode === "slow") return fail(4);
     if (["fallback", "noaccess", "empty"].includes(mode)) return fail(100);
     return Response.json({
-      tasks: mode === "grant" ? directTasks : [],
+      tasks: mode === "grant" && !tokenInListOnly ? directTasks : undefined,
       name: mode === "renamed" ? "Bistro Démo du Marché" : "Bistro Démo",
       id: mode === "different" ? "222222222" : pageId,
-      access_token: mode === "missing" ? undefined : "synthetic-page",
+      access_token: mode === "missing" || tokenInListOnly
+        ? undefined
+        : "synthetic-page",
     });
   }
   if (u.pathname.endsWith("/me/accounts")) {
     listCalls++;
-    if (["empty", "renamed"].includes(mode)) return Response.json({ data: [] });
+    if (mode === "grant") {
+      assert.equal(
+        u.searchParams.get("fields"),
+        tokenInListOnly ? "id,name,access_token,tasks" : "id,tasks",
+      );
+    }
+    if (listFailure) return fail(listFailure);
+    if (hidePage || ["empty", "renamed"].includes(mode)) {
+      return Response.json({ data: [] });
+    }
     const page = {
       name: mode === "wrong" ? "Autre" : "Bistro Démo",
       id: mode === "noaccess" ? "222222222" : accountId,
       ...(mode === "grant" ? { tasks: accountTasks } : {}),
-      access_token: mode === "missing" ? undefined : "synthetic-page",
+      access_token:
+        mode === "missing" || u.searchParams.get("fields") === "id,tasks"
+          ? undefined
+          : "synthetic-page",
     };
     return Response.json({
       data: mode === "ambiguous" ? [page, { ...page, id: "444444" }] : [page],
     });
+  }
+  if (u.pathname === "/v26.0/me/assigned_pages") {
+    assignedCalls++;
+    assert.equal(u.searchParams.get("fields"), "id,tasks");
+    assert.equal(u.searchParams.get("limit"), "100");
+    if (assignedFailure) return fail(assignedFailure);
+    return Response.json({ data: assignments });
   }
   if (mode === "expired") return fail(190);
   if (mode === "broken") throw Error("synthetic-offline");
@@ -533,6 +553,71 @@ try {
   assert.equal(viaList.id, pageId);
   assert.equal(viaList.upgrade, true);
   await run("cancel");
+  tokenInListOnly = true;
+  assert.equal((await upgrade()).stage, "confirm");
+  await run("cancel");
+  tokenInListOnly = false;
+  // The token may only be available by ID, while tasks are only on
+  // the current user's assigned Pages. Never accept permitted_tasks.
+  hidePage = true;
+  const reject = async (check: string) => {
+    assert.deepEqual(await upgrade(), { error: "moderate", check });
+    const state = await run("status");
+    assert.equal(state.stage, "connected");
+    assert.equal(state.replies, false);
+  };
+  await reject("unlisted_no_business");
+  business = true;
+  await reject("unlisted");
+  assignments = [{ id: "55555555", tasks: ["MODERATE"] }];
+  await reject("unlisted");
+  assignments = [{ id: pageId, permitted_tasks: ["MODERATE"] }];
+  await reject("no_tasks");
+  assignments = [{
+    id: pageId,
+    tasks: ["MANAGE", "PROFILE_PLUS_MODERATE_DELEGATE_COMMUNITY"],
+  }];
+  await reject("no_moderation");
+  assignments = [{ id: pageId, tasks: ["PROFILE_PLUS_MODERATE"] }];
+  const fromPortfolio = await upgrade();
+  assert.equal(fromPortfolio.stage, "confirm");
+  assert.equal(fromPortfolio.id, pageId);
+  assert.equal(fromPortfolio.upgrade, true);
+  await run("cancel");
+  assignments.push({ id: pageId, tasks: ["MODERATE"] });
+  assert.equal((await upgrade()).error, "page_ambiguous");
+  assignments.pop();
+  assignedFailure = 190;
+  assert.equal((await upgrade()).error, "expired");
+  assignedFailure = 4;
+  assert.equal((await upgrade()).error, "slow");
+  assignedFailure = 1;
+  await reject("task_lookup");
+  business = false;
+  for (assignedFailure of [100, 200]) await reject("unlisted_no_business");
+  assignedFailure = 0;
+  listFailure = 200;
+  await reject("task_lookup");
+  listFailure = 0;
+  tokenInListOnly = true;
+  await reject("no_page_token");
+  tokenInListOnly = false;
+  hidePage = false;
+  accountTasks = undefined;
+  assert.equal((await upgrade()).stage, "confirm");
+  await run("cancel");
+  const checksBeforeDenial = assignedCalls;
+  accountTasks = ["CREATE_CONTENT"];
+  await reject("no_moderation");
+  accountTasks = [];
+  await reject("no_tasks");
+  accountTasks = "MODERATE";
+  await reject("no_tasks");
+  assert.equal(assignedCalls, checksBeforeDenial);
+  assignments = [];
+  console.log(
+    "PASS Affectations, accès limité à la Page, diagnostics et refus explicites.",
+  );
   accountTasks = undefined;
   directTasks = ["PROFILE_PLUS_MESSAGING", "PROFILE_PLUS_MODERATE"];
   const listsBeforeGrant = listCalls;

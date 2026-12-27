@@ -10,6 +10,22 @@ const required = [
 type Fetch = typeof fetch;
 type RecordData = Record<string, unknown>;
 export class FbError extends Error {}
+class UnsupportedQuery extends FbError {}
+// Keep the original error for clients that are already open. Never send
+// provider payloads, user identifiers or task lists to the browser.
+export class ModerationError extends FbError {
+  constructor(
+    readonly check:
+      | "unlisted"
+      | "unlisted_no_business"
+      | "no_tasks"
+      | "no_moderation"
+      | "no_page_token"
+      | "task_lookup",
+  ) {
+    super("moderate");
+  }
+}
 const text = (value: unknown, max = 2400) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 const tokenOf = (value: unknown, error = "permissions") => {
@@ -77,6 +93,7 @@ async function send(
       if ([4, 17, 32, 613].includes(code) || response.status === 429) {
         throw new FbError("slow");
       }
+      if (code === 100) throw new UnsupportedQuery("provider");
       throw new FbError("provider");
     }
     return result;
@@ -111,7 +128,7 @@ async function get(
   limit?: number,
 ) {
   if (
-    !/^(?:me\/(?:accounts|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/
+    !/^(?:me\/(?:accounts|assigned_pages|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/
       .test(path)
   ) {
     throw new FbError("page");
@@ -149,6 +166,90 @@ function pageDetails(page: RecordData) {
   }
   return { id: page.id, name, token: tokenOf(page.access_token, "page_token") };
 }
+function checkTasks(page: RecordData) {
+  if (
+    !Array.isArray(page.tasks) || !page.tasks.length ||
+    !page.tasks.every((v) => typeof v === "string")
+  ) {
+    throw new ModerationError("no_tasks");
+  }
+  if (
+    !page.tasks.some((v) => v === "MODERATE" || v === "PROFILE_PLUS_MODERATE")
+  ) {
+    throw new ModerationError("no_moderation");
+  }
+}
+// The Page node supplies the token. Meta documents tasks on the edges
+// linking the current user to a Page, not as a regular Page field.
+async function checkModerator(
+  fetcher: Fetch,
+  secret: string,
+  user: string,
+  id: string,
+  direct: RecordData | undefined,
+  business: boolean,
+) {
+  if (direct?.access_token && direct.tasks !== undefined) {
+    checkTasks(direct);
+    return pageDetails(direct);
+  }
+  const fields = direct?.access_token ? "id,tasks" : pageFields + ",tasks";
+  let pages: RecordData[];
+  try {
+    pages = await read(fetcher, secret, user, "me/accounts", fields, 100);
+  } catch (e) {
+    if (
+      e instanceof FbError && ["permissions", "provider"].includes(e.message)
+    ) {
+      throw new ModerationError("task_lookup");
+    }
+    throw e;
+  }
+  const matches = pages.filter((p) => p.id === id);
+  if (matches.length > 1) throw new FbError("page_ambiguous");
+  const listed = matches[0];
+  const source = direct?.access_token ? direct : listed;
+  if (!source?.access_token) throw new ModerationError("no_page_token");
+  const details = pageDetails(source);
+  if (listed?.tasks !== undefined) {
+    checkTasks(listed);
+    return details;
+  }
+  // Only for a missing Page or omitted field. Use the same user and pinned
+  // ID. Never substitute permitted_tasks (assignable rights) or override
+  // an explicit task list, including an empty one.
+  let assigned: RecordData[];
+  try {
+    assigned = await read(
+      fetcher,
+      secret,
+      user,
+      "me/assigned_pages",
+      "id,tasks",
+      100,
+    );
+  } catch (e) {
+    if (
+      !(e instanceof FbError) ||
+      !["permissions", "provider"].includes(e.message)
+    ) throw e;
+    if (e.message === "provider" && !(e instanceof UnsupportedQuery)) {
+      throw new ModerationError("task_lookup");
+    }
+    // An ordinary login may not expose the business-scoped edge.
+    // In that case the diagnostic describes only the standard list.
+    assigned = [];
+  }
+  const same = assigned.filter((p) => p.id === id);
+  if (same.length > 1) throw new FbError("page_ambiguous");
+  if (!same.length) {
+    throw new ModerationError(
+      listed ? "no_tasks" : business ? "unlisted" : "unlisted_no_business",
+    );
+  }
+  checkTasks(same[0]);
+  return details;
+}
 // A configured ID is authoritative even when the Page is renamed or /me/accounts is empty.
 // The ID comes exclusively from the private configuration. No substitution by name is allowed.
 async function pinnedPage(
@@ -157,20 +258,12 @@ async function pinnedPage(
   user: string,
   id: string,
   upgrade = false,
+  business = false,
 ) {
-  const fields = upgrade ? pageFields + ",tasks" : pageFields;
-  // Meta's Pages guide and /me/accounts examples use two names for the
-  // moderation task. Require an exact match on the selected Page.
-  const eligible = (r: RecordData) =>
-    !upgrade ||
-    (Array.isArray(r.tasks) &&
-      r.tasks.some((task) =>
-        task === "MODERATE" || task === "PROFILE_PLUS_MODERATE"
-      ));
   if (!isPageId(id)) throw new FbError("page");
   let direct: RecordData | undefined;
   try {
-    direct = await get(fetcher, secret, user, id, fields);
+    direct = await get(fetcher, secret, user, id, pageFields);
   } catch (e) {
     if (
       !(e instanceof FbError) ||
@@ -178,12 +271,21 @@ async function pinnedPage(
     ) throw e;
   }
   if (direct && direct.id !== id) throw new FbError("page");
-  if (direct?.access_token && eligible(direct)) return pageDetails(direct);
+  if (upgrade) {
+    return await checkModerator(fetcher, secret, user, id, direct, business);
+  }
+  if (direct?.access_token) return pageDetails(direct);
   // Some accounts expose the Page token only on the list edge. Accept the identical ID only.
-  const pages = await read(fetcher, secret, user, "me/accounts", fields, 100);
+  const pages = await read(
+    fetcher,
+    secret,
+    user,
+    "me/accounts",
+    pageFields,
+    100,
+  );
   const listed = pages.find((p) => p.id === id);
-  if (listed && eligible(listed)) return pageDetails(listed);
-  if (upgrade) throw new FbError("moderate");
+  if (listed) return pageDetails(listed);
   if (direct) throw new FbError("page_token");
   throw new FbError(pages.length ? "page_access" : "pages_empty");
 }
@@ -225,7 +327,17 @@ export async function resolvePage(
       ))
   ) throw new FbError("engagement");
   if (cfg.pinned_page !== null) {
-    return await pinnedPage(fetcher, secret, user, cfg.pinned_page, upgrade);
+    const business = perms.some((p) =>
+      p.permission === "business_management" && p.status === "granted"
+    );
+    return await pinnedPage(
+      fetcher,
+      secret,
+      user,
+      cfg.pinned_page,
+      upgrade,
+      business,
+    );
   }
   const pages = await read(
     fetcher,
