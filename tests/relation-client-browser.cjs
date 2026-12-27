@@ -207,6 +207,18 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await root.locator('.rc-opening button').tap();await root.waitFor({state:'detached'});
  unblock();delete fb.holdAccess;await idle();
  assert(!fb.summaries);assert.equal(lists(),0);
+ // Reopening a detached shadow root must re-evaluate the mobile layout in WebKit.
+ stage='reopen-mobile';
+ await tile.focus();await page.keyboard.press('Enter');
+ await root.locator('.rc-reception').waitFor();await idle();
+ await page.keyboard.press('Escape');await root.waitFor({state:'detached'});
+ await view(360,740);await tile.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
+ await tile.tap();await root.locator('.rc-reception').waitFor();await idle();
+ await verify('reopen-mobile');
+ assert(await root.locator('nav').evaluate(n=>n.getBoundingClientRect().bottom>=innerHeight-10));
+ assert.equal(lists(),0);assert.deepEqual(fb.actions,[]);
+ await tap('exit');await view(1440,940);
+ await tile.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
  const waitSummary=()=>page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='overview');
  const delaySummary=async()=>{
   fb.holdSummary=new Promise(resolve=>{unblock=resolve});

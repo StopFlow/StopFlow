@@ -28,15 +28,7 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261227-rc18';
- // Anticiper uniquement la feuille de style, jamais les données ou les droits.
- function prepareStyle(){
-  if(document.getElementById('sfRelationStyle')||active)return;
-  const hint=document.createElement('link');
-  hint.id='sfRelationStyle';hint.rel='preload';hint.as='style';hint.href=relationStyle;
-  hint.addEventListener('error',()=>hint.remove(),{once:true});
-  document.head.append(hint);
- }
+ const relationStyle='stopflow-133-relation.css?v=20261227-rc19';
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
@@ -46,7 +38,6 @@
    el=document.createElement('button');el.type='button';el.className='sf70-action-card sf70-tone-blue';
    el.dataset.sf70Card='relation';
    el.innerHTML='<span class="sf70-card-icon"></span><span class="sf70-card-title">Relation client</span><span class="sf70-card-description"></span><span class="sf70-card-meta"><span></span><span class="sf70-card-arrow"></span></span>';
-   for(const event of ['pointerenter','focus'])el.addEventListener(event,prepareStyle,{once:true});
    el.onclick=()=>open();grid.append(el);
   }
   const sub=el.querySelector('.sf70-card-description'),t=Number(s.pending)>0?Number(s.pending)+' à traiter · Messages et avis':'Messages, avis et suivi';

@@ -23,7 +23,7 @@ try {
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
   assert(index.includes('stopflow-122-feedback.js?v=20261227-team1'));
   assert(release.source_assets['stopflow-122-feedback.js']);
-  const relationVersion='20261227-rc18';
+  const relationVersion='20261227-rc19';
   assert(index.includes('stopflow-133-relation.js?v='+relationVersion));
   const relation=fs.readFileSync(path.join(output,'stopflow-133-relation.js'),'utf8');
   assert(relation.includes('stopflow-133-relation.css?v='+relationVersion));
