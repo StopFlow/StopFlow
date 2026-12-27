@@ -5,13 +5,15 @@ const TARGET = 'https://mmrdpyhoawwoplbzqwag.supabase.co';
 const BRANCH = 'pilot/stopflow-v1-20261117';
 const ORIGIN = 'https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app';
 const {request,render,styles}=require('../lib/facebook-voice.cjs');
+const correct=require('../lib/facebook-proofread.cjs');
 const fail = (error,http=200) => ({http,data:{error}});
-function readDraft(response){
+function readDraft(response,proofread){
  if(response?.status!=='completed'||!Array.isArray(response.output))return null;
  const messages=response.output.filter(x=>x.type==='message'&&x.role==='assistant');
  if(messages.length!==1||!Array.isArray(messages[0].content)||messages[0].content.length!==1)return null;
  const bit=messages[0].content[0];
  if(bit.type!=='output_text'||typeof bit.text!=='string')return null;
+ if(proofread)return bit.text;
  const s=bit.text.trim().replace(/\s*\n*L[’']équipe de L[’']Union[.!]?\s*$/i,'').trim();
  if(s.length<8||s.length>950||/[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069<>@€\[\]]|https?:|www\.|\d{3}|rembours|geste commercial|offrons|gratuit|garantiss|offrirons/iu.test(s))return null;
  return s;
@@ -25,10 +27,12 @@ async function bounded(r,limit) {
 async function run(input,auth,origin,env,fetcher=fetch){
  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==BRANCH||env.STOPFLOW_SUPABASE_URL!==TARGET||origin!==ORIGIN||
     !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth||'')||auth.length>10000)return fail('denied',403);
- if(!input||!['consent,ref,requestId,style','consent,ref,requestId,style,variant'].includes(Object.keys(input).sort().join(','))||
+ const proofread=input?.operation==='proofread';
+ const keys=input&&Object.keys(input).sort().join(',');
+ if(!input||(proofread?(keys!=='consent,operation,ref,requestId,text'||!correct.eligible(input.text)):
+    (!['consent,ref,requestId,style','consent,ref,requestId,style,variant'].includes(keys)||!styles.has(input.style)))||
     (Object.hasOwn(input,'variant')&&![0,1,2].includes(input.variant))||input.consent!==true||
-    typeof input.ref!=='string'||!/^[A-Za-z0-9+/=]{40,1600}$/.test(input.ref)||!styles.has(input.style)||
-    typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))return fail('invalid',400);
+    typeof input.ref!=='string'||!/^[A-Za-z0-9+/=]{40,1600}$/.test(input.ref)||typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))return fail('invalid',400);
  if(!env.OPENAI_API_KEY||!env.STOPFLOW_AI_LEDGER_TOKEN||!env.STOPFLOW_SUPABASE_PUBLIC_KEY||env.STOPFLOW_FACEBOOK_AI==='disabled')return fail('ai_disabled');
  try{
   const permission=await fetcher(TARGET+'/functions/v1/stopflow-facebook',{
@@ -40,14 +44,15 @@ async function run(input,auth,origin,env,fetcher=fetch){
   const grant=await bounded(permission,4096);
   if(grant.stage!=='reserved')return fail(['ai_limit','ai_used','stale','denied','engagement'].includes(grant.error)?grant.error:'ai_disabled');
   const variant=input.variant??0;
-  const body=request(grant,input.style,variant);
+  const body=proofread?correct.request(input.text):request(grant,input.style,variant);
   const r=await fetcher('https://api.openai.com/v1/responses',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(28000),
     headers:{authorization:'Bearer '+env.OPENAI_API_KEY,'content-type':'application/json'},
     body:JSON.stringify(body),
   });
-  const text=readDraft(await bounded(r,50000));
-  const draft=text&&render(text,grant,input.style,variant);
+  const text=readDraft(await bounded(r,50000),proofread);
+  const draft=text&&(proofread?correct.proposal(input.text,text):render(text,grant,input.style,variant));
+  if(proofread&&!draft)return fail('correction_unsafe');
   if(!draft)return fail('ai_unavailable');
   return {http:200,data:{...draft,warning:grant.warning===true}};
  }catch{return fail('ai_unavailable')}

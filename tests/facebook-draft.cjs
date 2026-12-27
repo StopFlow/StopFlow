@@ -28,7 +28,7 @@ const fake=async(url,options)=>{
  if(mode==='timeout')throw Error('interrupted');
  if(mode==='error')return Response.json({error:'DO_NOT_SEND'},{status:429});
  return Response.json({status:mode==='truncated'?'incomplete':'completed',output:[{role:'assistant',type:'message',content:[
-   {type:'output_text',text:mode==='bad'?'Nous vous offrons un repas gratuit.':'Nous sommes désolés pour cet accueil.'}
+   {type:'output_text',text:mode==='boilerplate'?'Nous sommes désolés pour votre retour.':mode==='bad'?'Nous vous offrons un repas gratuit.':'Nous sommes désolés pour cet accueil.'}
  ]}]});
 };
 (async()=>{
@@ -49,6 +49,14 @@ const fake=async(url,options)=>{
   assert.equal(r.data.draft,(style==='posé'?'Bonjour,\n\n':'')+'Nous sommes désolés pour cet accueil.\n\nL’équipe de L’Union');
  }
 
+ mode='boilerplate';
+ const beforeHouse=writes;
+ const fallback=await ask({...job,style:'direction'});
+ assert.equal(fallback.data.source,'maison');
+ assert.equal(new Set([fallback.data.draft,...fallback.data.alternatives]).size,3);
+ assert.equal(writes,beforeHouse+1);
+ assert(!JSON.stringify(fallback.data).includes('DO_NOT_SEND'));
+ mode='';
  const context={tone:'déçu',tags:['accueil','vin chaud'],points:['accueil peu aimable','tasse chaude, chocolat froid','vin chaud peu apprécié']};
  const g={context,formal:true,sign:true,prior:'NOT_FOR_MODEL'};
  const ask0=voice.request(g,'direction',0),ask1=voice.request(g,'direction',1);

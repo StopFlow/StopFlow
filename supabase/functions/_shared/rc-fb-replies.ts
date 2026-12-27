@@ -48,6 +48,7 @@ const reviewKey = (page: string, story: string) =>
 const reviewDigest = (row: FeedItem) =>
   hash(JSON.stringify([row.story, row.at, row.body, row.opinion, row.rating]));
 export const replyActions = [
+  "resume_view",
   "draft_claim",
   "reply_manual",
   "reply_review",
@@ -96,10 +97,13 @@ export async function prepareWindow(
       "facebook-" + kind + ":" + page + ":" +
         (story ? "story:" + story : "fallback:" + fallback),
     );
-    const review = kind === "review" && !!story && !clipped;
+    // Never meter a draft from partial or absent input. Keep the opaque
+    // reference for triage even when drafting and direct replies are blocked.
+    const usable = !clipped && !!(row.body.trim() || row.opinion || row.rating);
+    const review = kind === "review" && !!story && usable;
     const value: Ref = {
       kind,
-      brief: brief(row),
+      brief: usable ? brief(row) : undefined,
       page,
       target: key,
       cid: t?.cid || (review ? story! : ""),
@@ -115,7 +119,11 @@ export async function prepareWindow(
     );
     return {
       key,
-      visible: { ...visible, brief: value.brief },
+      visible: {
+        ...visible,
+        ...(!usable ? { canDraft: false, truncated: !!clipped } : {}),
+        brief: value.brief,
+      },
       ref,
       canReply: value.can,
     };
@@ -197,7 +205,7 @@ export function validReplyInput(d: Record<string, unknown>) {
   if (d.action === "reply_publish") {
     return keys === "action,confirm,message,ticket" && d.confirm === true;
   }
-  return ["reply_done", "reply_manual", "reply_reopen"].includes(
+  return ["resume_view", "reply_done", "reply_manual", "reply_reopen"].includes(
     String(d.action),
   ) &&
     keys === "action,ref";
@@ -223,6 +231,16 @@ export async function replyAction(
     publish ? d.ticket : d.ref,
   );
   const target = t.target;
+  if (d.action === "resume_view") {
+    // The existing preview binds the actor, session, Page and link. A return to
+    // the tab never renews it, loads customer data or calls an external service.
+    const [row] = await sql`select r.state from private.rc_fb_links l
+      left join private.rc_fb_replies r on r.target=${target}
+      where l.actor=${who.actor} and l.link_id=${link.link_id}
+      and private.rc_rights(l.actor) @> array['connections','reviews']::text[]`;
+    if (!row || t.until <= Date.now()) throw new FbError("stale");
+    return { stage: "resumed", state: row.state || "open" };
+  }
   if (d.action === "draft_claim") {
     if (!t.brief) throw new FbError("stale");
     return reserve(

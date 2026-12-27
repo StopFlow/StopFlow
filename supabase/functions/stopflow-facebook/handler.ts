@@ -136,7 +136,7 @@ async function status(
 ) {
   const { actor, session } = who;
   const [link] =
-    await sql`select page_id, linked_at, replies from private.rc_fb_links where actor=${actor}`;
+    await sql`select page_id, linked_at, replies, link_id from private.rc_fb_links where actor=${actor}`;
   if (!secret) return { stage: "setup", linked: !!link };
   const [pending] =
     await sql`select stage,page_id,expires_at,upgrade_from,case when stage='confirm' then sealed end as sealed
@@ -154,7 +154,13 @@ async function status(
       : cfg.expected_name;
     return {
       stage: pending.stage,
-      ...(pending.upgrade_from ? { upgrade: true } : {}),
+      ...(pending.upgrade_from
+        ? {
+          upgrade: true,
+          linked: !!link && link.page_id === cfg.pinned_page &&
+            link.link_id === pending.upgrade_from,
+        }
+        : {}),
       page,
       id: pending.page_id,
       ...deadline(pending.expires_at),
@@ -339,7 +345,9 @@ async function execute(
     returning page_id,sealed,link_id,linked_at,replies,last_attempt`;
   if (!link) {
     const current = await status(sql, cfg, who, secret, dep.replyConfig);
-    if (current.stage !== "connected") return current;
+    if (current.stage !== "connected" && !("upgrade" in current && current.linked)) {
+      return current;
+    }
     throw new FbError("slow");
   }
   let token: string;

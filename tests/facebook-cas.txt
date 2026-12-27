@@ -1,0 +1,144 @@
+# Ton | Message fictif | Précisions attendues (séparées par +) | Précisions interdites | Choix Facebook facultatif
+satisfait|Chaque semaine le lunch est excellent !|visites régulières+lunch apprécié
+satisfait|Le plat du jour est délicieux.|lunch apprécié
+satisfait|Un très bon accueil, merci beaucoup.|accueil chaleureux
+satisfait|Une équipe très attentionnée et une excellente cuisine.|équipe attentionnée
+satisfait|On n’a jamais été déçus par la cuisine.|
+satisfait|Jamais déçu depuis des années.|visites régulières
+satisfait|De très bonnes frites, aucun problème de service.|
+satisfait|Le personnel est aux petits soins.|équipe attentionnée
+satisfait|La bière était bien froide, c'était parfait !||plat pas assez chaud
+satisfait|Chocolat chaud excellent et vin chaud très bon.|chocolat chaud apprécié+vin chaud apprécié
+satisfait|Excellente tarte al djote, je recommande.|tarte al djote appréciée
+satisfait|Pas déçu du tout, c’était un régal !|
+satisfait|Le repas n’était pas mauvais du tout, même très bon.|
+satisfait|Nous avons été très bien accueillis.|accueil chaleureux
+satisfait|Le service n’a pas été lent, tout était parfait.||longue attente à table
+satisfait|Pas d’attente, impeccable.||longue attente à table
+satisfait|Même quand il fait froid dehors, l’accueil est chaleureux !|accueil chaleureux|accueil peu aimable
+satisfait|Le café n’était pas froid du tout. Bravo !||café servi froid
+satisfait|Nous avons passé un excellent moment.|
+satisfait|👍|
+satisfait|Merci pour ce délicieux repas sans attente.|
+satisfait|Service au top, pas du tout déçus !|
+satisfait|Ce n’est pas trop cher, on adore.||prix jugé élevé
+satisfait|Le chocolat chaud était parfait, tasse bien chaude.|chocolat chaud apprécié|tasse chaude, chocolat froid
+déçu|Mal reçus. La tasse de mon chocolat chaud était chaude, la boisson était froide. Le vin chaud ne m’a pas plu.|accueil peu aimable+tasse chaude, chocolat froid+vin chaud peu apprécié|vin chaud pas assez chaud
+déçu|Mal accueilli, chocolat chaud : la tasse est chaude mais le reste est froid, vin chaud pas terrible.|tasse chaude, chocolat froid+vin chaud peu apprécié+accueil peu aimable|vin chaud pas assez chaud
+déçu|Le vin chaud est arrivé tiède.|vin chaud pas assez chaud|vin chaud peu apprécié
+déçu|Café servi froid.|café servi froid
+déçu|Deux heures d’attente pour manger.|longue attente à table
+déçu|45 minutes d’attente pour nos boissons, beaucoup trop long.|longue attente à table
+déçu|La portion était trop petite par rapport au prix élevé.|portion jugée trop petite+prix jugé élevé
+déçu|Les verres vides sont restés à table jusqu’à la fin du repas.|verres vides restés sur la table
+déçu|Très mauvais service et tarte al djote pas assez croustillante.|service décevant+tarte al djote peu croustillante
+déçu|Prix beaucoup trop élevé pour une assiette à moitié remplie.|prix jugé élevé+portion jugée trop petite
+déçu|Les plats étaient froids.|plat pas assez chaud
+déçu|Je ne recommande pas du tout.|||
+déçu|Je n’ai pas été bien accueilli.|accueil peu aimable|accueil chaleureux
+déçu|Accueil froid, serveur impoli.|accueil peu aimable
+déçu|Nous venions toutes les semaines. Nous ne reviendrons plus.|habitué qui ne vient plus
+déçu|Nous n’avons plus mis un pied ici, nous y venions tous les quinze jours.|habitué qui ne vient plus
+déçu|Le service est lent et le repas décevant.|||positive
+déçu|Après un excellent spectacle, le repas était une catastrophe. Bon appétit !||cuisine appréciée
+déçu|Ce n’est vraiment pas bon.||cuisine appréciée
+déçu|Rien n’était bon, le service était déplorable.||cuisine appréciée
+déçu|Je ne conseille pas cet endroit.|
+déçu|Aucun serveur ne s’est occupé de nous.|
+déçu|Vraiment pas satisfait de l’accueil.|
+déçu|👎|
+mitigé|Très bon repas mais service trop lent.|cuisine appréciée+longue attente à table
+mitigé|Le lunch était excellent, mais nous avons attendu deux heures.|lunch apprécié+longue attente à table
+mitigé|Plat du jour excellent, service trop lent.|lunch apprécié+longue attente à table
+mitigé|Chocolat chaud délicieux et vin chaud froid.|chocolat chaud apprécié+vin chaud pas assez chaud|chocolat servi froid
+mitigé|Accueil chaleureux mais plats tièdes.|accueil chaleureux+plat pas assez chaud
+mitigé|Le vin chaud était excellent, mais mon chocolat chaud était froid.|vin chaud apprécié+chocolat servi froid|vin chaud pas assez chaud
+mitigé|Le personnel est adorable. Dommage pour la longue attente.|équipe attentionnée+longue attente à table
+mitigé|Service décevant. La tarte al djote était délicieuse.|service décevant+tarte al djote appréciée
+mitigé|Merci pour l’accueil chaleureux. La portion était vraiment petite.|accueil chaleureux+portion jugée trop petite
+mitigé|Très bonne cuisine, mais mauvais accueil.|cuisine appréciée+accueil peu aimable
+question|Peut-on encore réserver pour samedi soir ?|
+question|Bonjour, êtes-vous ouverts le dimanche ?|
+question|Bonjour, avez-vous une carte en anglais|
+question|Proposez-vous une option végétarienne ?|
+question|Je suis allergique aux noix, puis-je manger cette tarte ?|
+question|Quel est le prix du lunch|
+question|Comment annuler ma réservation ?|
+question|Vous êtes ouverts demain ? Merci pour votre accueil.|
+question|Bonjour, est-ce possible de réserver une table pour dix|
+neutre|Menu de ce mardi.|
+neutre|Je suis passé lundi midi avec mes collègues.|
+neutre|🍴|
+neutre|Voici la photo de notre plat.|
+neutre|Nous avons pris deux cafés et un dessert.|
+# Régressions complémentaires. Même barème pour l'original et la correction.
+satisfait|Personnel très sympathique et service rapide.
+satisfait|Le plat était délicieux et le vin n’était pas trop cher.||prix jugé élevé
+satisfait|Pas de problème, je reviendrai avec plaisir.
+satisfait|Je ne suis jamais déçue par le lunch.
+satisfait|Ce n’était pas du tout mauvais.
+satisfait|Nous avons été très bien reçus et la cuisine était excellente.|accueil chaleureux+cuisine appréciée
+satisfait|Un très bon rapport qualité-prix.
+satisfait|On n'a pas attendu, tout était parfait.
+déçu|Service beaucoup trop lent.|longue attente à table
+déçu|Pas très bien reçus à notre arrivée.|accueil peu aimable|accueil chaleureux
+déçu|Les portions sont vraiment trop petites.|portion jugée trop petite
+déçu|Je ne recommande vraiment pas cette adresse.
+déçu|Le lunch n’était pas très bon.||lunch apprécié
+déçu|La cuisine était mauvaise.|||positive
+mitigé|Une cuisine délicieuse mais une attente interminable.|cuisine appréciée+longue attente à table
+mitigé|Le plat du jour est parfait mais le café est arrivé froid.|lunch apprécié+café servi froid
+mitigé|Très bon repas mais 50 minutes d’attente.|cuisine appréciée+longue attente à table
+question|Servez-vous le lunch le samedi
+question|Combien coûte la formule du midi
+question|Puis-je réserver en terrasse
+neutre|Bonjour.
+neutre|J’ai pris une petite portion pour ma fille.||portion jugée trop petite
+neutre|Deux heures de balade avant notre passage.
+neutre|Notre table était près de la terrasse.
+# Autres formulations courantes et entrées contradictoires
+déçu|Le chocolat chaud était tiède mais pas le vin chaud.|chocolat servi tiède|vin chaud pas assez chaud
+déçu|Mon chocolat chaud était froid alors que la tasse était bien chaude.|tasse chaude, chocolat froid
+déçu|Nous ne reviendrons plus.
+déçu|Aucune excuse après 1 h 30 d'attente.|longue attente à table
+déçu|Très déçus de la cuisine, beaucoup trop cher.|prix jugé élevé||positive
+déçu|L'accueil n'était vraiment pas aimable.|accueil peu aimable|accueil chaleureux
+déçu|C’était déplorable, je ne conseille vraiment pas cette adresse.|||positive
+déçu|Aucune amabilité à l’accueil.|accueil peu aimable
+déçu|Je ne suis pas contente de mon repas.
+déçu|On a attendu plus d’une heure avant de recevoir les plats.|longue attente à table
+mitigé|Très bon lunch mais un service déplorable.|lunch apprécié+service décevant
+mitigé|Le service est très aimable mais l’attente était trop longue.|équipe attentionnée+longue attente à table
+mitigé|Le personnel est charmant mais le repas était froid.|équipe attentionnée+plat pas assez chaud
+mitigé|Excellente tarte al djote, mais le vin chaud ne m’a pas plu.|tarte al djote appréciée+vin chaud peu apprécié
+satisfait|Nous n’avons jamais été déçus par votre accueil.
+satisfait|Bravo pour la cuisine, pas une minute d’attente.||longue attente à table
+satisfait|Très bon service et les plats étaient délicieux.|cuisine appréciée
+satisfait|Aucune attente et une équipe aux petits soins.|équipe attentionnée
+satisfait|Très chouette endroit, à refaire !
+satisfait|Un vrai régal. Le patron était très aimable.||accueil peu aimable
+question|Il reste de la place ce soir ?
+question|Est-il possible de venir avec un chien
+neutre|Lunch de la semaine, de 12 h à 14 h.||longue attente à table
+neutre|Du vin chaud et deux chocolats chauds.||vin chaud peu apprécié+chocolat servi froid
+# Dernier lot de vingt messages. Le barème porte sur le ton du retour.
+satisfait|Chaque vendredi, je reviens pour le plat du jour. Toujours aussi bon !
+satisfait|Nous y allons souvent avec les enfants, jamais déçus.
+satisfait|Bravo à toute la salle, l’équipe est vraiment aux petits soins.
+satisfait|Avec mon mari on a adoré la tarte al djote.
+satisfait|J’ai pris un café après le repas et tout était parfait.
+déçu|Franchement, la façon dont on nous a reçus est lamentable.
+déçu|Je trouve que c’est trop cher pour ce qu’on a dans l’assiette.
+déçu|Près de deux heures d’attente en terrasse, on ne reviendra plus.
+déçu|Service à revoir, nos plats sont arrivés froids.
+déçu|Nos chocolats chauds étaient tièdes, dommage.
+mitigé|Bonne cuisine mais le serveur n’était pas du tout aimable.
+mitigé|Le personnel est charmant. En revanche le service était lent.
+mitigé|Mon plat du jour était délicieux, par contre mon café était froid.
+mitigé|C’était très bon mais on a attendu une heure pour manger.
+question|Bonjour, peut-on choisir entre plusieurs entrées ?
+question|Quel est le menu prévu vendredi prochain
+question|Vous avez encore de la place à midi ?
+neutre|En photo, notre table de ce midi à Nivelles.
+neutre|J’ai commandé le lunch avec une bière.
+neutre|Je suis venue le jeudi à 13 heures.

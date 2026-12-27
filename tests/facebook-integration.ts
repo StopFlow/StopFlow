@@ -185,8 +185,14 @@ const fetcher: typeof fetch = async (input, opts) => {
             },
           }
           : {}),
-        review_text: storyMode === "edit" ? "Autre avis" : "Bien",
-        recommendation_type: "positive",
+        review_text: storyMode === "edit"
+          ? "Autre avis"
+          : storyMode === "blank" || storyMode === "ratingOnly"
+          ? ""
+          : storyMode === "clipped"
+          ? "a".repeat(2401)
+          : "Bien",
+        recommendation_type: storyMode === "blank" ? null : "positive",
         created_time: "2026-01-03T11:00Z",
         reviewer: { name: "synthetic-person" },
       }],
@@ -213,7 +219,13 @@ const fetcher: typeof fetch = async (input, opts) => {
           id: "555555_" + (mode === "absent" ? 123456 : commentNo),
           can_comment: mode !== "closed",
           is_hidden: mode === "hidden",
-          message: mode === "edit" ? "Bonsoir" : "Bonjour",
+          message: mode === "edit"
+            ? "Bonsoir"
+            : mode === "blank"
+            ? " "
+            : mode === "clipped"
+            ? "a".repeat(2401)
+            : "Bonjour",
           from: { name: "synthetic-person" },
           created_time: "2026-01-04T10:00Z",
         }],
@@ -431,9 +443,22 @@ try {
   dep.replyConfig = "current";
   const configLink = await run("enable_replies");
   assert.equal(new URL(configLink.url).searchParams.get("config_id"), "654321");
+  assert.equal((await run("overview")).overview, null);
+  const upgrading = await run("status");
+  assert.equal(upgrading.stage, "waiting");
+  assert.equal(upgrading.upgrade, true);
+  assert.equal(upgrading.linked, true);
+  assert(!("link_id" in upgrading));
+  await resetDelay();
+  const duringUpgrade = await run("preview");
+  assert.equal(duringUpgrade.stage, "connected");
+  assert.equal(duringUpgrade.replies, false);
+  assert.equal(duringUpgrade.preview.comments[0].body, "Bonjour");
+  assert.equal((await run("preview")).error, "slow");
+  assert.equal((await run("status")).stage, "waiting");
   await run("cancel");
   assert((await run("status")).offersReplies);
-  assert.equal((await run("overview")).overview, null);
+  await resetDelay();
   const post = async (
     d: Record<string, unknown>,
     auth = jwt(),
@@ -613,6 +638,12 @@ try {
   const readComment = readonly.preview.comments[0].ref,
     readReview = readonly.preview.reviews[0].ref;
   const beforeActions = calls;
+  const resume = { action: "resume_view", ref: readComment };
+  assert.deepEqual(await post(resume), { stage: "resumed", state: "open" });
+  assert.equal((await post(resume, jwt(0, 4))).error, "stale");
+  await post(resume, jwt(1), 403);
+  await post({ ...resume, message: "Fictif" }, jwt(), 400);
+  assert.equal(calls, beforeActions);
   assert.equal((await run("overview")).overview.open, 2);
   assert.equal(
     (await post({ action: "reply_review", ref: readComment, message: "Essai" }))
@@ -629,6 +660,9 @@ try {
   );
   assert.equal((await run("overview")).overview.open, 0);
   assert.equal((await run("overview")).overview.ignored, 2);
+  assert.deepEqual(await post(resume), { stage: "resumed", state: "handled" });
+  assert.equal(calls, beforeActions);
+  console.log("PASS Retour dans l’onglet sans extraction, budget ni publication. Autre session refusée.");
   assert.equal(
     (await post({ action: "reply_reopen", ref: readComment })).state,
     "open",
@@ -664,6 +698,36 @@ try {
     await resetDelay();
     return (await run("preview")).preview;
   };
+  const beforeBlocked = (await run("draft_budget")).cents;
+  for (const test of ["blank", "clipped"]) {
+    mode = test;
+    storyMode = test;
+    const input = await recent();
+    for (const entry of [input.comments[0], input.reviews[0]]) {
+      assert.equal(entry.canReply, false);
+      assert.equal(entry.canDraft, false);
+      assert.equal(entry.truncated, test === "clipped");
+      assert(!entry.brief);
+      assert.equal(
+        (await post(
+          { ...draftRequest, ref: entry.ref, requestId: crypto.randomUUID() },
+          jwt(),
+          200,
+          proof,
+        )).error,
+        "stale",
+      );
+    }
+  }
+  assert.equal((await run("draft_budget")).cents, beforeBlocked);
+  mode = "grant";
+  storyMode = "ratingOnly";
+  const ratingOnly = (await recent()).reviews[0];
+  assert(ratingOnly.canReply && ratingOnly.brief.tone === "satisfait");
+  storyMode = "";
+  console.log(
+    "PASS avis et commentaires vides ou tronqués sans crédit IA et recommandation seule conservée.",
+  );
   let feed = await recent();
   assert(feed.reviews[0].ref && !feed.reviews[0].canReply);
   assert.equal(

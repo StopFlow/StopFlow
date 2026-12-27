@@ -443,7 +443,10 @@ export async function preview(
     ? ratings.value.slice(0, 10).map((r) => rating(r, page))
     : null;
   let incomplete = false;
-  const comments: FeedItem[] | null = posts.status === "fulfilled"
+  // Select in the same order as the Messages view before applying its
+  // ceiling. A late reply on an old post must not crowd out newer posts.
+  const seen = new Set<string>();
+  const ordered: FeedItem[] | null = posts.status === "fulfilled"
     ? posts.value.slice(0, 5).flatMap((p) => {
       const connection = p.comments as RecordData | undefined;
       const list = connection?.data;
@@ -454,19 +457,34 @@ export async function preview(
       if ((connection?.paging as RecordData | undefined)?.next) {
         incomplete = true;
       }
-      return items(list).slice(0, 10).map((c) => {
+      const entries = items(list);
+      if (entries.length !== list.length || entries.length > 10) {
+        incomplete = true;
+      }
+      return entries.slice(0, 10).flatMap((c) => {
         const target = candidate(page, p, c);
+        if (target) {
+          if (seen.has(target.cid)) return [];
+          seen.add(target.cid);
+        }
         if (target && !rich) target.can = false;
         return {
           candidate: target,
+          clipped: typeof c.message === "string" &&
+            c.message.trim().length > 2400,
           body: text(c.message),
           at: date(c.created_time),
           post: text(p.message, 160),
           postAt: date(p.created_time),
         };
       });
-    }).sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, 20)
+    }).sort((a, b) =>
+      (b.postAt || b.at || "").localeCompare(a.postAt || a.at || "") ||
+      (b.at || "").localeCompare(a.at || "")
+    )
     : null;
+  if (ordered && ordered.length > 20) incomplete = true;
+  const comments = ordered?.slice(0, 20) ?? null;
   return { reviews, comments, incomplete, problems };
 }
 

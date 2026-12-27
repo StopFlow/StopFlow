@@ -6,9 +6,24 @@ const {fixture}=require('./pilot-service-shell-browser.cjs');
 const ROOT=path.resolve(process.env.STOPFLOW_AUTH_DIRECTORY||'.stopflow-dist');
 const OUT=path.resolve(process.env.STOPFLOW_RC_OUTPUT||'.rc-test');
 fs.mkdirSync(OUT,{recursive:true});
-const ORIGIN='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app',TARGET='https://mmrdpyhoawwoplbzqwag.supabase.co',ACTOR='99999999-1111-4111-8111-111111111111';
+// Route the application only to loopback. Use reserved names even on a missed route.
+// Adapt host constants only in the synthetic browser responses, never in the release.
+const ORIGIN='https://127.0.0.1:18443',TARGET='https://testtesttesttesttest.supabase.invalid',ACTOR='99999999-1111-4111-8111-111111111111';
 const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.json':'application/json'};
-async function scenario(engine,profile){const browser=await pw[engine].launch({headless:true,...(engine==='chromium'?{channel:'chromium',args:['--no-sandbox','--disable-dev-shm-usage']}:{})}),ctx=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true,serviceWorkers:'block',locale:'fr-BE',timezoneId:'Europe/Brussels'}),f=fixture(),errors=[],failed=[],unknown=new Set();f.setManager(true);
+function fixtureBytes(file){
+ const bytes=fs.readFileSync(file);
+ if(!/\.(?:js|html|json|css|webmanifest)$/.test(file))return bytes;
+ return Buffer.from(bytes.toString('utf8')
+  .replaceAll('https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app',ORIGIN)
+  .replaceAll('mmrdpyhoawwoplbzqwag','testtesttesttesttest')
+  .replaceAll('.supabase.co','.supabase.invalid')
+  .replaceAll('supabase\\.co$','supabase\\.invalid$')
+  .replaceAll('www.facebook.com','www.facebook.invalid'));
+}
+async function scenario(engine,profile){const browser=await pw[engine].launch({headless:true,proxy:{server:'http://127.0.0.1:9'},...(engine==='chromium'?{channel:'chromium',args:['--no-sandbox','--disable-dev-shm-usage']}:{})}),ctx=await browser.newContext({viewport:{width:1024,height:768},hasTouch:true,isMobile:true,serviceWorkers:'block',locale:'fr-BE',timezoneId:'Europe/Brussels'}),f=fixture(),errors=[],failed=[],unknown=new Set();f.setManager(true);
+ await ctx.addInitScript(()=>{
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{if(window.denyCopy)throw Error('refused');window.syntheticCopy=t}}});
+ });
  await ctx.addInitScript(()=>{const Real=Date,start=Real.now(),fixed=Real.parse('2026-11-23T09:00:00Z');globalThis.Date=class extends Real{constructor(...a){super(...(a.length?a:[fixed+Real.now()-start]));}static now(){return fixed+Real.now()-start;}};});const user={id:ACTOR,email:'fiction@example.invalid',aud:'authenticated',role:'authenticated',email_confirmed_at:'2026-11-23T08:00Z',user_metadata:{},app_metadata:{provider:'email'}};
  const token=()=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:ACTOR,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'SYNTHETIC_SIGNATURE'].join('.');
  const json=(r,b,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version,cache-control,pragma','access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'},body:JSON.stringify(b)});
@@ -22,6 +37,10 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    return {reviews,comments,ignored,done,uncertain:0,open:reviews+comments-done-ignored,incomplete:true,checked_at:'2026-12-15T15:40Z'};
   };
   if(action==='overview')return {stage:fb.stage,overview:overview()};
+  if(action==='resume_view'){
+   assert(ref);
+   return fb.resumeError?{error:'stale'}:{stage:'resumed',state:fb.statuses?.[ref]||'open'};
+  }
   if(action==='draft_budget')return {cents:fb.nDraft||0};
   fb.actions.push(action);
   const page={id:'111111111',page:'Page de démonstration',replies:!!fb.writeGranted,offersReplies:true};
@@ -34,6 +53,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    assert.equal(id,page.id);fb.writeGranted=true;delete fb.upgrade;
    return {...page,stage:fb.stage='connected',replies:true};
   }
+  if(action==='preview'&&fb.problem)return {error:fb.problem};
   if(action==='preview'&&fb.statuses){
    const format=x=>({...x,replyState:fb.statuses[x.ref]||'open',brief:{tone:'satisfait',tags:['lunch']},canReply:fb.writeGranted&&(x.ref.startsWith('c')||fb.story)});
    return {...page,stage:'connected',overview:overview(),preview:{...fb.read,reviews:fb.read.reviews.map(format),comments:fb.read.comments.map(format)}};
@@ -49,10 +69,10 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    return {state:fb.statuses[ref]=({reply_done:'handled',reply_manual:'manual',reply_reopen:'open'})[action]};
   }
   const timing=()=>({expiresAt:fb.expiresAt,remainingMs:fb.remainingMs??600000});
-  if(action==='status')return {stage:fb.stage,...(['waiting','returned','checking','confirm'].includes(fb.stage)?timing():{}),...(['connected','confirm'].includes(fb.stage)?page:{})};
+  if(action==='status')return {stage:fb.stage,...(fb.upgrade?{upgrade:true,linked:true}:{}),...(['waiting','returned','checking','confirm'].includes(fb.stage)?timing():{}),...(['connected','confirm'].includes(fb.stage)?page:{})};
   if(action==='start'){
    fb.expiresAt='2026-11-23T09:10:57.000Z';
-   return {stage:fb.stage='waiting',...timing(),url:'https://www.facebook.com/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
+   return {stage:fb.stage='waiting',...timing(),url:'https://www.facebook.invalid/v26.0/dialog/oauth?response_type=code&redirect_uri='+encodeURIComponent(TARGET+'/functions/v1/stopflow-facebook-retour')};
   }
   if(action==='finish'&&fb.early)return {stage:'waiting',...timing()};
   if(action==='finish'&&fb.failure){fb.stage='ready';return {error:fb.failure}}
@@ -60,7 +80,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   if(action==='confirm'){assert.equal(id,page.id);return {stage:fb.stage='connected',...page}}
   if(action==='preview'&&fb.stage!=='connected')return {stage:fb.stage};
   if(action==='preview'&&fb.slow){delete fb.slow;return {error:'slow'}}
-  if(action==='preview')return {stage:fb.stage,...page,preview:fb.read||{reviews:[{at:'2026-11-23T09:00Z',opinion:'positive',body:'<img src=x> Avis fictif'}],comments:[{at:'2026-11-23T10:00Z',post:'Menu',body:'Test'.repeat(160)}]}};
+  if(action==='preview')return {stage:fb.stage,...page,preview:fb.read||{reviews:[{ref:'earlier',at:'2026-11-23T09:00Z',opinion:'positive',body:'<img src=x> Avis fictif'}],comments:[{at:'2026-11-23T10:00Z',post:'Menu',body:'Test'.repeat(160)}]}};
   if(['disconnect','cancel'].includes(action))return {stage:fb.stage='ready'};
   throw Error('Action Facebook inattendue');
  };
@@ -69,18 +89,26 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   assert.match(req.headers().authorization,/^Bearer /);
   if(fb.stage==='offline')return json(route,{error:'unavailable'},503);
   if(fb.gate&&req.postDataJSON().action==='preview')await fb.gate;
+  if(req.postDataJSON().action==='resume_view')assert.deepEqual(Object.keys(req.postDataJSON()).sort(),['action','ref']);
   return json(route,facebookStub(req.postDataJSON()));
  }
  if(u.origin===TARGET && req.method()!=='OPTIONS' && u.pathname.includes('pilot_relation'))return rcApi(route,json,req,u,fb);
  if(u.origin===ORIGIN&&u.pathname==='/api/facebook-draft'){
   assert.equal(req.method(),'POST');assert.match(req.headers().authorization,/^Bearer /);
-  const a=req.postDataJSON();assert.deepEqual(Object.keys(a).sort(),['consent','ref','requestId','style','variant']);
+  const a=req.postDataJSON();
+  if(a.operation==='proofread'){
+   assert.deepEqual(Object.keys(a).sort(),['consent','operation','ref','requestId','text']);
+   assert(a.consent&&a.requestId&&a.ref==='c1'&&a.text==='Nous somme ravis de votre visite !');
+   fb.proofs=(fb.proofs||0)+1;
+   return json(route,{draft:'Nous sommes ravis de votre visite !',source:'correction'});
+  }
+  assert.deepEqual(Object.keys(a).sort(),['consent','ref','requestId','style','variant']);
   assert(a.consent&&a.requestId&&['c1','r0'].includes(a.ref));fb.nDraft=(fb.nDraft||0)+1;fb.style=a.style;fb.variant=a.variant;assert([0,1,2].includes(a.variant));
-  return json(route,fb.aiFail?{error:'ai_limit'}:{draft:'Merci pour votre retour sur notre lunch !',source:a.variant===1?'maison':'ia',warning:false});
+  return json(route,fb.aiFail?{error:'ai_limit'}:{draft:'Merci pour votre retour sur notre lunch !',source:a.variant===1?'maison':'ia',alternatives:a.variant===1?['Notre lunch vous a plu, merci !','Merci pour vos compliments sur notre plat du jour.']:undefined,warning:false});
  }
  if(u.origin===ORIGIN && u.pathname==='/api/teo-journal')return require('./fixtures/teo-rights.cjs')(route);
  if(u.origin===TARGET){if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version','access-control-allow-methods':'GET,POST,OPTIONS'}});if(u.pathname==='/auth/v1/token')return json(route,{access_token:token(),refresh_token:'ISOLATED_SYNTHETIC_REFRESH_TOKEN',token_type:'bearer',expires_in:3600,user});if(u.pathname==='/auth/v1/user')return json(route,user);if(u.pathname==='/auth/v1/logout')return route.fulfill({status:204});if(u.pathname.startsWith('/rest/v1/rpc/'))return json(route,await f.rpc(u.pathname.split('/').at(-1),req.postDataJSON()||{}));if(req.method()!=='GET')throw Error('UNEXPECTED_REST_WRITE');const name=u.pathname.split('/').at(-1);if(name==='profiles')return json(route,req.headers().accept?.includes('vnd.pgrst.object')?{id:ACTOR,email:user.email,prenom:'Équipe',nom:'Fictive',role:f.isManager()?'admin':'employe',actif:true}:[]);if(name==='app_settings')return json(route,{id:1,establishment:'Fixture StopFlow',manager:'Équipe fictive',footer:'Test uniquement'});if(!['orders','articles','suppliers','profile_permissions','proposal_notifications','team_banners','department_content','temperature_readings','checklist_runs','profile_card_preferences','article_categories','checklist_suggestions','profile_departments'].includes(name))unknown.add(name);return json(route,[]);}
- if(u.origin!==ORIGIN){failed.push({categorie:'ORIGINE_EXTERNE',hote:u.hostname});return route.abort();}const file=u.pathname==='/'?'index.html':u.pathname.slice(1),p=path.resolve(ROOT,file);if(!p.startsWith(ROOT+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){failed.push({categorie:'RESSOURCE_ABSENTE',fichier:file});return route.fulfill({status:404,body:''});}return route.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(p)});
+ if(u.origin!==ORIGIN){failed.push({categorie:'ORIGINE_EXTERNE',hote:u.hostname});return route.abort();}const file=u.pathname==='/'?'index.html':u.pathname.slice(1),p=path.resolve(ROOT,file);if(!p.startsWith(ROOT+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){failed.push({categorie:'RESSOURCE_ABSENTE',fichier:file});return route.fulfill({status:404,body:''});}return route.fulfill({contentType:mime[path.extname(file)]||'application/octet-stream',body:fixtureBytes(p)});
  }catch(e){errors.push('TRANSPORT_'+(e.code||e.name));return json(route,{code:e.code||'FIXTURE_FAILURE',message:'Erreur synthétique'},400);}};
  await ctx.route('**/*',serve);
  await ctx.routeWebSocket('**/*',r=>r.close());let page=await ctx.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
@@ -251,7 +279,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  ],comments:[{body:'Proposez-vous aussi le plat du jour le samedi ?',post:'Lunch de la semaine du 14 au 18 décembre',at:'2026-12-16T10:09Z'}],
  problems:[null,null],incomplete:false};
  const requests=fb.actions.length;
- await nav('messages');await verify('fb-no-cases');
+ await nav('messages');assert.equal(fb.actions.length,requests);await tap('fb-read');await verify('fb-no-cases');
  assert.equal(await root.locator('.item').count(),0);
  await verify('fb-reader-comments');await shot('fb-reader-comments');
  assert.match(await results.innerText(),/le samedi/);assert.doesNotMatch(await results.innerText(),/Accueil chaleureux/);
@@ -281,14 +309,14 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await nav('messages');assert.equal(await results.locator('.fb-return').count(),1);
  await nav('reviews');assert.equal(await results.locator('.fb-return').count(),3);
  await tap('fb-group','all');assert.equal(await results.locator('.fb-return').count(),4);
- assert.equal(fb.actions.filter(x=>x==='preview').length,4);
+ assert.equal(fb.actions.filter(x=>x==='preview').length,3);
  await view(1440,940);await nav('settings');assert.match(await panel.innerText(),/Connecté/);
  assert.equal(await results.count(),0);
  assert.equal(fb.actions.filter(x=>x==='confirm').length,1);
  assert.equal(fb.actions.filter(x=>x==='disconnect').length,0);
  fb.read={comments:[{body:'Merci pour le menu',post:'Lunch de démonstration',at:'2026-07-14T22:15Z'}],
    reviews:null,problems:['permissions',null],incomplete:true};
- await nav('messages');await verify('fb-comments-desktop');await shot('fb-comments-desktop');
+ await nav('messages');await tap('fb-read');await verify('fb-comments-desktop');await shot('fb-comments-desktop');
  assert.match(await results.innerText(),/15\/07\/2026 · 00:15/);
  assert.match(await panel.innerText(),/Lecture partielle/);assert.match(await panel.innerText(),/Avis indisponibles/);
  assert.doesNotMatch(await panel.innerText(),/Avis · 0/);
@@ -301,7 +329,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   {at:'2026-11-23T09:00Z',body:'Service lent',opinion:'negative'},
   {at:null,body:'Sans choix',opinion:null}
  ],comments:null,problems:[null,'permissions']};
- await nav('reviews');await verify('fb-desktop');await shot('fb-desktop');
+ await nav('reviews');await tap('fb-read');await verify('fb-desktop');await shot('fb-desktop');
  assert.match(await panel.innerText(),/Commentaires indisponibles/);assert.doesNotMatch(await panel.innerText(),/Commentaires · 0/);
  assert.match(await results.locator('.fb-return').first().innerText(),/Service lent/);
  assert.match(await results.innerText(),/Sans choix · 1/);
@@ -316,10 +344,17 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   await page.evaluate(()=>{
    Object.defineProperty(document,'hidden',{value:true,configurable:true});
    document.dispatchEvent(new Event('visibilitychange'));
+   const shadow=document.querySelector('#sfRelation').firstElementChild.shadowRoot;
+   if(shadow.querySelector('.fb-copy,.fb-return,.rc-feedback,[name="fbText"]'))throw Error('preview still in DOM');
    delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
-  });await idle()
+  });
+  await page.waitForFunction(()=>document.querySelector('#sfRelation')?.firstElementChild?.style.visibility==='visible');
+  await idle()
  };
- await hideAndResume();assert.equal(await results.count(),0);
+ const preSwitchCount=fb.actions.filter(a=>a==='preview').length;
+ await hideAndResume();assert.equal(await results.count(),1);
+ assert.equal(fb.actions.filter(a=>a==='preview').length,preSwitchCount);
+ await verify('resume-list');
  let release;fb.gate=new Promise(r=>{release=r});
  const pending=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
  await doAct('fb-read').tap();await pending;
@@ -334,18 +369,18 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  // A late response cannot reopen Facebook after leaving the tab.
  fb.gate=new Promise(r=>{release=r});
  const delayed=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
- await doAct('page','messages').tap();await delayed;
+ await nav('messages');await doAct('fb-read').tap();await delayed;
  await doAct('page','reviews').tap();
  release();delete fb.gate;await idle();
  assert.match(await results.innerText(),/Avis fictif/);
  await nav('settings');assert.equal(await results.count(),0);
  fb.gate=new Promise(r=>{release=r});
  const leaving=page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='preview');
- await doAct('page','reviews').tap();await leaving;await nav('desk');
+ await nav('reviews');await doAct('fb-read').tap();await leaving;await nav('desk');
  release();delete fb.gate;await idle();
  assert.equal(await results.count(),0);assert.equal(await root.locator('.hero').count(),1);
  await nav('messages');await nav('settings');assert.equal(await results.count(),0);
- fb.slow=true;await doAct('page','reviews').tap();
+ fb.slow=true;await nav('reviews');await doAct('fb-read').tap();
  await root.locator('.fb-loading').filter({hasText:'secondes'}).waitFor();
  await results.waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
  await nav('settings');
@@ -356,18 +391,37 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   comments:[{at:'2026-12-15T11:00Z',postAt:'2026-12-06T09:00Z',ref:'c0',body:'Un message sur un ancien menu',post:'Premier menu'},
     {at:'2026-12-12T11:00Z',postAt:'2026-12-11T09:00Z',ref:'c1',body:'Merci pour votre accueil',post:'Menu plus récent'}],
     incomplete:true,problems:[null,null]};
+ await tap('catalog','future');assert.equal(await panel.count(),0);assert.match(await root.locator('main').innerText(),/X \(Twitter\)/);
+ await verify('catalog-future');await tap('catalog','active');assert.equal(await panel.count(),1);
+ assert.equal(await root.locator('.rc-integration').count(),0);await verify('catalog-active');
  await tap('fb-sync');assert.match(await root.locator('#flash').innerText(),/3 à traiter/);
+ const board=root.locator('.rc-columns');
+ assert.equal(await board.locator('[data-lane]').count(),3);
+ assert.equal(await board.locator('[data-source="facebook"]').count(),3);
+ assert.equal(await board.locator('[data-lane="recommendations"] article').count(),1);
+ assert.match(await board.locator('[data-lane="messages"] article').first().innerText(),/Menu plus récent/);
  const nReads=()=>fb.actions.filter(a=>a==='preview').length;
  const beforeDesk=nReads();await nav('desk');assert.equal(nReads(),beforeDesk);
  const desk=root.locator('.fb-desk'),metric=k=>desk.locator('[data-v="'+k+'"] strong');
  assert.equal(await metric('open').innerText(),'3');assert.match(await desk.innerText(),/Lecture partielle/);
- await verify('queue-desk');await shot('queue-desk');await tap('fb-sync');
+ await verify('queue-desk');await shot('queue-desk');
+ await view(1366,920);await verify('board-wide');await shot('board-wide');await tap('fb-sync');
  assert.equal(nReads(),beforeDesk+1);assert.equal(await desk.count(),1);
  await view(320,690);await verify('queue-phone');await shot('queue-phone');
+ assert((await root.locator('.rc-selector').isVisible()));await tap('fb-lane','recommendations');
+ await tap('fb-item-write','r-0');await verify('board-editor');assert.match(await root.locator('.fb-context').innerText(),/Recommande/);await tap('fb-item-back');
+ await tap('fb-lane','messages');assert(await board.locator('[data-lane="messages"]').isVisible());
+ await tap('fb-item-ignore','c-0');assert.equal(await board.locator('article').count(),2);assert.equal(await metric('open').innerText(),'2');
+ await field('fbMode').selectOption('handled');await tap('fb-item-reopen','c-0');
+ await field('fbMode').selectOption('open');assert.equal(await board.locator('article').count(),3);
  await tap('fb-open','open');assert.equal(await results.locator('article').count(),3);
+ assert.equal(nReads(),beforeDesk+1);
  assert.match(await results.locator('article').first().innerText(),/ancien menu/);
  await verify('queue-open');await tap('fb-item-ignore','r-0');
  assert.equal(await results.locator('article').count(),2);assert.equal(fb.statuses.r0,'handled');
+ assert.doesNotMatch(await results.innerText(),/Recommande · 1/);
+ assert.match(await panel.innerText(),/Avis · 0/);
+ await verify('queue-filtered');
  await nav('desk');assert.equal(await metric('open').innerText(),'2');assert.equal(await metric('handled').innerText(),'1');
  // Un rechargement doit restituer les compteurs sans consulter Meta ni perdre le classement.
  const readsBeforeReload=nReads();
@@ -387,10 +441,36 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(fb.style,'court');assert.equal(fb.nDraft,1);assert.match(await field('fbText').inputValue(),/notre lunch/);
  assert.equal(await doAct('fb-item-publish').count(),0);
  await verify('ai-readonly');await shot('ai-readonly');
- await tap('fb-enable');assert.equal(fb.stage,'waiting');await tap('facebook','finish');
+ const beforeSwitch=[nReads(),fb.nDraft];
+ const draftBefore=await field('fbText').inputValue();
+ await hideAndResume();assert.equal(await field('fbText').inputValue(),draftBefore);
+ assert.equal(await field('fbStyle').inputValue(),'court');assert.deepEqual([nReads(),fb.nDraft],beforeSwitch);
+ assert.equal(await doAct('fb-item-publish').count(),0);
+ await verify('resume-ia-readonly');
+ await page.evaluate(()=>window.denyCopy=true);await tap('fb-enable');
+ assert.match(await field('fbText').inputValue(),/notre lunch/);assert(!fb.actions.includes('enable_replies'));
+ await page.evaluate(()=>window.denyCopy=false);await tap('fb-enable');assert.equal(fb.stage,'connected');assert(!fb.actions.includes('enable_replies'));
+ assert.match(await page.evaluate(()=>window.syntheticCopy),/notre lunch/);
+ await tap('facebook','enable_replies');assert.equal(fb.stage,'waiting');
+ assert.match(await panel.innerText(),/lecture reste active/);await verify('pending-can-read');
+ const preNav=nReads();
+ await nav('messages');await nav('reviews');assert.equal(nReads(),preNav);
+ await tap('fb-read');assert.equal(await results.locator('article').count(),1);await nav('settings');
+ assert.equal(fb.stage,'waiting');await tap('fb-sync');assert.equal(await board.locator('article').count(),3);
+ await nav('settings');await tap('facebook','finish');
  assert.match(await panel.innerText(),/Activer les réponses/);await tap('facebook','confirm');
  assert.equal(fb.writeGranted,true);
- await nav('messages');await tap('fb-item-write','c-1');await verify('compose-phone');await shot('compose-phone');
+ await nav('messages');await tap('fb-read');await tap('fb-item-write','c-1');await verify('compose-phone');await shot('compose-phone');
+ const custom='Nous somme ravis de votre visite !';
+ await tap('fb-item-proof');assert(!fb.proofs);
+ await field('fbText').fill('Contact 0477 00 00 00');await tap('fb-item-proof');assert(!fb.proofs);
+ await field('fbText').fill(custom);await tap('fb-item-proof');assert.equal(fb.proofs,1);
+ assert.equal(await field('fbText').inputValue(),custom);assert.equal(await doAct('fb-item-review').count(),0);
+ await hideAndResume();assert.equal(await field('fbText').inputValue(),custom);assert.equal(fb.proofs,1);
+ await verify('proofread-compare');await shot('proofread-compare');await tap('fb-item-keep');assert.equal(await field('fbText').inputValue(),custom);
+ await tap('fb-item-proof');await tap('fb-item-apply');assert.equal(await field('fbText').inputValue(),custom.replace('somme','sommes'));
+ await tap('fb-item-undo');assert.equal(await field('fbText').inputValue(),custom);assert.equal(fb.proofs,2);
+ assert(!fb.actions.includes('reply_review'));assert(!fb.actions.includes('reply_publish'));
  const body='Merci pour votre visite, au plaisir de vous revoir !';
  await field('fbText').fill(body);await tap('fb-item-review');await verify('validate-phone');
  assert.equal(await doAct('fb-item-publish').isDisabled(),true);
@@ -398,6 +478,10 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('fb-item-edit');await view(1440,940);
  await field('fbText').fill(body+' À bientôt.');await verify('compose-desktop');await shot('compose-desktop');await tap('fb-item-review');
  assert.equal(await doAct('fb-item-publish').isDisabled(),true);
+ await field('fbApprove').check();await hideAndResume();
+ assert.equal(await doAct('fb-item-publish').count(),0);assert(!fb.actions.includes('reply_publish'));
+ assert.equal(await field('fbText').inputValue(),body+' À bientôt.');
+ await verify('resume-review');await tap('fb-item-review');assert.equal(await doAct('fb-item-publish').isDisabled(),true);
  await field('fbApprove').check();await verify('validate-desktop');await shot('validate-desktop');
  await tap('fb-item-publish');assert.equal(fb.actions.filter(x=>x==='reply_publish').length,1);
  assert.match(await results.innerText(),/Réponse publiée/);
@@ -408,7 +492,14 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('fb-item-back');await tap('fb-item-manual','r-0');await nav('desk');
  assert.equal(await metric('open').innerText(),'1');
  await tap('fb-open','comments');await tap('fb-item-write','c-0');await field('fbText').fill('Texte temporaire de test');
- await hideAndResume();assert.equal(await field('fbText').count(),0);
+ const afterRestore=nReads();
+ await field('fbText').evaluate(e=>e.setSelectionRange(3,8));
+ await hideAndResume();assert.equal(await field('fbText').inputValue(),'Texte temporaire de test');
+ assert.deepEqual(await field('fbText').evaluate(e=>[e.selectionStart,e.selectionEnd]),[3,8]);
+ assert.equal(nReads(),afterRestore);await verify('resume-manual');await hideAndResume();
+ assert.equal(await field('fbText').inputValue(),'Texte temporaire de test');
+ fb.resumeError=true;await hideAndResume();assert.equal(await field('fbText').count(),0);delete fb.resumeError;
+ assert.equal(nReads(),afterRestore);assert.match(await root.locator('#flash').innerText(),/accès a changé/);
  assert.deepEqual(await page.evaluate(()=>[localStorage,sessionStorage].map(s=>/Merci pour votre visite|Texte temporaire de test|ancien menu/.test(JSON.stringify(s)))),[false,false]);
  stage='AI review';fb.story=true;
  await nav('desk');await tap('fb-open','reviews');await tap('fb-item-reopen','r-0');await tap('fb-item-write','r-0');
@@ -419,6 +510,21 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('fb-item-undo');assert.equal(await field('fbText').inputValue(),'Brouillon à préserver');
  await tap('fb-item-ai');assert.equal(fb.variant,1);assert.equal(fb.style,'direction');
  assert.match(await root.locator('.fb-editor').innerText(),/Proposition maison/);
+ await field('fbStyle').selectOption('court');await tap('fb-item-ai');
+ assert.match(await root.locator('.fb-editor').innerText(),/Brouillon IA/);
+ await tap('fb-item-undo');assert.equal(await field('fbStyle').inputValue(),'direction');
+ assert.match(await root.locator('.fb-editor').innerText(),/Proposition maison/);
+ await verify('restore-house');
+ const aiBeforeLocal=fb.nDraft;
+ await field('fbText').fill('Ma version à garder.');
+ await tap('fb-item-local');assert.match(await field('fbText').inputValue(),/Notre lunch/);
+ await view(320,690);await verify('house-free');
+ await tap('fb-item-local');assert.match(await field('fbText').inputValue(),/plat du jour/);
+ assert.equal(await doAct('fb-item-local').count(),0);
+ await tap('fb-item-undo');await tap('fb-item-undo');
+ assert.equal(await field('fbText').inputValue(),'Ma version à garder.');
+ assert.equal(fb.nDraft,aiBeforeLocal);assert.equal(fb.actions.filter(a=>a==='reply_publish').length,1);
+ await verify('house-restore');await view(1440,940);
  await verify('ai-desktop');await shot('ai-desktop');
  await view(320,680);await verify('ai-small');await shot('ai-small');
  await view(834,960);await verify('ai-tablet');await view(1440,940);
@@ -432,10 +538,36 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await verify('ai-review-approval');await field('fbApprove').check();await tap('fb-item-publish');
  assert.equal(fb.confirmed,'Réponse relue et modifiée.');assert.equal(fb.statuses.r0,'published');
  assert.equal(fb.actions.filter(a=>a==='reply_publish').length,2);
+ stage='Facebook incomplete and unavailable';
+ await view(320,690);
+ fb.read.reviews=[{ref:'r0',at:'2026-12-03T11:00Z',opinion:'negative',body:'Avis sans confirmation'},
+ {ref:'r9',body:'Partie visible',truncated:true,canDraft:false}];
+ fb.statuses.r0='unknown';
+ const beforeUnavailable=fb.nDraft;
+ await tap('fb-read');await verify('fb-uncertain-and-clipped');
+ assert.match(await results.innerText(),/Un deuxième envoi est bloqué/);
+ assert.match(await results.innerText(),/Texte coupé/);
+ assert.equal(await results.locator('a[href="https://www.facebook.invalid/111111111/reviews/"]').count(),2);
+ assert.equal(await doAct('fb-item-write').count(),0);
+ assert.equal(await doAct('fb-item-ignore').count(),1);
+ await nav('messages');
+ fb.problem='offline';await tap('fb-read');
+ assert.match(await results.innerText(),/sur un ancien menu/);assert.match(await panel.innerText(),/dernière lecture reste visible/);
+ assert.equal(await doAct('fb-item-write').count(),0);assert.equal(await doAct('fb-item-ignore').count(),0);
+ await verify('fb-temporary-outage');
+ delete fb.problem;await tap('fb-read');
+ assert.equal(await doAct('fb-item-write').count(),1);
+ assert.doesNotMatch(await panel.innerText(),/dernière lecture reste visible/);
+ await verify('fb-recovered');
+ fb.problem='expired';await tap('fb-read');assert.equal(await results.count(),0);
+ assert.doesNotMatch(await root.innerText(),/sur un ancien menu/);
+ delete fb.problem;
+ assert.equal(fb.nDraft,beforeUnavailable);assert.equal(fb.actions.filter(a=>a==='reply_publish').length,2);
+ await view(1440,940);
  await nav('settings');assert.equal(api.filter(k=>k==='create').length,beforeRead);
  delete fb.statuses;delete fb.read;
  await tap('facebook','disconnect');assert.equal(fb.stage,'ready');
- await nav('reviews');assert.match(await panel.innerText(),/Connecte la Page/);
+ await nav('reviews');await tap('fb-read');assert.match(await panel.innerText(),/Connecte la Page/);
  assert.equal(await results.count(),0);
  fb.stage='offline';await tap('fb-read');assert.match(await panel.innerText(),/indisponible/);
  fb.stage='ready';fb.noCases=false;
@@ -456,4 +588,3 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  }catch(e){await shot('fail');console.log(stage,api.slice(-9),errors.slice(0,5),failed.slice(0,5),JSON.stringify(failures.slice(0,4)),e.message.slice(0,570));throw e}
 };
 (async()=>{for(const eng of (process.env.STOPFLOW_RC_ENGINES||'chromium,webkit').split(',')){api=[];await setupData();try{await scenario(eng,'owner')}finally{await db.dispose()}}if(failures.length)process.exitCode=1})().catch(err=>{console.error(err.message.slice(0,260));process.exit(1)});
-
