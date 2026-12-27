@@ -370,3 +370,8 @@ summary::-webkit-details-marker{display:none}
  .tabs:has([data-v=uncertain]){display:grid;grid-template-columns:1fr 1fr}
  .tabs:has([data-v=uncertain]) button{min-height:45px}
 }
+
+.rc-opening{position:absolute;inset:0;background:#f4f7fc}
+.rc-opening [role=status]{width:min(1140px,92%);margin:clamp(28px,6vh,64px) auto}
+.rc-opening h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em}
+.rc-opening p{margin-top:9px;color:var(--muted)}

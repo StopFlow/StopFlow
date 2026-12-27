@@ -99,6 +99,13 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  const serve=async route=>{try{const req=route.request(),u=new URL(req.url());
  if(u.origin===TARGET && req.method()==='POST' && u.pathname==='/functions/v1/stopflow-facebook'){
   assert.match(req.headers().authorization,/^Bearer /);
+  if(req.postDataJSON().action==='overview'){
+   fb.summaries=(fb.summaries||0)+1;
+   if(fb.holdSummary){
+    const stale=facebookStub(req.postDataJSON());
+    await fb.holdSummary;return json(route,stale);
+   }
+  }
   if(fb.stage==='offline')return json(route,{error:'unavailable'},503);
   if(fb.gate&&req.postDataJSON().action==='preview')await fb.gate;
   if(fb.publishGate&&req.postDataJSON().action==='reply_publish')await fb.publishGate;
@@ -149,7 +156,9 @@ async function setupData(){
 const rcApi=async(route,json,req,url,fb)=>{
  try{
  if(url.pathname.endsWith('pilot_relation_home')){api.push('home');return json(route,await db.home())}
- const {p_action,p_data}=req.postDataJSON();api.push(p_action);let r=await db.rpc(p_action,p_data);
+ const {p_action,p_data}=req.postDataJSON();api.push(p_action);
+ if(p_action==='access'&&fb.holdAccess)await fb.holdAccess;
+ let r=await db.rpc(p_action,p_data);
  if(fb.noCases&&p_action==='list')r.cases=[];
  if(fb.restricted&&p_action==='access'){r.admin=false;r.rights=r.rights.filter(k=>k!=='connections')}
  return json(route,r);
@@ -185,9 +194,36 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  };
  try{
  await view(1440,940);
- await page.locator('[data-sf70-card="relation"]').waitFor();await shot('home');await page.locator('[data-sf70-card="relation"]').tap();await root.locator('.rc-reception').waitFor();
+ const tile=page.locator('[data-sf70-card="relation"]');
+ const lists=()=>api.filter(k=>k==='list').length;
+ await tile.waitFor();await shot('home');
+ // Gates make the ordering test independent of the speed of the build machine.
+ stage='opening';
+ let unblock;
+ fb.holdAccess=new Promise(resolve=>{unblock=resolve});
+ await tile.tap();await root.locator('.rc-opening').waitFor();
+ assert.equal(await root.locator('nav,.rc-reception,.item').count(),0);
+ assert.equal(lists(),0);assert(!fb.summaries);
+ await root.locator('.rc-opening button').tap();await root.waitFor({state:'detached'});
+ unblock();delete fb.holdAccess;await idle();
+ assert(!fb.summaries);assert.equal(lists(),0);
+ const waitSummary=()=>page.waitForRequest(r=>r.url().endsWith('/stopflow-facebook')&&r.method()==='POST'&&r.postDataJSON().action==='overview');
+ const delaySummary=async()=>{
+  fb.holdSummary=new Promise(resolve=>{unblock=resolve});
+  const started=waitSummary();
+  await tile.tap();await started;await root.locator('.mailbox[aria-busy="true"]').waitFor();
+  assert.equal(await doAct('fb-sync').evaluate(b=>b.disabled||!!b.closest('[inert]')),false);
+  assert.equal(lists(),0);assert.deepEqual(fb.actions,[]);
+ };
+ await delaySummary();await verify('nonblocking');
+ await nav('messages');assert.equal(lists(),1);
+ unblock();delete fb.holdSummary;await idle();
+ assert.equal(await root.locator('.stream .item').count(),5);
+ await nav('reviews');assert.equal(lists(),1);await nav('desk');await idle();
+ assert.equal(await doAct('fb-sync').count(),0);
  await shot('desk');await verify('desk');
- await nav('reviews');await root.locator('.item').filter({hasText:'Invité test'}).tap();await idle();
+ await nav('reviews');assert.equal(lists(),1);
+ await root.locator('.item').filter({hasText:'Invité test'}).tap();await idle();
  await tap('help');await tap('template','delay');await submit();await tap('submit');await tap('preview');await tap('approve');
  assert.equal(await root.locator('.out').count(),0);
  await tap('popup','in');await field('body').fill('Nouveau renseignement fictif');await submit();
@@ -350,6 +386,21 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   }
   await nav('desk');assert.equal(await lines.count(),0);
  }
+ // A delayed snapshot must not overwrite the result of a manual read.
+ stage='opening with stale counters';
+ await tap('exit');
+ fb.statuses={};fb.read={reviews:[],comments:[]};
+ fb.holdSummary=new Promise(resolve=>{unblock=resolve});
+ const pendingSummary=waitSummary(),initialReads=nReads(),initialLists=lists();
+ await tile.tap();await pendingSummary;await doAct('fb-sync').waitFor();
+ assert.equal(nReads(),initialReads);assert.equal(lists(),initialLists);
+ delete fb.statuses;delete fb.read;
+ await tap('fb-sync');assert.equal(nReads(),initialReads+1);assert.equal(await lines.count(),2);
+ unblock();delete fb.holdSummary;await idle();
+ assert.equal(await lines.count(),2);assert.equal(await metric('open').innerText(),'2');
+ const snapshots=fb.summaries;
+ await nav('stats');await nav('desk');assert.equal(fb.summaries,snapshots);
+ assert.equal(lists(),initialLists+1);assert.equal(nReads(),initialReads+1);
  await tap('fb-sync');fb.slow=true;await doAct('fb-sync').tap();
  await root.locator('.fb-loading').filter({hasText:'secondes'}).waitFor();
  await lines.first().waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
@@ -588,7 +639,15 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await tap('facebook','disconnect');assert.equal(fb.stage,'ready');
  await nav('desk');assert.match(await results.innerText(),/Vérifie la connexion/);assert.equal(await lines.count(),0);
  fb.stage='offline';await nav('settings');assert.match(await panel.innerText(),/indisponible/);
- fb.stage='ready';fb.noCases=false;
+ await tap('exit');await tile.tap();await root.locator('.rc-reception').waitFor();await idle();
+ assert.match(await results.innerText(),/Compteurs indisponibles/);
+ assert.equal(await doAct('fb-sync').count(),1);
+ await tap('exit');
+ fb.stage='ready';fb.noCases=false;fb.restricted=true;
+ const prior=fb.summaries,beforeCases=lists();
+ await tile.tap();await root.locator('.dashboard').waitFor();await idle();
+ assert.equal(fb.summaries,prior);assert.equal(lists(),beforeCases+1);
+ assert.equal(await root.locator('.rc-reception').count(),0);
  await nav('messages');const readCount=fb.actions.length;
  fb.restricted=true;await tap('refresh');assert.equal(await doAct('fb-sync').count(),0);
  await nav('desk');assert.equal(await root.locator('.rc-reception').count(),0);

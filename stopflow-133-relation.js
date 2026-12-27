@@ -28,6 +28,15 @@
    finally{if(flight===token)flight=null}
   })();
  }
+ const relationStyle='stopflow-133-relation.css?v=20261227-rc18';
+ // Anticiper uniquement la feuille de style, jamais les données ou les droits.
+ function prepareStyle(){
+  if(document.getElementById('sfRelationStyle')||active)return;
+  const hint=document.createElement('link');
+  hint.id='sfRelationStyle';hint.rel='preload';hint.as='style';hint.href=relationStyle;
+  hint.addEventListener('error',()=>hint.remove(),{once:true});
+  document.head.append(hint);
+ }
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
@@ -37,6 +46,7 @@
    el=document.createElement('button');el.type='button';el.className='sf70-action-card sf70-tone-blue';
    el.dataset.sf70Card='relation';
    el.innerHTML='<span class="sf70-card-icon"></span><span class="sf70-card-title">Relation client</span><span class="sf70-card-description"></span><span class="sf70-card-meta"><span></span><span class="sf70-card-arrow"></span></span>';
+   for(const event of ['pointerenter','focus'])el.addEventListener(event,prepareStyle,{once:true});
    el.onclick=()=>open();grid.append(el);
   }
   const sub=el.querySelector('.sf70-card-description'),t=Number(s.pending)>0?Number(s.pending)+' à traiter · Messages et avis':'Messages, avis et suivi';
@@ -132,8 +142,10 @@ SOFTWARE.
  const select=(key,l,map,v='',blank='',required=false)=>`<label>${E(l)}<select name="${key}" ${required?'required':''}>${blank?'<option value="">'+E(blank)+'</option>':''}${Object.entries(map).map(([id,t])=>`<option value="${E(id)}" ${v===id?'selected':''}>${E(t)}</option>`).join('')}</select></label>`;
  const checkBox=(name,t,on=false,disable=false)=>`<label class="tick"><input type="checkbox" name="${E(name)}" ${on?'checked':''} ${disable?'disabled':''}>${E(t)}</label>`;
  const form=(k,s,attrs='')=>`<form autocomplete="off" data-form="${k}" ${attrs}>${s}</form>`;
- const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
- const time=t=>new Intl.DateTimeFormat('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(t));
+ // Un seul formateur par format, créé au premier usage du module.
+ let dayFormat,timeFormat;
+ const day=t=>(dayFormat??=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Brussels',year:'numeric',month:'2-digit',day:'2-digit'})).format(new Date(t));
+ const time=t=>(timeFormat??=new Intl.DateTimeFormat('fr-BE',{timeZone:'Europe/Brussels',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})).format(new Date(t));
  const date=t=>t?day(t).split('-').reverse().join('/')+' · '+time(t):'—';
  const stamp=t=>t?day(t)+'T'+time(t):'';
  function brussels(s){
@@ -152,12 +164,12 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
-  style.rel='stylesheet';style.href='stopflow-133-relation.css?v=20261227-rc17';
+  style.rel='stylesheet';style.href=relationStyle;
   root.append(style,base);modal.append(host);document.body.append(modal);
   let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
-  let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true;
+  let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true,foldersReady=false;
   let suspended=null,suspendTimer,visibilityEpoch=0;
-  let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbLinked=false,fbSummary=null;
+  let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbSummary=null,summaryAt=0,summaryJob=null;
   const allow=k=>profile?.rights.includes(k),admin=()=>profile?.admin,manager=()=>profile?.manager,canCreate=()=>manager()&&['reviews','reply','booking','complaints'].some(allow);
   const one=s=>base.querySelector(s),many=s=>[...base.querySelectorAll(s)];
   const name=id=>team.find(t=>t.id===id)?.name||'Équipe';
@@ -166,16 +178,21 @@ SOFTWARE.
   const valid=()=>!signal.aborted&&user===actor();
   function stop(event){
    if(signal.aborted)return;
-   forgetFacebook();controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
+   cancelSummary();forgetFacebook();controller.abort();clearInterval(clock);clearTimeout(fbTimer);subscription?.unsubscribe();root.replaceChildren();active=null;
    if(modal.open)modal.close();modal.remove();
    // Sur Safari, pagehide peut précéder le passage du document en arrière-plan.
    if(event?.type!=='pagehide'&&actor()===user&&!document.hidden)check(true);
   }
   active={stop};
   const discard=()=>!dirty||confirm('Quitter sans enregistrer les changements en cours ?');
-  modal.addEventListener('cancel',e=>{e.preventDefault();const m=one('.menuwrap[open]');if(m){m.open=false;m.querySelector('summary').focus();return}if(!busy&&discard()){if(popup)closePopup();else stop()}});
+  modal.addEventListener('cancel',e=>{e.preventDefault();if(!profile)return stop();const m=one('.menuwrap[open]');if(m){m.open=false;m.querySelector('summary').focus();return}if(!busy&&discard()){if(popup)closePopup();else stop()}});
   modal.addEventListener('close',stop,{once:true});window.addEventListener('pagehide',stop,{signal,once:true});
-  modal.showModal();base.innerHTML='<p style="padding:24px">Ouverture de Relation client…</p>';
+  // Un retour immédiat, sans montrer de données avant le contrôle des droits.
+  const opening=document.createElement('div');opening.className='rc-opening';
+  opening.innerHTML=`<header><div class="navwrap"><button type="button" class="logo bare" aria-label="Retour à l’accueil">${logo}StopFlow</button></div></header>
+   <div role="status"><h1>Relation client</h1><p>Vérification de tes accès…</p></div>`;
+  opening.querySelector('button').onclick=stop;
+  root.append(opening);modal.showModal();
   clock=setInterval(()=>{if(!valid())return stop();if(!busy&&profile)void recheck()},30000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){
     host.style.visibility='hidden';
@@ -223,17 +240,21 @@ SOFTWARE.
     if(e.message==='SESSION')return stop();
     const text=({RC_DENIED:'Accès refusé ou modifié. Actualise les autorisations.',RC_CONFLICT:'Ce dossier a changé. Copie tes modifications puis actualise avant de réessayer.',RC_INVALID:'Vérifie les champs et la prochaine action.',RC_PENDING:'Termine les tâches et traite ou efface le brouillon avant de clôturer.',RC_ASSIGNEE:'Cette personne ne peut pas consulter le dossier.',RC_DATE:'Cette heure n’existe pas à Bruxelles.',RC_CLOSED:'Le dossier est déjà clôturé.'})[e.message]||'Opération non confirmée. Vérifie les informations et actualise avant de réessayer.';
     if(!one('#flash')||e.message==='RC_DENIED'){
-     forgetFacebook();
+     rememberSummary(null);forgetFacebook();
      base.innerHTML=box(title('Relation client')+tip(text,'orange')+btn('exit','Retour à l’accueil','arrow-left'));dirty=false;
     }else feedback(text,true);
    }finally{busy=false;base.inert=false;base.removeAttribute('aria-busy')}
   }
   async function load(){
-   const data=await rpc('list');items=data.cases.slice(0,500);team=data.team;allLoaded=data.cases.length<=500;
-   for(let offset=500;!allLoaded&&offset<10000;offset+=500){
-    const more=await rpc('list',{offset});items.push(...more.cases.slice(0,500));allLoaded=more.cases.length<=500;
+   // Ne jamais rendre un lot partiel réutilisable en cas d'interruption.
+   foldersReady=false;
+   const first=await rpc('list'),rows=first.cases.slice(0,500);
+   let complete=first.cases.length<=500;
+   for(let offset=500;!complete&&offset<10000;offset+=500){
+    const more=await rpc('list',{offset});rows.push(...more.cases.slice(0,500));complete=more.cases.length<=500;
    }
-   items=Array.from(new Map(items.map(c=>[c.id,c])).values());
+   items=Array.from(new Map(rows.map(c=>[c.id,c])).values());
+   team=first.team;allLoaded=complete;foldersReady=true;
   }
   async function detail(id){
    selected=await rpc('detail',{id});
@@ -327,23 +348,28 @@ SOFTWARE.
    let from=new Date(start+'T12:00Z');
    if(range==='week')from.setUTCDate(from.getUTCDate()-(from.getUTCDay()+6)%7);
    else from=new Date(Date.UTC(year,range==='year'?0:range==='quarter'?Math.floor(month/3)*3:month,1,12));
-   const a=items.filter(c=>day(c.created_at)>=day(from)&&day(c.created_at)<=start),compl=a.filter(c=>c.sensitive),positive=a.filter(c=>c.opinion==='positive'||c.kind==='praise'||c.has_praise),closed=batch(a,c=>c.status==='closed');
+   // Comparer des jours de Bruxelles déjà convertis, même pour les bilans annuels.
+   const since=day(from),dates=new Map();
+   const a=items.filter(c=>{
+    const d=day(c.created_at);if(d<since||d>start)return false;
+    dates.set(c,d);return true;
+   }),compl=a.filter(c=>c.sensitive),positive=a.filter(c=>c.opinion==='positive'||c.kind==='praise'||c.has_praise),closed=batch(a,c=>c.status==='closed');
    const local=a.filter(c=>c.channel==='direct'),scored=local.filter(c=>c.rating),avg=arr=>arr.length?(arr.reduce((v,c)=>v+c.rating,0)/arr.length).toFixed(1)+' / 5':'—';
    const grouped=(list,map,by)=>Object.entries(map).map(([k,n])=>[n,batch(list,c=>c[by]===k)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
    const bars=(pairs,total)=>pairs.length?pairs.map(([s,n])=>`<div>${row('<span class="grow">'+E(s)+'</span><b>'+n+'</b>')}<progress max="${total||1}" value="${n}"></progress></div>`).join(''):`<small>Pas encore de données pour cette période.</small>`;
    const problems=grouped(compl,themes,'theme'),wins=grouped(positive,themes,'theme');
-   let series=[];
+   const series=[];
    const num=range==='week'?7:range==='month'?Math.ceil(parts[2]/7):range==='quarter'?month%3+1:month+1;
    for(let j=0;j<num;j++){
     const d=new Date(from);if(range==='week'||range==='month')d.setUTCDate(d.getUTCDate()+j*(range==='week'?1:7));else d.setUTCMonth(d.getUTCMonth()+j);
-    if(day(d)>start)break;
+    const begin=day(d);if(begin>start)break;
     const end=new Date(d);if(range==='week'||range==='month')end.setUTCDate(end.getUTCDate()+(range==='week'?1:7));else end.setUTCMonth(end.getUTCMonth()+1);
-    const group=a.filter(c=>day(c.created_at)>=day(d)&&day(c.created_at)<day(end)),answered=group.filter(c=>c.first_reply);
+    const until=day(end),group=a.filter(c=>dates.get(c)>=begin&&dates.get(c)<until),answered=group.filter(c=>c.first_reply);
     const elapsed=answered.reduce((v,c)=>v+Date.parse(c.first_reply)-Date.parse(c.created_at),0);
-    series.push(row('<b>'+day(d).slice(5).split('-').reverse().join('/')+'</b><span>'+batch(group,c=>c.sensitive)+' récl.</span><span>'+avg(group.filter(c=>c.rating&&c.channel==='direct'))+'</span><span>'+(answered.length?Math.round(elapsed/60000/answered.length)+' min':'—')+'</span>','spread'));
+    series.push(row('<b>'+begin.slice(5).split('-').reverse().join('/')+'</b><span>'+batch(group,c=>c.sensitive)+' récl.</span><span>'+avg(group.filter(c=>c.rating&&c.channel==='direct'))+'</span><span>'+(answered.length?Math.round(elapsed/60000/answered.length)+' min':'—')+'</span>','spread'));
    }
    return row(Object.entries({week:'Semaine',month:'Mois',quarter:'Trimestre',year:'Année'}).map(([k,s])=>btn('period',s,'',range===k?'primary':'',k)).join('')+btn('export','Bilan interne','download','bare'))+
-    `<small>Dossiers ouverts entre le ${day(from).split('-').reverse().join('/')} et le ${start.split('-').reverse().join('/')} · Mesures internes uniquement.</small>
+    `<small>Dossiers ouverts entre le ${since.split('-').reverse().join('/')} et le ${start.split('-').reverse().join('/')} · Mesures internes uniquement.</small>
     <div class="figures">${[['Dossiers',a.length],['Réclamations',compl.length],['Clôturés',a.length?Math.round(100*closed/a.length)+' %':'—'],['Note directe',avg(scored)]].map(([n,v])=>box('<small>'+n+'</small><h2>'+v+'</h2>')).join('')}</div>
     <div class="figures three">${box(title('Satisfaction','Retours directs qualifiés')+bars(grouped(local,opinions,'opinion'),local.length))}
     ${box(title('Points à améliorer')+bars(problems,compl.length))}
@@ -396,17 +422,19 @@ SOFTWARE.
    busy_reply:'Ce retour a déjà été pris en charge ou doit être vérifié. Actualise Facebook.',
    origin:'Utilise l’adresse habituelle du pilote StopFlow pour gérer Facebook.'
   };
-  async function facebook(action='status',extra={}){
+  async function facebook(action='status',extra={},ctrl=new AbortController()){
    if(!admin()||!allow('connections')||!valid())throw Error('RC_DENIED');
    if(location.origin!=='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app')return {error:'origin'};
    await current(user);
    const payload={...extra,action};
    if(action==='confirm')payload.id=data?.id;
-   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),['status','overview'].includes(action)?8000:action==='finish'?65000:50000);
+   if(signal.aborted||ctrl.signal.aborted)throw Error('SESSION');
+   const timeout=setTimeout(()=>ctrl.abort(),['status','overview'].includes(action)?8000:action==='finish'?65000:50000);
    const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
    try{
     const {data:answer,error}=await supabaseClient.functions.invoke('stopflow-facebook',{body:payload,signal:ctrl.signal});
     if(!valid())throw Error('SESSION');
+    if(ctrl.signal.aborted)return {error:'offline'};
     if([401,403].includes(error?.context?.status)){await recheck();return {error:'denied'}}
     if(error||!answer||typeof answer!=='object')return {error:'offline'};
     if(answer.url){
@@ -415,7 +443,6 @@ SOFTWARE.
         u.searchParams.get('redirect_uri')!==returnUrl||u.searchParams.get('response_type')!=='code')return {error:'offline'};
     }
     if(Number.isFinite(answer.remainingMs))answer.checkAt=Date.now()+answer.remainingMs;
-    if(action==='status'||action==='overview'||action==='disconnect'||answer.stage==='connected')fbLinked=fbReadable(answer);
     if(action!=='preview'||document.hidden)delete answer.preview;
     return answer;
    }catch(e){if(['SESSION','RC_DENIED'].includes(e.message))throw e;return {error:'offline'}}
@@ -624,6 +651,7 @@ SOFTWARE.
   function reception(){
    const p=reading?.preview,s=fbSummary?.overview,linked=fbSummary?.stage==='connected'||!!p;
    const waiting=!!reading?.pending,rows=p?fbRows(p):[];
+   const checking=!!summaryJob&&!reading,canRefresh=linked||!fbSummary||fbSummary.error==='offline';
    const group=reading?.type||'all',mode=reading?.mode||'open';
    const groupRows=group==='all'?rows:rows.filter(r=>r.lane===group);
    const shown=groupRows.filter(r=>fbBucket(r.item)===mode);
@@ -631,21 +659,24 @@ SOFTWARE.
    if(focus)reading.selectedKey=focus.key;
    const count=p?fbTotals(groupRows):s?{...s,handled:s.ignored}:{};
    const tabs=Object.entries(fbModes).filter(([k])=>k!=='uncertain'||count[k]||k===mode)
-    .map(([k,t])=>`<button type="button" class="tab" data-act="fb-mode" data-v="${k}" aria-pressed="${k===mode}" ${waiting?'disabled':''}>${t}${count[k]?'<b class="number">'+E(count[k])+'</b>':''}</button>`).join('');
+    .map(([k,t])=>`<button type="button" class="tab" data-act="fb-mode" data-v="${k}" aria-pressed="${k===mode}" ${waiting||checking?'disabled':''}>${t}${count[k]?'<b class="number">'+E(count[k])+'</b>':''}</button>`).join('');
    const picker=`<div class="select">${ico('list-filter',18)}<select name="fbType" aria-label="Type de retour" ${!p?'disabled':''}>${Object.entries(fbTypes).filter(([k])=>!p?.history||k!=='messages').map(([k,t])=>`<option value="${k}" ${k===group?'selected':''}>${t}</option>`).join('')}</select>${ico('down',16)}</div>`;
-   const hint=waiting?reading.pending:!linked?(fbSummary?.error?'Connexion à vérifier':'Page à connecter'):
+   const hint=waiting?reading.pending:checking?'Chargement des compteurs…':!fbSummary?'Actualisation manuelle':!linked?(fbSummary?.error?'Connexion à vérifier':'Page à connecter'):
     (p||s?.checked_at?'Dernière lecture · '+fbDate(p?lastRead:s.checked_at):'Actualisation manuelle')+
     ((reading?.replies??fbSummary?.replies)&&allow('publish')?'':' · Lecture seule');
-   const reload=p?.history?btn('fb-history','Retour à la réception','arrow-left','btn primary','0'):linked?btn('fb-sync',waiting?'Actualisation…':'Actualiser Facebook','refresh-cw','btn primary','',waiting):
+   const reload=p?.history?btn('fb-history','Retour à la réception','arrow-left','btn primary','0'):canRefresh?btn('fb-sync',waiting?'Actualisation…':'Actualiser Facebook','refresh-cw','btn primary','',waiting):
     btn('page','Voir les intégrations','integrate','btn primary','settings');
    const head=`<div class="rc-heading"><div><h1>${p?.history?'Avis plus anciens · Page '+(p.history+1):'Boîte de réception'}</h1><p class="source">${brand('facebook',19)}Facebook · ${E(hint)}</p></div>${reload}</div>`;
-   const blank=waiting?empty(reading.pending):!linked?empty('Facebook','Vérifie la connexion dans Intégrations.'):
+   const blank=waiting?empty(reading.pending):checking?empty('Chargement du dernier relevé…'):
+    fbSummary?.error==='offline'?empty('Compteurs indisponibles','Tu peux réessayer avec Actualiser Facebook.'):
+    !linked&&fbSummary?empty('Facebook','Vérifie la connexion dans Intégrations.'):
+    !fbSummary?empty('Actualise Facebook pour lire les retours'):
     !p?empty('Actualise Facebook pour lire les retours','Les compteurs portent sur les retours reçus à la dernière actualisation.'):
     empty('Aucun retour dans cette sélection',group!=='all'?'Essaie « Tous les types ».':count.uncertain&&mode!=='uncertain'?'Consulte aussi les retours à vérifier.':'');
    const contents=focus?`<div class="sidebyside"><div class="fb-list" role="group" aria-label="Retours du plus récent au plus ancien">${shown.map(r=>fbLine(r,r===focus)).join('')}</div>${fbDetail(focus)}</div>`:blank;
    return `<div class="rc-reception ${waiting?'fb-loading':''} ${focus&&reading.detail?'reading':''}">
      ${head}${p?fbWarnings(p):reading?.error?row(tip(reading.error,'orange')+btn('page','Intégrations','integrate','lite','settings')):''}
-     <section class="surface mailbox">${linked?'<div class="bar"><div class="tabs" role="group" aria-label="Statut">'+tabs+'</div>'+picker+'</div>':''}${contents}</section>
+     <section class="surface mailbox"${checking?' aria-busy="true"':''}>${linked?'<div class="bar"><div class="tabs" role="group" aria-label="Statut">'+tabs+'</div>'+picker+'</div>':''}${contents}</section>
      ${fbHistory(p)}</div>`;
   }
   // Les onglets et le filtre ne font que parcourir la lecture déjà demandée.
@@ -654,17 +685,55 @@ SOFTWARE.
    reading={...reading,edit:null,detail:false,selectedKey:null,...next};
    draw();
   }
-  async function loadFbSummary(){
-   if(!fbAllowed()){fbSummary=null;return}
-   const value=await facebook('overview');
-   if(valid())fbSummary=value;
+  // Compteurs de StopFlow uniquement. Ils ne survivent ni au module ni à un changement de droits.
+  function cancelSummary(){
+   if(!summaryJob)return;
+   summaryJob.cancelled=true;summaryJob.ctrl.abort();summaryJob=null;
+  }
+  function rememberSummary(value){
+   cancelSummary();
+   fbSummary=value;summaryAt=fbReadable(value)?performance.now():0;
+  }
+  function loadFbSummary(){
+   if(!fbAllowed()){rememberSummary(null);return}
+   if(summaryAt&&performance.now()-summaryAt<30000)return;
+   if(summaryJob)return summaryJob.promise;
+   const job=summaryJob={ctrl:new AbortController()};
+   job.promise=facebook('overview',{},job.ctrl).then(value=>{
+    if(!valid()||summaryJob!==job)return;
+    summaryJob=null;rememberSummary(value);
+   }).catch(e=>{
+    if(summaryJob!==job)return;
+    summaryJob=null;throw e;
+   });
+   return job.promise;
+  }
+  function openInbox(){
+   const request=loadFbSummary();
+   draw();
+   if(!request)return;
+   const job=summaryJob,target=one('.rc-reception');
+   // Ne pas reconstruire la navigation ou le bouton sous le doigt pendant un clic.
+   void request.then(()=>{
+    if(!valid()||!fbWorkspace()||reading||job.cancelled||!target.isConnected)return;
+    const next=document.createElement('template');next.innerHTML=reception();
+    const update=selector=>target.querySelector(selector).replaceWith(next.content.querySelector(selector));
+    update('.rc-heading .source');update('.mailbox');
+    if(target.querySelector('.rc-heading button').dataset.act!==next.content.querySelector('.rc-heading button').dataset.act)
+     update('.rc-heading button');
+    const nav=one('nav [data-v="desk"]'),count=fbSummary?.overview?.open;
+    nav.querySelector('.number')?.remove();
+    if(count){
+     const badge=document.createElement('b');badge.className='number';badge.textContent=count;nav.append(badge);
+    }
+   }).catch(()=>{if(valid()&&!job.cancelled)stop()});
   }
   async function syncFbSummary(){
    if(!fbAllowed()||document.hidden||!(screen==='desk'||(screen==='settings'&&section==='connections')))return;
    if(screen!=='desk'){
     if(!fbReadable(data))return;
     screen='desk';selected=null;filters={};
-    fbSummary={stage:'connected',page:data?.page,replies:data?.replies};
+    if(!fbReadable(fbSummary)){rememberSummary({stage:'connected',page:data.page,replies:data.replies});summaryAt=0}
     data=null;
    }
    return readFacebook();
@@ -916,10 +985,8 @@ SOFTWARE.
   }
   async function fetchFacebook(visible,history){
    const request=()=>facebook('preview',history?{history}:{});
-   if(!fbLinked){
-    const state=await facebook('status');
-    if(!visible()||!fbReadable(state))return state;
-   }
+   // Le serveur vérifie la Page et les droits dans preview, même si les compteurs tardent.
+   // Sans association utilisable il renvoie son état avant tout accès à Meta.
    const result=await request();
    if(!visible())return;
    if(result.error!=='slow'||!lastRead||Date.now()-lastRead>=5000)return result;
@@ -932,6 +999,7 @@ SOFTWARE.
    const switching=(reading?.preview?.history||0)!==history;
    const mode=switching?'open':reading?.mode||'open',type=switching?'all':reading?.type||'all';
    if(!fbWorkspace()||document.hidden||reading?.pending)return;
+   cancelSummary();
    const version=++readVersion;
    const visible=()=>valid()&&!document.hidden&&version===readVersion&&fbWorkspace();
    // A hidden in-flight request is discarded. Only settled previews can resume.
@@ -947,12 +1015,13 @@ SOFTWARE.
     if(!visible()||!result)return;
     if(!result.error&&result.stage==='connected'&&result.preview){
      lastRead=Date.now();
-     fbSummary={stage:'connected',overview:result.overview,page:result.page,replies:result.replies};
+     rememberSummary({stage:'connected',overview:result.overview,page:result.page,replies:result.replies});
      reading={type,mode,page:result.page,id:result.id,preview:result.preview,replies:result.replies===true,offersReplies:result.offersReplies===true};
      const counts=fbTotals(fbRows(result.preview).filter(r=>type==='all'||r.lane===type));
      if(!counts[mode]&&mode==='open')reading.mode=counts.uncertain?'uncertain':counts.done?'done':counts.handled?'handled':mode;
      if(switching)one('#workspace').scrollTop=0;
     }else{
+     if(!result.error&&result.stage!=='connected')rememberSummary({stage:result.stage});
      const hint=result.error?fbError[result.error]||fbError.offline:
       result.stage==='ready'?'Connecte la Page Facebook dans Intégrations.':
       fbPending(result)?'Termine l’association de la Page dans Intégrations.':
@@ -1055,7 +1124,8 @@ SOFTWARE.
    if(key==='finish'||key==='status')reconcileFacebook(answer,data);
    if(key==='finish'&&answer.stage==='waiting')answer.early=true;
    if(key==='confirm'&&answer.stage==='connected'&&!answer.error)message=answer.replies?'Réponses publiques autorisées. Ouvre Réception pour répondre.':'Page associée. Actualise Facebook pour consulter les retours.';
-   if(key==='disconnect'&&answer.stage==='ready'){fbSummary=null;message='Accès retiré de StopFlow.'}
+   if(key==='disconnect'&&answer.stage==='ready'){rememberSummary(null);message='Accès retiré de StopFlow.'}
+   if(['confirm','status','finish','cancel'].includes(key)&&!answer.error)summaryAt=0;
    if(key==='confirm'&&answer.stage==='connected'&&fbAllowed())await loadFbSummary();
    if(key==='status'&&answer.stage==='connected'&&!answer.error)message='Connexion Facebook vérifiée.';
    data=answer;draw();
@@ -1202,18 +1272,37 @@ SOFTWARE.
    if(one('.thread'))one('.thread').scrollTop=one('.thread').scrollHeight;
   }
   async function loadSettings(){
-   data=section==='connections'?reconcileFacebook(await facebook(),data):await rpc(['cost','instructions'].includes(section)?'settings':section);
    if(section==='cost'&&fbAllowed()){
-    const usage=await facebook('draft_budget');
-    data.reserved=Number.isInteger(usage?.cents)?usage.cents:null;
-   }
+    const [settings,usage]=await Promise.all([rpc('settings'),facebook('draft_budget')]);
+    data={...settings,reserved:Number.isInteger(usage?.cents)?usage.cents:null};
+   }else data=section==='connections'?reconcileFacebook(await facebook(),data):await rpc(['cost','instructions'].includes(section)?'settings':section);
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
    if(reading){forgetFacebook();draw()}
-   if(!Object.hasOwn(pages(),k))k='desk';if(k==='settings')await loadSettings();else data=null;
-   if(k==='desk'||k==='stats'||k==='settings'&&section==='connections'&&fbReadable(data))await loadFbSummary();
-   screen=k;selected=null;tab='conversation';filters=f;draw();
+   if(!Object.hasOwn(pages(),k))k='desk';
+   const inbox=k==='desk'&&fbAllowed();
+   if(k==='settings'){
+    await loadSettings();
+    if(section==='connections'){
+     if(fbReadable(data)){
+      if(data.stage==='connected'&&data.replies!==fbSummary?.replies)summaryAt=0;
+      await loadFbSummary();
+     }else if(!data.error)rememberSummary(null);
+    }
+   }else{
+    data=null;
+    // Réception et Réglages n'exploitent aucun dossier. Les autres vues
+    // partagent le premier lot complet jusqu'à une modification ou actualisation.
+    if(!inbox){
+     const folders=foldersReady?null:load();
+     if(k==='stats')await Promise.all([folders,loadFbSummary()]);
+     else await folders;
+    }
+   }
+   screen=k;selected=null;tab='conversation';filters=f;
+   if(inbox)return openInbox();
+   draw();
   }
   async function selectCase(id){
    forgetFacebook();await detail(id);tab='conversation';
@@ -1290,7 +1379,10 @@ SOFTWARE.
     case 'period':range=v;return draw();
     case 'refresh':{
      if(reading)return;
-     profile=await rpc('access');await load();if(selected)return selectCase(selected.id);
+     profile=await rpc('access');if(!fbAllowed())rememberSummary(null);
+     foldersReady=false;
+     if(screen==='stats')summaryAt=0;
+     if(selected){await load();return selectCase(selected.id)}
      return go(screen,filters);
     }
     case 'clear':return go(screen);
@@ -1394,8 +1486,9 @@ SOFTWARE.
    const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;e.preventDefault();void work(()=>action(b.dataset.act,b.dataset.v))});
   await work(async()=>{
    subscription=supabaseClient.auth.onAuthStateChange?.((evt,s)=>{if(evt==='SIGNED_OUT'||s?.user?.id&&s.user.id!==user)stop()})?.data?.subscription;
-   profile=await rpc('access');await load();await go(initial);
+   profile=await rpc('access');await go(initial);
   });
+  opening.remove();
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!active)check(true)});
  window.stopflowRelation=Object.freeze({open,summary,decorate});
