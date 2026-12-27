@@ -41,7 +41,10 @@ const jwt = (actor = 0, s = actor) =>
     /=/g,
     "",
   ) + ".sig";
-let storyMode = "", storyPosts = 0;
+let storyMode = "ready", storyPosts = 0;
+let threadMode = "", archive = false;
+let graphPosts = 0;
+const pageText = "Merci, à bientôt au restaurant !";
 let writes = 0, commentNo = 666666;
 let mode = "ok", calls = 0, directCalls = 0, listCalls = 0;
 let directTasks: unknown = ["MODERATE"];
@@ -64,6 +67,11 @@ const fetcher: typeof fetch = async (input, opts) => {
     }
     return Response.json(owner);
   }
+  const fail = (code: number) =>
+    Response.json(
+      { error: { code, message: "synthetic-private-diagnostic" } },
+      { status: 400 },
+    );
   calls++;
   assert.equal(u.origin, "https://graph.facebook.com");
   assert.equal(opts?.redirect, "error");
@@ -80,6 +88,76 @@ const fetcher: typeof fetch = async (input, opts) => {
     }
     assert.equal(args.get("fb_exchange_token"), "synthetic-short");
     return Response.json({ access_token: "synthetic-user" });
+  }
+  if (u.pathname === "/v26.0/" + pageId + "_101/comments") {
+    assert.equal(opts?.method, "GET");
+    assert.equal(h.get("authorization"), "Bearer synthetic-page");
+    return mode === "recover"
+      ? Response.json({
+        data: [{ id: "101_123", message: "Retrouvé", can_comment: true }],
+      })
+      : fail(200);
+  }
+  if (u.pathname === "/v26.0/" + pageId + "_102/comments") {
+    return Response.json({ data: [] });
+  }
+  if (
+    opts?.method === "GET" && u.pathname.endsWith("/comments") &&
+    u.searchParams.get("summary") === "total_count"
+  ) {
+    assert.equal(h.get("authorization"), "Bearer synthetic-page");
+    assert.match(u.searchParams.get("appsecret_proof") || "", /^[a-f0-9]{64}$/);
+    assert.equal(u.searchParams.get("filter"), "toplevel");
+    assert.equal(
+      u.searchParams.get("fields"),
+      "from{id},message,created_time,is_hidden",
+    );
+    assert.equal(u.searchParams.get("limit"), "50");
+    const ours = {
+      from: { id: pageId, name: "synthetic-private" },
+      message: pageText,
+      created_time: "2026-01-05T15:22Z",
+    };
+    const other = {
+      from: { id: "44445555", name: "Bistro Démo" },
+      message: "rawPrivate",
+    };
+    if (threadMode === "unavailable") return fail(200);
+    if (threadMode === "rate") return fail(613);
+    if (threadMode === "missing") return Response.json({ data: [] });
+    if (threadMode === "malformed") {
+      return Response.json({ data: [null], summary: { total_count: 1 } });
+    }
+    if (threadMode === "count") {
+      return Response.json({ data: [], summary: { total_count: 2 } });
+    }
+    if (threadMode === "paged") {
+      return Response.json({
+        data: [other],
+        summary: { total_count: 1 },
+        paging: { next: "synthetic-url" },
+      });
+    }
+    const data = threadMode === "found"
+      ? [other, ours, {
+        ...ours,
+        message: "ancienne réponse",
+        created_time: "2026-01-04T15:22Z",
+      }]
+      : threadMode === "hidden"
+      ? [{ ...ours, is_hidden: true }]
+      : threadMode === "redacted"
+      ? [{ message: "rawPrivate" }]
+      : threadMode === "other"
+      ? [other]
+      : threadMode === "story" && u.pathname.includes("222222_")
+      ? [ours]
+      : threadMode === "image"
+      ? [{ from: { id: pageId } }]
+      : threadMode === "long"
+      ? [{ ...ours, message: "x".repeat(2401) }]
+      : [];
+    return Response.json({ data, summary: { total_count: data.length } });
   }
   if (u.pathname === "/v26.0/222222_111111/comments") {
     assert.equal(h.get("authorization"), "Bearer synthetic-page");
@@ -143,11 +221,6 @@ const fetcher: typeof fetch = async (input, opts) => {
       })),
     });
   }
-  const fail = (code: number) =>
-    Response.json(
-      { error: { code, message: "synthetic-private-diagnostic" } },
-      { status: 400 },
-    );
   if (u.pathname === "/v26.0/" + pageId) {
     directCalls++;
     assert.equal(u.searchParams.get("fields"), "id,name,access_token");
@@ -200,6 +273,32 @@ const fetcher: typeof fetch = async (input, opts) => {
   if (mode === "broken") throw Error("synthetic-offline");
   if (u.pathname === "/v26.0/" + pageId + "/ratings") {
     if (mode === "partial") return fail(200);
+    if (archive) {
+      const after = u.searchParams.get("after");
+      assert.equal(u.searchParams.get("limit"), "10");
+      if (after) {
+        assert.equal(after, "private cursor +/=");
+        return Response.json({
+          data: [{
+            open_graph_story: { id: "222222_111111" },
+            review_text: "Avis ancien",
+          }],
+        });
+      }
+      return Response.json({
+        data: Array.from(
+          { length: 10 },
+          (_, i) => ({
+            open_graph_story: { id: "333333_" + (i + 101) },
+            review_text: "Avis " + i,
+          }),
+        ),
+        paging: {
+          next: "https://synthetic.invalid/must-not-follow",
+          cursors: { after: "private cursor +/=" },
+        },
+      });
+    }
     return Response.json({
       data: [{
         ...(storyMode
@@ -224,6 +323,39 @@ const fetcher: typeof fetch = async (input, opts) => {
     });
   }
   assert.equal(u.pathname, "/v26.0/" + pageId + "/posts");
+  graphPosts++;
+  if (mode === "recover") {
+    return Response.json({
+      data: [{ id: pageId + "_101" }, { id: pageId + "_102" }],
+    });
+  }
+  if (mode === "coverage") {
+    return Response.json({
+      data: [
+        { id: pageId + "_101" },
+        {
+          id: pageId + "_102",
+          comments: {
+            data: [{
+              id: "102_11",
+              from: { id: pageId },
+              message: "rawPrivate",
+            }, null],
+            paging: { next: "synthetic-url" },
+          },
+        },
+        ...[103, 104, 105].map((pid) => ({
+          id: pageId + "_" + pid,
+          comments: {
+            data: Array.from(
+              { length: 10 },
+              (_, i) => ({ id: pid + "_" + i, message: "Test" }),
+            ),
+          },
+        })),
+      ],
+    });
+  }
   if (mode === "revoke_at_claim") {
     await sql.unsafe(
       "update auth.sessions set not_after=now()-interval '3 seconds'",
@@ -828,6 +960,169 @@ try {
     await resetDelay();
     return (await run("preview")).preview;
   };
+  storyMode = "ready";
+  threadMode = "story";
+  const mixed = await recent();
+  assert.equal(mixed.reviews[0].replyState, "published");
+  assert.equal(mixed.reviews[0].canReply, false);
+  assert.equal(mixed.reviews[0].thread.body, pageText);
+  assert.equal(mixed.comments[0].replyState, "open");
+  assert.equal((await run("overview")).overview.done, 1);
+  assert.equal((await run("overview")).overview.open, 1);
+  assert.equal(
+    (await post({ action: "resume_view", ref: mixed.reviews[0].ref })).state,
+    "published",
+  );
+  assert.equal(
+    (await post({
+      action: "reply_review",
+      ref: mixed.reviews[0].ref,
+      message: "Double",
+    })).error,
+    "already_answered",
+  );
+  assert.equal(
+    (await post({ action: "reply_done", ref: mixed.reviews[0].ref })).error,
+    "already_answered",
+  );
+  threadMode = "found";
+  const found = await recent();
+  for (const r of [found.reviews[0], found.comments[0]]) {
+    assert.equal(r.replyState, "published");
+    assert.equal(r.thread.body, pageText);
+    assert.equal(r.thread.at, "2026-01-05T15:22:00.000Z");
+    assert.equal(r.canReply, false);
+  }
+  assert.equal((await run("overview")).overview.done, 2);
+  assert.equal(
+    (await sql.unsafe("select * from private.rc_fb_replies")).length,
+    0,
+  );
+  assert(
+    !/Merci|222222|555555|rawPrivate|synthetic/.test(
+      JSON.stringify(await sql.unsafe("select * from private.rc_fb_overview")),
+    ),
+  );
+  threadMode = "image";
+  const image = (await recent()).reviews[0];
+  assert.equal(image.replyState, "published");
+  assert.equal(image.thread.body, "");
+  threadMode = "long";
+  const long = (await recent()).comments[0].thread;
+  assert.equal(long.truncated, true);
+  assert.equal(long.body.length, 2400);
+  threadMode = "other";
+  const external = await recent();
+  assert.equal(external.reviews[0].thread.status, "clear");
+  assert.equal(external.comments[0].replyState, "open");
+  assert.equal((await run("overview")).overview.done, 0);
+  for (
+    const test of [
+      "missing",
+      "count",
+      "paged",
+      "malformed",
+      "hidden",
+      "redacted",
+      "unavailable",
+      "rate",
+    ]
+  ) {
+    threadMode = test;
+    const uncertain = await recent();
+    for (const entry of [uncertain.comments[0], uncertain.reviews[0]]) {
+      assert.equal(entry.replyState, "unverified", test);
+      assert.equal(entry.canReply, false);
+      assert(!entry.thread.body);
+    }
+    assert.equal(
+      uncertain.reviews[0].thread.status,
+      ({
+        missing: "incomplete",
+        count: "incomplete",
+        paged: "incomplete",
+        malformed: "incomplete",
+        hidden: "identity",
+        redacted: "identity",
+        unavailable: "unavailable",
+        rate: "slow",
+      } as Record<string, string>)[test],
+    );
+    const stats = (await run("overview")).overview;
+    assert.equal(stats.open, 0);
+    assert.equal(stats.uncertain, 2);
+  }
+  const unchecked = (await recent()).reviews[0].ref;
+  assert.equal(
+    (await post({ action: "reply_manual", ref: unchecked })).state,
+    "manual",
+  );
+  assert.equal((await run("overview")).overview.done, 1);
+  assert.equal(
+    (await post({ action: "reply_reopen", ref: unchecked })).state,
+    "unverified",
+  );
+  assert.equal(
+    (await post({ action: "resume_view", ref: unchecked })).state,
+    "unverified",
+  );
+  threadMode = "";
+  mode = "recover";
+  const recovered = await recent();
+  assert.equal(recovered.comments[0].body, "Retrouvé");
+  assert.equal(recovered.comments[0].canReply, true);
+  assert(!recovered.incomplete);
+  mode = "coverage";
+  const capped = await recent();
+  assert.equal(capped.comments.length, 20);
+  assert.deepEqual(capped.coverage, {
+    missing: 1,
+    paged: 1,
+    unreadable: 1,
+    capped: true,
+  });
+  mode = "grant";
+  archive = true;
+  const first = await recent();
+  assert(first.hasMore && first.history === 0 && first.reviews.length === 10);
+  assert(!JSON.stringify(first).includes("private cursor"));
+  const beforeArchive = await run("overview");
+  const postCount = graphPosts;
+  await resetDelay();
+  const older = (await post({ action: "preview", history: 1 })).preview;
+  assert.equal(older.reviews[0].body, "Avis ancien");
+  assert.equal(older.comments.length, 0);
+  assert.equal(older.hasMore, false);
+  assert.equal(older.history, 1);
+  assert.equal(graphPosts, postCount);
+  assert.deepEqual(await run("overview"), beforeArchive);
+  assert.equal(
+    (await post({
+      action: "reply_review",
+      ref: older.reviews[0].ref,
+      message: "Test",
+    })).stage,
+    "review",
+  );
+  for (const n of [-1, 1.5, 5, "2", null]) {
+    await post({ action: "preview", history: n }, jwt(), 400);
+  }
+  await post({ action: "overview", history: 1 }, jwt(), 400);
+  await post(
+    { action: "preview", after: "http://synthetic.invalid" },
+    jwt(),
+    400,
+  );
+  await resetDelay();
+  assert.equal(
+    (await post({ action: "preview", history: 2 })).error,
+    "history",
+  );
+  archive = false;
+  assert.equal(writes + storyPosts, 0);
+  console.log(
+    "PASS réponses de la Page, identités, absence de preuve, synthèse, masquage, couverture, historique et isolation.",
+  );
   const beforeBlocked = (await run("draft_budget")).cents;
   for (const test of ["blank", "clipped"]) {
     mode = test;
@@ -860,6 +1155,8 @@ try {
   );
   let feed = await recent();
   assert(feed.reviews[0].ref && !feed.reviews[0].canReply);
+  assert.equal(feed.reviews[0].replyState, "unverified");
+  assert.equal(feed.reviews[0].thread.status, "no_thread");
   assert.equal(
     (await post({
       action: "reply_review",
@@ -928,6 +1225,13 @@ try {
     mode = a;
     assert.equal((await post(approved)).error, why);
   }
+  mode = "grant";
+  threadMode = "found";
+  assert.equal((await post(approved)).error, "already_answered");
+  threadMode = "unavailable";
+  assert.equal((await post(approved)).error, "thread_unverified");
+  assert.equal(writes, 0);
+  threadMode = "";
   mode = "closed";
   const blocked = (await recent()).comments[0];
   assert(!blocked.canReply);
@@ -953,7 +1257,8 @@ try {
   );
   assert.equal((await recent()).comments[0].replyState, "published");
   assert.equal((await run("overview")).overview.done, 1);
-  assert.equal((await run("overview")).overview.open, 1);
+  assert.equal((await run("overview")).overview.open, 0);
+  assert.equal((await run("overview")).overview.uncertain, 1);
   assert.equal(writes, 1);
   for (const scenario of ["timeout", "no_id", "denied_write"]) {
     mode = scenario;
@@ -965,6 +1270,11 @@ try {
     const state = scenario === "denied_write" ? "refused" : "unknown";
     assert.equal((await post(packet)).state, state);
     assert.equal((await recent()).comments[0].replyState, state);
+    if (state === "unknown") {
+      threadMode = "found";
+      assert.equal((await recent()).comments[0].replyState, "unknown");
+      threadMode = "";
+    }
     assert.equal((await post(packet)).error, "busy_reply");
     assert.equal(writes, before + 1);
   }
@@ -991,6 +1301,9 @@ try {
   storyMode = "";
   assert.equal((await post(sendReview)).error, "changed");
   storyMode = "ready";
+  threadMode = "story";
+  assert.equal((await post(sendReview)).error, "already_answered");
+  threadMode = "";
   assert.equal(storyPosts, 0);
   assert.equal((await post(sendReview)).state, "published");
   assert.equal((await post(sendReview)).error, "busy_reply");

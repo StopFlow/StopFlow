@@ -14,7 +14,9 @@ import {
   currentReview,
   FbError,
   type FeedItem,
+  inspectThread,
   postReply,
+  type preview,
 } from "./rc-fb-graph.ts";
 
 type Link = {
@@ -36,6 +38,8 @@ type Ref = {
   brief?: Brief;
   bodyHash?: string;
   reviewed?: number;
+  history?: number;
+  check?: Check;
 };
 const owner = ({ who, link }: Context) =>
   [who.actor, who.session, link.link_id, link.page_id].join(":");
@@ -58,24 +62,48 @@ export const replyActions = [
 ];
 export const configOk = (id?: string) => !!id && /^[0-9]{6,24}$/.test(id);
 
-// Read the last successful window without calling Meta. Changes of state are reflected immediately.
-export async function overview(sql: DB, actor: string) {
-  const [s] = await sql`select checked_at,reviews,comments,incomplete,
-    (select count(*)::int from private.rc_fb_replies r where r.target=any(o.targets) and state='handled') as ignored,
-    (select count(*)::int from private.rc_fb_replies r where r.target=any(o.targets) and state in ('published','manual')) as done,
-    (select count(*)::int from private.rc_fb_replies r where r.target=any(o.targets) and state in ('sending','unknown')) as uncertain
-    from private.rc_fb_overview o where o.actor=${actor}`;
-  if (!s) return null;
-  const total = (s.reviews || 0) + (s.comments || 0);
-  return { ...s, open: Math.max(0, total - s.ignored - s.done - s.uncertain) };
+type Check = "page" | "clear" | "unverified";
+function stateFor(recorded?: string, check?: Check) {
+  // A Page response identifies a handled thread, never the outcome of an ambiguous POST.
+  if (recorded === "unknown" || recorded === "sending") return recorded;
+  if (check === "page") return "published";
+  if (recorded && recorded !== "refused") return recorded;
+  if (check !== "clear") return "unverified";
+  return recorded || "open";
 }
 
-type Window = {
-  reviews: FeedItem[] | null;
-  comments: FeedItem[] | null;
-  incomplete: boolean;
-  problems: (string | null)[];
-};
+// One classification rule for counters, the reader and tab resumption.
+// Pre-upgrade snapshots have no observations. Do not infer a missing reply.
+export async function overview(sql: DB, actor: string) {
+  const rows = await sql`select o.checked_at,o.reviews,o.comments,o.incomplete,
+    k.target is not null as present,k.observation,r.state
+    from private.rc_fb_overview o
+    left join lateral unnest(o.targets, o.reply_checks) as k(target,observation) on true
+    left join private.rc_fb_replies r on r.target=k.target
+    where o.actor=${actor}`;
+  if (!rows.length) return null;
+  const { checked_at, reviews, comments, incomplete } = rows[0];
+  const result = {
+    checked_at,
+    reviews,
+    comments,
+    incomplete,
+    open: 0,
+    ignored: 0,
+    done: 0,
+    uncertain: 0,
+  };
+  for (const row of rows) {
+    if (!row.present) continue;
+    const state = stateFor(row.state, row.observation);
+    if (state === "handled") result.ignored++;
+    else if (state === "published" || state === "manual") result.done++;
+    else if (state === "open" || state === "refused") result.open++;
+    else result.uncertain++;
+  }
+  return result;
+}
+type Window = Awaited<ReturnType<typeof preview>>;
 // Keep identifiers and comment targets server-side. References are bound to this session and link.
 export async function prepareWindow(
   ctx: Context,
@@ -101,7 +129,14 @@ export async function prepareWindow(
     // reference for triage even when drafting and direct replies are blocked.
     const usable = !clipped && !!(row.body.trim() || row.opinion || row.rating);
     const review = kind === "review" && !!story && usable;
+    const check: Check = row.thread?.status === "page"
+      ? "page"
+      : row.thread?.status === "clear"
+      ? "clear"
+      : "unverified";
     const value: Ref = {
+      check,
+      history: feed.history,
       kind,
       brief: usable ? brief(row) : undefined,
       page,
@@ -109,7 +144,8 @@ export async function prepareWindow(
       cid: t?.cid || (review ? story! : ""),
       pid: t?.pid || "",
       digest: t ? await fingerprint(t) : review ? await reviewDigest(row) : "",
-      can: link.replies && (kind === "comment" ? !!t?.can : review),
+      can: check === "clear" && link.replies &&
+        (kind === "comment" ? !!t?.can : review),
       until: Date.now() + 10 * 60_000,
     };
     const ref = await seal(
@@ -119,6 +155,7 @@ export async function prepareWindow(
     );
     return {
       key,
+      check,
       visible: {
         ...visible,
         ...(!usable ? { canDraft: false, truncated: !!clipped } : {}),
@@ -135,34 +172,45 @@ export async function prepareWindow(
   }
   const reviews = await rows(feed.reviews, "review"),
     comments = await rows(feed.comments, "comment");
-  const targets = [...(reviews || []), ...(comments || [])].map((r) => r.key);
+  const windowRows = [...(reviews || []), ...(comments || [])];
+  const targets = windowRows.map((r) => r.key);
+  const checks = windowRows.map((r) => r.check);
   const known =
     await sql`select target,state from private.rc_fb_replies where target=any(${targets}::text[])`;
   const view = (list: typeof reviews) =>
-    list && list.map(({ key, visible, ref, canReply }) => ({
+    list && list.map(({ key, check, visible, ref, canReply }) => ({
       ...visible,
       ref,
       canReply,
-      replyState: known.find((x) => x.target === key)?.state || "open",
+      replyState: stateFor(known.find((x) => x.target === key)?.state, check),
     }));
   // The same server timestamp used by the rate limiter orders concurrent readings.
-  const snapshot =
-    await sql`insert into private.rc_fb_overview as prev (actor,checked_at,targets,reviews,comments,incomplete)
+  // Historical review pages must never replace the recent inbox counters.
+  if (!feed.history) {
+    const snapshot =
+      await sql`insert into private.rc_fb_overview as prev (actor,checked_at,targets,reviews,comments,incomplete,reply_checks)
     select actor,${checkedAt},${targets}::text[],${
-      reviews?.length ?? null
-    }::int,
-    ${comments?.length ?? null}::int,${feed.incomplete} from private.rc_fb_links
+        reviews?.length ?? null
+      }::int,
+    ${comments?.length ?? null}::int,${
+        feed.incomplete || feed.problems.some(Boolean)
+      },${checks}::text[] from private.rc_fb_links
     where actor=${who.actor} and link_id=${link.link_id}
       and private.rc_rights(actor) @> array['connections','reviews']::text[]
     on conflict(actor) do update set checked_at=excluded.checked_at,targets=excluded.targets,
-      reviews=excluded.reviews,comments=excluded.comments,incomplete=excluded.incomplete
+      reviews=excluded.reviews,comments=excluded.comments,incomplete=excluded.incomplete,reply_checks=excluded.reply_checks
     where prev.checked_at<=excluded.checked_at returning 1`;
-  if (!snapshot.length) {
-    const [linked] =
-      await sql`select 1 from private.rc_fb_links where actor=${who.actor} and link_id=${link.link_id}`;
-    throw new FbError(linked ? "stale" : "denied");
+    if (!snapshot.length) {
+      const [linked] =
+        await sql`select 1 from private.rc_fb_links where actor=${who.actor} and link_id=${link.link_id}`;
+      throw new FbError(linked ? "stale" : "denied");
+    }
   }
   return {
+    coverage: feed.coverage,
+    history: feed.history,
+    hasMore: feed.hasMore,
+    historyLimit: feed.historyLimit,
     reviews: view(reviews),
     comments: view(comments),
     problems: feed.problems,
@@ -239,8 +287,9 @@ export async function replyAction(
       where l.actor=${who.actor} and l.link_id=${link.link_id}
       and private.rc_rights(l.actor) @> array['connections','reviews']::text[]`;
     if (!row || t.until <= Date.now()) throw new FbError("stale");
-    return { stage: "resumed", state: row.state || "open" };
+    return { stage: "resumed", state: stateFor(row.state, t.check) };
   }
+  if (t.check === "page") throw new FbError("already_answered");
   if (d.action === "draft_claim") {
     if (!t.brief) throw new FbError("stale");
     return reserve(
@@ -258,7 +307,7 @@ export async function replyAction(
     const rows =
       await sql`delete from private.rc_fb_replies where target=${target} and state in ('handled','manual') returning 1`;
     if (!rows.length) throw new FbError("busy_reply");
-    return { state: "open" };
+    return { state: stateFor(undefined, t.check) };
   }
   if (d.action === "reply_done" || d.action === "reply_manual") {
     const next = d.action === "reply_manual" ? "manual" : "handled";
@@ -290,7 +339,14 @@ export async function replyAction(
       pageLabel(who.actor, link.page_id),
       link.sealed,
     );
-    const fresh = await currentReview(fetcher, secret, token, t.page, t.cid);
+    const fresh = await currentReview(
+      fetcher,
+      secret,
+      token,
+      t.page,
+      t.cid,
+      t.history,
+    );
     if (await reviewDigest(fresh) !== t.digest) throw new FbError("changed");
     return { cid: t.cid, can: true };
   };
@@ -337,6 +393,11 @@ export async function replyAction(
     }
     live = comment;
   }
+  // Check again after approval. Another person may have replied directly
+  // on Facebook since this tab was opened. Never retry a write.
+  const thread = await inspectThread(fetcher, secret, token, t.page, t.cid);
+  if (thread.status === "page") throw new FbError("already_answered");
+  if (thread.status !== "clear") throw new FbError("thread_unverified");
   // Commit before calling Meta. A crash or timeout leaves the claim in place.
   const claim =
     await sql`insert into private.rc_fb_replies as existing (target,actor,state)

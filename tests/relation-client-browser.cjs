@@ -28,7 +28,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
  const token=()=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:ACTOR,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'),'SYNTHETIC_SIGNATURE'].join('.');
  const json=(r,b,status=200)=>r.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':ORIGIN,'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,accept,accept-profile,content-profile,range,x-supabase-api-version,cache-control,pragma','access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'},body:JSON.stringify(b)});
  const fb={stage:'setup',actions:[]};
- const facebookStub=({action,id,ref,message,confirm,ticket})=>{
+ const facebookStub=({action,id,ref,message,confirm,ticket,history})=>{
   const overview=()=>{
    if(!fb.statuses)return null;
    const reviews=fb.read.reviews.length,comments=fb.read.comments.length;
@@ -58,8 +58,14 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
    return {...page,stage:fb.stage='connected',replies:true};
   }
   if(action==='preview'&&fb.problem)return {error:fb.problem};
+  if(action==='preview'&&history){
+   assert.equal(history,1);
+   return {...page,stage:'connected',overview:overview(),preview:{history,hasMore:false,comments:[],reviews:[
+    {ref:'archive',at:'2021-10-10T18:00Z',opinion:'positive',body:'Ancien avis',thread:{status:'page',body:'Merci de votre visite !'},replyState:'published'}
+   ]}};
+  }
   if(action==='preview'&&fb.statuses){
-   const format=x=>({...x,replyState:fb.statuses[x.ref]||'open',brief:{tone:'satisfait',tags:['lunch']},canReply:fb.writeGranted&&(x.ref.startsWith('c')||fb.story)});
+   const format=x=>({...x,replyState:fb.statuses[x.ref]||'open',brief:{tone:'satisfait',tags:['lunch']},canReply:fb.writeGranted&&(x.ref.startsWith('c')||fb.story)&&!['published','unverified'].includes(fb.statuses[x.ref])});
    return {...page,stage:'connected',overview:overview(),preview:{...fb.read,reviews:fb.read.reviews.map(format),comments:fb.read.comments.map(format)}};
   }
   if(action==='reply_review'){
@@ -315,7 +321,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
   reviews:null,problems:['permissions',null],incomplete:true};
  await tap('fb-sync');await verify('fb-no-reviews');
  assert.match(await results.innerText(),/15\/07\/2026 · 00:15/);
- assert.match(await root.locator('main').innerText(),/Lecture partielle/);assert.match(await root.locator('main').innerText(),/Avis indisponibles/);
+ assert.match(await root.locator('main').innerText(),/Facebook n’a pas transmis tous les commentaires/);assert.match(await root.locator('main').innerText(),/Avis indisponibles/);
  assert.doesNotMatch(await root.locator('main').innerText(),/Avis · 0/);
  fb.read={reviews:[
   {at:'2026-11-22T12:05Z',body:'Retour de démonstration',opinion:'positive'},
@@ -349,6 +355,45 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await lines.first().waitFor({timeout:8000});assert.match(await results.innerText(),/Avis fictif/);
  await nav('settings');
  assert.equal(api.filter(k=>k==='create').length,beforeRead);
+ stage='Page replies and history';
+ await view(1366,920);
+ fb.statuses={r0:'published',r1:'unverified'};
+ fb.read={history:0,hasMore:true,coverage:{missing:1,paged:2,capped:true},incomplete:true,problems:[null,null],
+  reviews:[
+   {at:'2026-12-03T11:00Z',ref:'r0',opinion:'negative',body:'Service un peu long.',thread:{status:'page',body:'Merci de nous avoir prévenus. <img src=x>',at:'2026-12-04T10:00Z'}},
+   {at:'2026-11-02T18:30Z',ref:'r1',opinion:'positive',body:'Merci pour le service.',thread:{status:'identity'}}
+  ],comments:[{at:'2026-12-10T11:00Z',ref:'c1',body:'Bonjour',post:'Marché',thread:{status:'clear'}}]};
+ await tap('fb-sync');const beforeThreads=nReads();
+ for(const k of ['open','uncertain','done'])assert.equal(await metric(k).innerText(),'1');
+ const screenText=await root.locator('main').innerText();
+ assert.match(screenText,/liste des commentaires pour 1 publication/);assert.match(screenText,/20 commentaires/);
+ assert.doesNotMatch(screenText,/Lecture partielle/);assert.match(screenText,/Aucune réponse de la Page visible/);
+ await tap('fb-mode','done');
+ assert.match(await results.innerText(),/Réponse de L’Union/);
+ assert.match(await results.innerText(),/Merci de nous avoir prévenus/);
+ assert.equal(await root.locator('.response img').count(),0);
+ assert.equal(await doAct('fb-item-write').count(),0);
+ await verify('page-thread');await shot('page-thread');
+ for(const [w,h] of [[320,690],[390,844],[761,900],[834,1112],[1280,920]]){
+  await view(w,h);await verify('thread-tabs');await choose('r-0');await verify('thread-text');
+  if(w<=760){await shot('thread-'+w);await tap('fb-list')}
+ }
+ await tap('fb-mode','uncertain');await choose('r-1');await verify('identity-hidden');
+ assert.match(await results.innerText(),/auteurs ou commentaires sont masqués/);
+ assert.doesNotMatch(await results.innerText(),/Envoi à vérifier/);
+ await tap('fb-item-write','r-1');await field('fbText').fill('Merci !');await hideAndResume();
+ assert.equal(await field('fbText').inputValue(),'Merci !');
+ assert.equal(await doAct('fb-item-review').count(),0);
+ assert.equal(await doAct('fb-item-copy').count(),1);
+ await tap('fb-item-back');assert.equal(nReads(),beforeThreads);
+ await tap('fb-history','1');assert.equal(nReads(),beforeThreads+1);await verify('older-reviews');
+ assert.match(await results.innerText(),/Ancien avis/);assert.match(await results.innerText(),/Merci de votre visite/);
+ assert.equal(await field('fbType').locator('option[value="messages"]').count(),0);
+ assert.equal(await doAct('fb-history','2').count(),0);
+ assert.equal(await doAct('fb-item-write').count(),0);await shot('older-reviews');
+ await tap('fb-history','0');assert.equal(nReads(),beforeThreads+2);
+ assert.match(await results.innerText(),/Bonjour/);
+ await nav('settings');
  stage='Facebook overview';
  fb.statuses={};
  fb.read={reviews:[{at:'2026-12-03T11:00Z',ref:'r0',opinion:'positive',body:'Super !'}],
@@ -360,7 +405,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(await results.locator('[data-lane="recommendations"]').count(),1);
  assert.match(await lines.first().innerText(),/ancien menu/);
  assert.match(await lines.last().innerText(),/Super !/);
- assert.match(await root.locator('main').innerText(),/Lecture partielle/);
+ assert.match(await root.locator('main').innerText(),/Facebook n’a pas transmis tous les commentaires/);
  const beforeDesk=nReads();await nav('desk');assert.equal(nReads(),beforeDesk);
  assert.equal(await metric('open').innerText(),'3');
  await verify('queue-desk');await shot('queue-desk');

@@ -78,7 +78,7 @@ async function send(
     const response = await fetcher(url, {
       ...opts,
       redirect: "error",
-      signal: AbortSignal.timeout(10000),
+      signal: opts.signal ?? AbortSignal.timeout(10000),
     });
     const result = await response.json();
     if (!result || typeof result !== "object") throw new FbError("provider");
@@ -126,6 +126,7 @@ async function get(
   path: string,
   fields: string,
   limit?: number,
+  after?: string,
 ) {
   if (
     !/^(?:me\/(?:accounts|assigned_pages|permissions)|[0-9]{4,24}(?:\/(?:ratings|posts))?)$/
@@ -137,6 +138,7 @@ async function get(
   url.search = new URLSearchParams({
     fields,
     ...(limit ? { limit: String(limit) } : {}),
+    ...(after ? { after } : {}),
     appsecret_proof: await proof(secret, token),
   }).toString();
   return await send(fetcher, url, {
@@ -362,9 +364,9 @@ function date(value: unknown) {
 }
 // Explicit projections only. No authors, profile identifiers, media URLs or Graph paging links leave the server.
 const simpleFields =
-  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time}";
+  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time,from{id}}";
 const replyFields =
-  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time,can_comment,is_hidden}";
+  "id,message,created_time,comments.order(reverse_chronological).limit(10){id,message,created_time,can_comment,is_hidden,from{id}}";
 export type Candidate = {
   cid: string;
   pid: string;
@@ -380,6 +382,7 @@ function candidate(
 ): Candidate | null {
   // The target always comes from a Page-owned post read with the pinned Page token.
   if (
+    (c.from as RecordData | undefined)?.id === page ||
     typeof p.id !== "string" || !p.id.startsWith(page + "_") ||
     !/^[0-9]{4,24}_[0-9]{1,30}$/.test(p.id) ||
     typeof c.id !== "string" || !/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(c.id)
@@ -394,6 +397,42 @@ function candidate(
     can: c.can_comment === true && c.is_hidden !== true && !!body.trim() &&
       body.trim().length <= 2400,
   };
+}
+// A missing expanded edge is not evidence that the post has no comments.
+// Try the exact post once; an empty list is a valid result, an error is not.
+async function commentsForPost(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  post: RecordData,
+  rich: boolean,
+): Promise<RecordData | undefined> {
+  const edge = post.comments as RecordData | undefined;
+  if (Array.isArray(edge?.data)) return edge;
+  if (
+    typeof post.id !== "string" || !post.id.startsWith(page + "_") ||
+    !/^[0-9]{4,24}_[0-9]{1,30}$/.test(post.id)
+  ) return;
+  const url = new URL(graph + post.id + "/comments");
+  url.search = new URLSearchParams({
+    fields: "id,message,created_time,from{id}" +
+      (rich ? ",can_comment,is_hidden" : ""),
+    filter: "toplevel",
+    order: "reverse_chronological",
+    limit: "10",
+    appsecret_proof: await proof(secret, token),
+  }).toString();
+  try {
+    return await send(fetcher, url, {
+      method: "GET",
+      signal: AbortSignal.timeout(4000),
+      headers: { authorization: "Bearer " + token },
+    });
+  } catch (e) {
+    if (e instanceof FbError && e.message === "expired") throw e;
+    return undefined;
+  }
 }
 export async function currentCandidate(
   fetcher: Fetch,
@@ -413,7 +452,8 @@ export async function currentCandidate(
   );
   for (const p of posts) {
     if (p.id !== pid) continue;
-    const list = (p.comments as RecordData | undefined)?.data;
+    const list = (await commentsForPost(fetcher, secret, token, page, p, true))
+      ?.data;
     if (!Array.isArray(list)) break;
     for (const c of items(list).slice(0, 10)) {
       if (c.id === cid) return candidate(page, p, c);
@@ -431,31 +471,176 @@ export type FeedItem = {
   candidate: Candidate | null;
   story?: string;
   clipped?: boolean;
+  thread?: Thread;
 };
+type Thread = {
+  status: "page";
+  body: string;
+  at: string | null;
+  truncated: boolean;
+} | {
+  status:
+    | "clear"
+    | "no_thread"
+    | "incomplete"
+    | "identity"
+    | "unavailable"
+    | "slow";
+};
+
+// Only inspect the exact review story or public comment supplied by this Page.
+// Never follow a Graph URL or expose the identities of other commenters.
+export async function inspectThread(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  target: string,
+  signal: AbortSignal = AbortSignal.timeout(8000),
+): Promise<Thread> {
+  if (!/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(target) || target === page) {
+    return { status: "no_thread" };
+  }
+  const url = new URL(graph + target + "/comments");
+  url.search = new URLSearchParams({
+    fields: "from{id},message,created_time,is_hidden",
+    limit: "50",
+    filter: "toplevel",
+    summary: "total_count",
+    appsecret_proof: await proof(secret, token),
+  }).toString();
+  try {
+    const result = await send(fetcher, url, {
+      method: "GET",
+      signal,
+      headers: { authorization: "Bearer " + token },
+    });
+    const data = items(result.data);
+    const total = (result.summary as RecordData | undefined)?.total_count;
+    let found: Extract<Thread, { status: "page" }> | undefined;
+    let unidentified = false;
+    for (const r of data) {
+      const author = (r.from as RecordData | undefined)?.id;
+      if (!isPageId(author) || r.is_hidden === true) {
+        unidentified = true;
+        continue;
+      }
+      if (author !== page) continue;
+      const at = date(r.created_time);
+      if (!found || (at || "") > (found.at || "")) {
+        found = {
+          status: "page",
+          at,
+          body: text(r.message),
+          truncated: typeof r.message === "string" &&
+            r.message.trim().length > 2400,
+        };
+      }
+    }
+    if (found) return found;
+    if (unidentified) return { status: "identity" };
+    // A missing author, a missing count or unseen pages are never proof of absence.
+    if (
+      total !== data.length ||
+      data.length !== (result.data as unknown[]).length ||
+      (result.paging as RecordData | undefined)?.next
+    ) {
+      return { status: "incomplete" };
+    }
+    return { status: "clear" };
+  } catch (e) {
+    return {
+      status: e instanceof FbError && e.message === "slow"
+        ? "slow"
+        : "unavailable",
+    };
+  }
+}
+
+// Four workers share one deadline, including on a full 30-item page.
+async function inspectWindow(
+  fetcher: Fetch,
+  secret: string,
+  token: string,
+  page: string,
+  list: FeedItem[],
+) {
+  const signal = AbortSignal.timeout(8000);
+  let limited = false;
+  const queue = list.values();
+  async function worker() {
+    for (const row of queue) {
+      const id = row.story || row.candidate?.cid;
+      if (!id) row.thread = { status: "no_thread" };
+      else if (limited || signal.aborted) {
+        row.thread = { status: limited ? "slow" : "unavailable" };
+      } else {
+        row.thread = await inspectThread(
+          fetcher,
+          secret,
+          token,
+          page,
+          id,
+          signal,
+        );
+        if (row.thread.status === "slow") limited = true;
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
+}
+export const lastReviewPage = 4;
+
 async function fetchRatings(
   fetcher: Fetch,
   secret: string,
   token: string,
   page: string,
+  index: number,
   allowFallback = true,
 ) {
-  const fields = "created_time,recommendation_type,rating,review_text";
-  try {
-    return await read(
-      fetcher,
-      secret,
-      token,
-      page + "/ratings",
-      fields + ",open_graph_story{id}",
-      10,
-    );
-  } catch (e) {
-    if (
-      !allowFallback || !(e instanceof FbError) ||
-      !["provider", "permissions"].includes(e.message)
-    ) throw e;
-    return await read(fetcher, secret, token, page + "/ratings", fields, 10);
+  if (!Number.isInteger(index) || index < 0 || index > lastReviewPage) {
+    throw new FbError("invalid");
   }
+  const base = "created_time,recommendation_type,rating,review_text";
+  let fields = base + ",open_graph_story{id}";
+  let after: string | undefined;
+  const cursors = new Set<string>();
+  // Walk only as far as the requested block. Provider cursors never enter the client.
+  for (let i = 0; i <= index; i++) {
+    const load = () =>
+      get(fetcher, secret, token, page + "/ratings", fields, 10, after);
+    let response: RecordData;
+    try {
+      response = await load();
+    } catch (e) {
+      if (
+        !allowFallback || fields === base || !(e instanceof FbError) ||
+        !["provider", "permissions"].includes(e.message)
+      ) throw e;
+      fields = base;
+      response = await load();
+    }
+    const rows = items(response.data).slice(0, 10);
+    const paging = response.paging as RecordData | undefined;
+    const cursor = (paging?.cursors as RecordData | undefined)?.after;
+    const more = !!paging?.next && rows.length > 0;
+    const next = more && typeof cursor === "string" && cursor.length > 0 &&
+        cursor.length <= 2048 && !cursors.has(cursor)
+      ? cursor
+      : undefined;
+    if (i === index) {
+      return {
+        rows,
+        hasMore: !!next && index < lastReviewPage,
+        historyLimit: more && (!next || index === lastReviewPage),
+      };
+    }
+    if (!next) break;
+    cursors.add(next);
+    after = next;
+  }
+  throw new FbError("history");
 }
 
 function rating(r: RecordData, page: string): FeedItem {
@@ -486,13 +671,15 @@ export async function currentReview(
   token: string,
   page: string,
   story: string,
+  index = 0,
 ) {
   if (!/^[0-9]{1,30}(?:_[0-9]{1,30})?$/.test(story) || story === page) {
     throw new FbError("no_thread");
   }
-  const rows = (await fetchRatings(fetcher, secret, token, page, false)).map(
-    (r) => rating(r, page),
-  ).filter((r) => r.story === story);
+  const rows = (await fetchRatings(fetcher, secret, token, page, index, false))
+    .rows.map(
+      (r) => rating(r, page),
+    ).filter((r) => r.story === story);
   if (rows.length !== 1 || rows[0].clipped) throw new FbError("changed");
   const url = new URL(graph + story + "/comments");
   url.search = new URLSearchParams({
@@ -524,6 +711,7 @@ export async function preview(
   token: string,
   page: string,
   replies: boolean,
+  index = 0,
 ) {
   const recover = (e: unknown) =>
     e instanceof FbError && ["provider", "permissions"].includes(e.message);
@@ -544,11 +732,30 @@ export async function preview(
         rich = false;
       }
     }
-    return await read(fetcher, secret, token, page + "/posts", simpleFields, 5);
+    try {
+      return await read(
+        fetcher,
+        secret,
+        token,
+        page + "/posts",
+        simpleFields,
+        5,
+      );
+    } catch (e) {
+      if (!recover(e)) throw e;
+      return await read(
+        fetcher,
+        secret,
+        token,
+        page + "/posts",
+        simpleFields.replace(",from{id}", ""),
+        5,
+      );
+    }
   };
   const [ratings, posts] = await Promise.allSettled([
-    fetchRatings(fetcher, secret, token, page),
-    fetchPosts(),
+    fetchRatings(fetcher, secret, token, page, index),
+    index ? Promise.resolve([] as RecordData[]) : fetchPosts(),
   ]);
   const problems = [ratings, posts].map((x) =>
     x.status === "rejected"
@@ -556,11 +763,26 @@ export async function preview(
       : null
   );
   if (problems.includes("expired")) throw new FbError("expired");
+  if (index && problems[0]) throw new FbError(problems[0]);
   if (problems.every(Boolean)) throw new FbError(problems[0] || "provider");
   const reviews: FeedItem[] | null = ratings.status === "fulfilled"
-    ? ratings.value.slice(0, 10).map((r) => rating(r, page))
+    ? ratings.value.rows.map((r) => rating(r, page))
     : null;
-  let incomplete = false;
+  if (posts.status === "fulfilled") {
+    await Promise.all(
+      posts.value.slice(0, 5).map(async (post) => {
+        post.comments = await commentsForPost(
+          fetcher,
+          secret,
+          token,
+          page,
+          post,
+          rich,
+        );
+      }),
+    );
+  }
+  const coverage = { missing: 0, paged: 0, unreadable: 0, capped: false };
   // Select in the same order as the Messages view before applying its
   // ceiling. A late reply on an old post must not crowd out newer posts.
   const seen = new Set<string>();
@@ -569,17 +791,21 @@ export async function preview(
       const connection = p.comments as RecordData | undefined;
       const list = connection?.data;
       if (!Array.isArray(list)) {
-        incomplete = true;
+        coverage.missing++;
         return [];
       }
-      if ((connection?.paging as RecordData | undefined)?.next) {
-        incomplete = true;
+      if (
+        (connection?.paging as RecordData | undefined)?.next || list.length > 10
+      ) {
+        coverage.paged++;
       }
-      const entries = items(list);
-      if (entries.length !== list.length || entries.length > 10) {
-        incomplete = true;
-      }
+      const entries = items(list).filter((c) => !Array.isArray(c));
+      coverage.unreadable += list.length - entries.length;
       return entries.slice(0, 10).flatMap((c) => {
+        if (
+          (c.from as RecordData | undefined)?.id === page ||
+          c.is_hidden === true
+        ) return [];
         const target = candidate(page, p, c);
         if (target) {
           if (seen.has(target.cid)) return [];
@@ -601,9 +827,22 @@ export async function preview(
       (b.at || "").localeCompare(a.at || "")
     )
     : null;
-  if (ordered && ordered.length > 20) incomplete = true;
+  coverage.capped = !!ordered && ordered.length > 20;
   const comments = ordered?.slice(0, 20) ?? null;
-  return { reviews, comments, incomplete, problems };
+  await inspectWindow(fetcher, secret, token, page, [
+    ...(reviews || []),
+    ...(comments || []),
+  ]);
+  return {
+    reviews,
+    comments,
+    problems,
+    coverage,
+    incomplete: Object.values(coverage).some(Boolean),
+    history: index,
+    hasMore: ratings.status === "fulfilled" && ratings.value.hasMore,
+    historyLimit: ratings.status === "fulfilled" && ratings.value.historyLimit,
+  };
 }
 
 // Never retry a write. Any unconfirmed outcome remains locked for manual reconciliation.

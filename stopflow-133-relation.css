@@ -350,3 +350,23 @@ summary::-webkit-details-marker{display:none}
  .tab .number{font-size:11px;min-width:16px;padding:0 3px}
  .tab{font-size:12px}
 }
+
+/* Réponses observées sur le fil Facebook, sans formulaire de renvoi. */
+.response{border:1px solid #cfe7de;border-left:3px solid #188467;border-radius:12px;padding:17px 19px;background:#f3fbf7}
+.response b{gap:8px;color:#11634d}
+.response time{display:block;color:var(--sub);font-size:.875rem;margin-top:5px}
+.response p{margin:12px 0 0}
+.response+.hint,.thread-clear{margin:0 0 12px}
+.response+.hint{margin-top:16px}
+.history-links{justify-content:center;margin:15px 0 0}
+.history-links+.rc-note{margin-top:8px}
+.history .rc-note{text-align:center}
+@media(max-width:760px){
+ .reading .history{display:none}
+ .history-links{flex-wrap:wrap}
+ .history .rc-note{justify-content:center}
+}
+@media(min-width:380px) and (max-width:530px){
+ .tabs:has([data-v=uncertain]){display:grid;grid-template-columns:1fr 1fr}
+ .tabs:has([data-v=uncertain]) button{min-height:45px}
+}

@@ -15,6 +15,7 @@ import {
 } from "../_shared/rc-fb-store.ts";
 import {
   FbError,
+  lastReviewPage,
   loginUrl,
   ModerationError,
   preview,
@@ -185,6 +186,7 @@ async function execute(
   sql: DB,
   who: Identity,
   dep: Dependencies,
+  history = 0,
 ) {
   const { actor, session } = who, { secret, fetcher } = dep;
   const [cfg] = await sql<
@@ -358,7 +360,7 @@ async function execute(
     throw new FbError("expired");
   }
   const replies = !!link.replies && configOk(dep.replyConfig);
-  const feed = await preview(fetcher, secret, token, link.page_id, replies);
+  const feed = await preview(fetcher, secret, token, link.page_id, replies, history);
   if (!await authorized(sql, who)) throw new FbError("denied");
   const result = await prepareWindow(
     {
@@ -416,8 +418,11 @@ export async function handle(request: Request, dep: Dependencies) {
       (isReply
         ? !validReplyInput(input)
         : body.length > 1024 || Object.keys(input).some((k) =>
-          k !== "action" && k !== "id"
+          k !== "action" && k !== "id" && k !== "history"
         ) ||
+          ("history" in input &&
+            (input.action !== "preview" || !Number.isInteger(input.history) ||
+              input.history < 0 || input.history > lastReviewPage)) ||
           ("id" in input &&
             (input.action !== "confirm" || typeof input.id !== "string")))
     ) {
@@ -450,7 +455,7 @@ export async function handle(request: Request, dep: Dependencies) {
         ),
       );
     }
-    const result = await execute(input.action, input.id, sql, who, dep);
+    const result = await execute(input.action, input.id, sql, who, dep, input.history);
     return json(result);
   } catch (e) {
     if (e instanceof SyntaxError) return json({ error: "invalid" }, 400);
