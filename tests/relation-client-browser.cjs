@@ -4,6 +4,7 @@ const {setup}=require('./relation-client-db.cjs');
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict'),crypto=require('crypto'),pw=require('playwright-core');
 const {fixture}=require('./pilot-service-shell-browser.cjs');
 const ROOT=path.resolve(process.env.STOPFLOW_AUTH_DIRECTORY||'.stopflow-dist');
+const GOOGLE=fs.readFileSync(path.join(ROOT,'index.html'),'utf8').includes('stopflow-134-google.js?');
 const OUT=path.resolve(process.env.STOPFLOW_RC_OUTPUT||'.rc-test');
 fs.mkdirSync(OUT,{recursive:true});
 // Route the application only to loopback. Use reserved names even on a missed route.
@@ -97,6 +98,11 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   throw Error('Action Facebook inattendue');
  };
  const serve=async route=>{try{const req=route.request(),u=new URL(req.url());
+ if(u.origin===TARGET && req.method()==='POST' && u.pathname==='/functions/v1/stopflow-google'){
+  assert(GOOGLE);assert.match(req.headers().authorization,/^Bearer /);
+  assert.deepEqual(req.postDataJSON(),{action:'status'});
+  return json(route,{stage:'ready'});
+ }
  if(u.origin===TARGET && req.method()==='POST' && u.pathname==='/functions/v1/stopflow-facebook'){
   assert.match(req.headers().authorization,/^Bearer /);
   if(req.postDataJSON().action==='overview'){
@@ -273,7 +279,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.match(await root.locator('.fb-panel').innerText(),/indisponible/);
  fb.stage='ready';await tap('facebook','status');await tap('facebook','start');await verify('fb-waiting');
  assert.equal(await root.locator('.fb-open').getAttribute('rel'),'noopener noreferrer');
- const panel=root.locator('.fb-panel,.service'),link=root.locator('.fb-open');
+ const panel=root.locator('.fb-panel,.service[aria-label="Facebook"]'),link=root.locator('.fb-open');
  const resume=async()=>{
   const req=page.waitForResponse(r=>r.url().endsWith('/stopflow-facebook')&&r.request().method()==='POST');
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
@@ -339,9 +345,10 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  assert.equal(await doAct('facebook','disconnect').count(),0);
  assert.equal(await root.locator('.future[open]').count(),0);
  await root.locator('.catalogHead').tap();
- assert.equal(await root.locator('.other').count(),7);await verify('catalog');
+ assert.equal(await root.locator('.g-panel').count(),GOOGLE?1:0);
+ assert.equal(await root.locator('.other').count(),GOOGLE?6:7);await verify('catalog');
  await root.locator('.other summary').first().tap();await verify('catalog-info');
- await tap('channel','google');await verify('catalog-modal');await tap('back');
+ await tap('channel',GOOGLE?'instagram':'google');await verify('catalog-modal');await tap('back');
  await root.locator('.catalogHead').tap();
  await nav('desk');await verify('fb-before-refresh');await nav('stats');await nav('settings');
  assert.equal(nReads(),0);

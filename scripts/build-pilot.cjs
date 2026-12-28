@@ -1,5 +1,4 @@
 'use strict';
-const {build} = require('./build-environment.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -12,6 +11,13 @@ const r3Assets = Object.freeze({
   'stopflow-093-service-model.js': 'd1ec2eaf9e1cebb224eaae0908bb5c221d17835182a64e5fa5b319b93a747e09',
 });
 const delivery=require('../tools/pilot/touch-release.json');
+// This only exposes the opt-in screen. The server independently checks the pilot, flag and actor.
+function googleTrialHtml(value, env) {
+  if (env.STOPFLOW_GOOGLE_TRIAL !== '1023816634048') return value;
+  const anchor = '<script defer src="stopflow-133-relation.js?';
+  if (value.split(anchor).length !== 2 || value.includes('stopflow-134-google.js')) throw Error('GOOGLE_PILOT_ANCHOR');
+  return value.replace(anchor, '<script defer src="stopflow-134-google.js?v=20261228-rc20"></script>\n' + anchor);
+}
 function run(env, output) {
   if (env.STOPFLOW_ENVIRONMENT !== 'development' || env.STOPFLOW_SUPABASE_URL !== target)
     throw new Error('PILOT_TARGET_REQUIRED');
@@ -29,6 +35,7 @@ function run(env, output) {
   }
   const origins=JSON.parse(env.STOPFLOW_APP_ORIGINS||'[]');
   if(!Array.isArray(origins))throw new Error('PILOT_ORIGINS_REQUIRED');
+  const {build} = require('./build-environment.cjs');
   const result = build({...env,STOPFLOW_APP_ORIGINS:JSON.stringify([...new Set([...origins,publicOrigin])])}, output);
   // Only release the reviewed, static assistant assets. No directory copy or credentials.
   for (const asset of Object.keys(delivery.assets).filter(k=>k.startsWith('teo/'))) {
@@ -69,8 +76,9 @@ function run(env, output) {
   }
   for (const file of ['index.html', 'stopflow-pwa.js']) {
     const filename = path.join(result.directory, file);
-    const value = fs.readFileSync(filename, 'utf8').replace(/\/api\/pwa-icon\?size=180(?:&v=[\w-]+)?/g, '/pilot-icons/apple-touch-icon.png')
+    let value = fs.readFileSync(filename, 'utf8').replace(/\/api\/pwa-icon\?size=180(?:&v=[\w-]+)?/g, '/pilot-icons/apple-touch-icon.png')
       .replace(/\/api\/pwa-icon\?size=192(?:&v=[\w-]+)?/g, '/pilot-icons/icon-192.png');
+    if (file === 'index.html') value = googleTrialHtml(value, env);
     fs.writeFileSync(filename, value);
   }
   fs.writeFileSync(path.join(result.directory, 'pilot-release.json'), JSON.stringify({
@@ -81,7 +89,7 @@ function run(env, output) {
   }, null, 2) + '\n', {flag: 'wx'});
   return result;
 }
-module.exports = {run, target};
+module.exports = {run, target, googleTrialHtml};
 if (require.main === module) {
   void (async()=>{let fixture;
     try {const result=run(process.env,path.resolve(__dirname,'../.stopflow-dist'));

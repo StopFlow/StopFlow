@@ -375,3 +375,49 @@ summary::-webkit-details-marker{display:none}
 .rc-opening [role=status]{width:min(1140px,92%);margin:clamp(28px,6vh,64px) auto}
 .rc-opening h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.03em}
 .rc-opening p{margin-top:9px;color:var(--muted)}
+
+/* Google · lecture manuelle, direction, pilote uniquement */
+.g-panel{margin-top:22px}
+.g-panel .account{padding-bottom:22px}
+.g-panel .account>.tag{align-self:center}
+.g-setup{border-top:1px solid var(--line);margin:0 32px;padding:22px 0 28px}
+.g-setup .quote{margin-top:0;line-height:1.55}
+.g-steps,.g-actions{display:flex;align-items:center;gap:12px}
+.g-steps{justify-content:space-between;gap:20px}
+.g-actions{flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:100%}
+.g-steps:has([data-act="g-choose"]){display:grid;justify-content:stretch}
+.g-steps:has([data-act="g-choose"]) .g-actions{justify-content:flex-start}
+.g-actions .btn{overflow-wrap:anywhere;white-space:normal}
+.g-panel .g-actions a{font-weight:600;color:var(--blue)}
+.g-steps p{max-width:60ch;color:var(--sub);line-height:1.55}
+.g-inbox .bar{min-height:68px}
+.g-inbox .bar>.tag{white-space:nowrap}
+.g-inbox .g-done{color:var(--green)}
+.g-inbox .g-check{color:#91520a}
+.g-stars{color:#ad6100;letter-spacing:1.5px;font-size:1.0625rem;line-height:1.2}
+.g-stars span{color:#716856}
+.g-inbox .reader .g-stars{font-size:1.25rem}
+.g-inbox .full,.g-inbox .response p{white-space:pre-wrap;overflow-wrap:anywhere}
+.g-inbox .rc-note{text-align:center}
+.g-inbox .response small{margin-top:4px;display:block}
+.g-inbox .hint,.g-setup .hint{margin-bottom:14px}
+@media(max-width:980px){
+ .g-steps{flex-direction:column;align-items:flex-start}
+ .g-actions{flex-wrap:wrap;max-width:100%;gap:8px}
+ .wide .rc-heading:has(.g-actions){flex-wrap:wrap}
+}
+@media(max-width:760px){
+ .g-panel .account>.tag{align-self:flex-start}
+ .g-panel .account{gap:10px}
+ .g-setup{margin:0 18px;padding:18px 0}
+ .g-actions{width:100%;justify-content:flex-start}
+ .g-actions .btn{flex:auto}
+ .g-inbox .bar{align-items:flex-start;justify-content:center;padding-block:12px}
+ .g-inbox .tabs{width:100%}
+ .g-inbox .tab{flex-direction:column;justify-content:center;padding:0 1px 9px}
+ .g-inbox .reader .name{gap:8px}
+}
+@media(max-width:480px){
+ .g-actions .btn{width:100%}
+ .g-inbox .tab{font-size:.8125rem;line-height:1.15;letter-spacing:-.02em}
+}

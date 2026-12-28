@@ -20,6 +20,12 @@
 
 ## Parcours à préserver
 
+### Relation client · Avis Google en lecture seule · 28 décembre 2026
+
+La direction dispose d’une [intégration Google](docs/pilot/google.md) réservée à l’aperçu pilote. La configuration de l’application et le consentement chez Google sont deux étapes séparées. La consultation réelle attend un accord distinct. L’ouverture de Réception ne déclenche aucune requête Google. Une fois la fiche confirmée, chaque clic sur « Actualiser Google » lit jusqu’à cinq avis avec leurs réponses existantes. Aucun envoi, archivage, classement persistant ni traitement par IA. Les commandes de Facebook restent indépendantes.
+
+**Vérifications isolées.** Compilation avec et sans le module, SDK local, 17 tests Node, Deno et PostgreSQL 17.12. Chromium et WebKit ont simulé la direction et un employé, la lecture à la demande et le retour à Facebook. Quatre largeurs testées, de 320 à 1 280 pixels. L’essai réel et les tests sur les appareils physiques restent à faire.
+
 ### Relation client · Réception et intégrations · 27 décembre 2026
 
 **Premier usage.** La direction arrive dans Réception. Suivi rassemble les dossiers de l’équipe, les avis internes, les réclamations, les tâches et la vue d’ensemble. Choisir Suivi → Nouveau dossier pour saisir un résumé. Les autres profils conservent leur entrée par la vue d’ensemble selon leurs droits. Une lecture retire le repère « Non lu ». Le dossier reste à traiter jusqu’à une décision explicite. Le suivi conserve les responsables, priorités, relances, tâches et résultats, compliments et gestes déjà accordés. Aucun mouvement de caisse. Les statistiques affichent séparément les compteurs Facebook disponibles. Les indicateurs internes concernent les dossiers saisis et les notes directes. Les délais vont de la création à la première réponse déclarée.

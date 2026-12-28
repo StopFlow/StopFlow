@@ -6,3 +6,10 @@ verify_jwt = true
 # Browser callback from Meta. The handler checks a short-lived, single-use state.
 [functions.stopflow-facebook-retour]
 verify_jwt = false
+
+[functions.stopflow-google]
+verify_jwt = true
+
+# Browser OAuth callback. Only an unexpired single-use state can advance a pending session.
+[functions.stopflow-google-retour]
+verify_jwt = false

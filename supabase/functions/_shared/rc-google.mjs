@@ -1,0 +1,170 @@
+// Pilot only. The client can never supply an API path, a Google account ID or a Page ID.
+export const project = "https://mmrdpyhoawwoplbzqwag.supabase.co";
+export const origin = "https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app";
+export const redirect = project + "/functions/v1/stopflow-google-retour";
+export const scope = "https://www.googleapis.com/auth/business.manage";
+const tokenURL = "https://oauth2.googleapis.com/token";
+const accountURL = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
+const directory = "https://mybusinessbusinessinformation.googleapis.com/v1/";
+const reviews = "https://mybusiness.googleapis.com/v4/";
+const accountRef = /^accounts\/[0-9]{1,32}$/;
+const locationRef = /^locations\/[0-9]{1,32}$/;
+const stars = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
+const object = x => x !== null && typeof x === "object" && !Array.isArray(x);
+const text = (x, n) => typeof x === "string" && x.length <= n ? x.trim() : "";
+const date = x => typeof x === "string" && /^\d{4}-\d\d-\d\dT/.test(x) &&
+  Number.isFinite(Date.parse(x)) ? new Date(x).toISOString() : null;
+
+export class GoogleIssue extends Error {}
+export function fail(key) { throw new GoogleIssue(key); }
+
+export function consent(client, state, challenge) {
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.search = new URLSearchParams({
+    client_id: client, redirect_uri: redirect, response_type: "code",
+    access_type: "online", prompt: "select_account", scope, state,
+    code_challenge: challenge, code_challenge_method: "S256",
+  }).toString();
+  return u.href;
+}
+
+async function parse(response, exchange = false) {
+  if (!response.ok) {
+    // Don't relay raw provider data to a user or logger.
+    if (response.status === 429) fail("quota");
+    if (response.status === 401) fail("expired");
+    if (response.status === 403) fail("denied");
+    if (response.status === 404) fail("location");
+    if (exchange && response.status === 400) fail("expired");
+    fail("offline");
+  }
+  const value = await response.json();
+  if (!object(value) || value.error) fail("incomplete");
+  return value;
+}
+
+// Only the OAuth exchange is a POST. Ask for a short-lived access token only.
+export async function exchange(fetcher, config, code, verifier) {
+  const response = await fetcher(tokenURL, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code, client_id: config.client, client_secret: config.secret,
+      code_verifier: verifier, redirect_uri: redirect, grant_type: "authorization_code",
+    }),
+  });
+  const result = await parse(response, true);
+  if (!text(result.access_token, 8192) || !/^Bearer$/i.test(result.token_type) ||
+      !Number.isInteger(result.expires_in) || result.expires_in < 90 ||
+      !text(result.scope, 4096).split(/\s+/).includes(scope)) fail("denied");
+  return { token: result.access_token, until: Date.now() + Math.min(result.expires_in - 60, 3300) * 1000 };
+}
+
+// These three fixed resources are the entire Business Profile allowlist.
+async function get(fetcher, token, resource, account, location) {
+  let u;
+  if (resource === "accounts") {
+    u = new URL(accountURL);
+    u.searchParams.set("pageSize", "20");
+    u.searchParams.set("fields", "accounts(name,accountName),nextPageToken");
+  } else if (resource === "locations" && accountRef.test(account)) {
+    u = new URL(directory + account + "/locations");
+    u.searchParams.set("readMask", "name,title,storefrontAddress");
+    u.searchParams.set("pageSize", "100");
+  } else if (resource === "reviews" && accountRef.test(account) && locationRef.test(location)) {
+    u = new URL(reviews + account + "/" + location + "/reviews");
+    u.searchParams.set("pageSize", "5");
+    u.searchParams.set("orderBy", "updateTime desc");
+    u.searchParams.set("fields", "reviews(name,reviewId,starRating,comment,createTime,updateTime,reviewReply(comment,updateTime,reviewReplyState)),totalReviewCount,nextPageToken");
+  } else fail("location");
+  const response = await fetcher(u.href, {
+    method: "GET", headers: { authorization: "Bearer " + token, accept: "application/json" },
+    signal: AbortSignal.timeout(8000), redirect: "error", cache: "no-store",
+  });
+  return parse(response);
+}
+
+const normalized = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ").trim();
+
+// Only return a unique matching establishment. Never display unrelated places.
+function candidate(account, item, pinned) {
+  const a = item?.storefrontAddress, title = text(item?.title, 250);
+  if (typeof item?.name !== "string" || !locationRef.test(item.name) || !object(a) || !Array.isArray(a.addressLines)) return;
+  const street = a.addressLines.map(x => text(x, 200)).join(", ");
+  if (pinned && item.name !== "locations/" + pinned) return;
+  if (!/\bunion\b/.test(normalized(title)) || a.regionCode !== "BE" ||
+      a.postalCode !== "1400" || normalized(text(a.locality, 100)) !== "nivelles" ||
+      !/\bgrand ?place\b/.test(normalized(street))) return;
+  return { account, location: item.name, title, address: street + ", 1400 Nivelles, Belgique" };
+}
+
+export async function listAccounts(fetcher, token) {
+  const list = await get(fetcher, token, "accounts");
+  if (list.nextPageToken || (list.accounts !== undefined && !Array.isArray(list.accounts))) fail("incomplete");
+  const accounts = list.accounts || [];
+  if (!accounts.length) fail("no_access");
+  if (accounts.length > 20 || !accounts.every(x => typeof x?.name === "string" && accountRef.test(x.name))) fail("incomplete");
+  const choices = accounts.map(x => ({ account: x.name, title: text(x.accountName, 160) }));
+  if (choices.length > 1 && (choices.some(c => !c.title) ||
+      new Set(choices.map(c => normalized(c.title))).size !== choices.length)) fail("ambiguous");
+  return choices;
+}
+
+// Inspect just one account, even if a manager has access to multiple companies.
+export async function findPlace(fetcher, token, account, pinned = "") {
+  const data = await get(fetcher, token, "locations", account);
+  if (data.nextPageToken || (data.locations !== undefined && !Array.isArray(data.locations))) fail("incomplete");
+  const found = new Map();
+  for (const item of data.locations || []) {
+    const match = candidate(account, item, pinned);
+    if (match) found.set(match.location, match);
+  }
+  if (found.size !== 1) fail(found.size ? "ambiguous" : "location");
+  return [...found.values()][0];
+}
+
+function reviewRow(r, prefix) {
+  if (!object(r)) fail("incomplete");
+  if (r.reviewId !== undefined && (!text(r.reviewId, 512) || r.reviewId.includes("/"))) fail("incomplete");
+  if (r.name !== undefined && (typeof r.name !== "string" || !r.name.startsWith(prefix) ||
+      !text(r.name.slice(prefix.length), 512) || r.name.slice(prefix.length).includes("/") ||
+      (r.reviewId && r.name !== prefix + r.reviewId))) fail("location");
+  const rating = Object.hasOwn(stars, r.starRating) ? stars[r.starRating] : null;
+  const at = date(r.createTime), updated = date(r.updateTime);
+  const body = text(r.comment, 12000);
+  const complete = !!(rating && at && updated && (r.name || r.reviewId)) &&
+    (r.comment === undefined || (typeof r.comment === "string" && r.comment.length <= 12000));
+  const reply = r.reviewReply;
+  let state = complete && !Object.hasOwn(r, "reviewReply") ? "none" : "unknown";
+  const answer = text(reply?.comment, 12000), replied = date(reply?.updateTime);
+  if (object(reply)) {
+    if (reply.reviewReplyState === "APPROVED" && answer && replied && complete) state = "published";
+    else if (reply.reviewReplyState === "PENDING") state = "pending";
+    else if (reply.reviewReplyState === "REJECTED") state = "rejected";
+  }
+  return { rating, at, updated, body, state, answer, replied, incomplete: !complete };
+}
+
+export async function readReviews(fetcher, token, place) {
+  const { account, location } = place;
+  const data = await get(fetcher, token, "reviews", account, location);
+  const rows = data.reviews ?? [];
+  const total = data.totalReviewCount;
+  if (!Array.isArray(rows) || rows.length > 5 || data.reviews === null ||
+      (total !== undefined && (!Number.isSafeInteger(total) || total < rows.length)) ||
+      (!rows.length && (total !== 0 || data.nextPageToken))) fail("incomplete");
+  const prefix = account + "/" + location + "/reviews/";
+  const seen = new Set();
+  const items = rows.map(r => {
+    const item = reviewRow(r, prefix);
+    const id = r.reviewId || r.name?.slice(prefix.length);
+    if (id && seen.has(id)) fail("incomplete");
+    if (id) seen.add(id);
+    return item;
+  });
+  const partial = items.some(x => x.incomplete) ||
+    (rows.length < 5 && (total > rows.length || !!data.nextPageToken));
+  if (partial) for (const item of items) if (item.state === "none") item.state = "unknown";
+  return { items, partial, readAt: new Date().toISOString() };
+}

@@ -28,7 +28,7 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261227-rc19';
+ const relationStyle='stopflow-133-relation.css?v=20261228-rc20';
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
@@ -157,7 +157,7 @@ SOFTWARE.
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
   style.rel='stylesheet';style.href=relationStyle;
   root.append(style,base);modal.append(host);document.body.append(modal);
-  let profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
+  let google,profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
   let tab='conversation',dirty=false,busy=false,popup='',message='',subscription,clock,allLoaded=true,foldersReady=false;
   let suspended=null,suspendTimer,visibilityEpoch=0;
   let fbTimer,fbRefreshing=false,reading=null,readVersion=0,fbSummary=null,summaryAt=0,summaryJob=null;
@@ -188,6 +188,7 @@ SOFTWARE.
   document.addEventListener('visibilitychange',()=>{if(document.hidden){
     host.style.visibility='hidden';
     visibilityEpoch++;
+    google?.hide();
     const hadReading=!!reading;
     if(hadReading)suspendReader();
     if(hadReading&&!popup)draw();
@@ -471,7 +472,7 @@ SOFTWARE.
   }
   // Aucune donnée de lecture dans les dossiers, les réglages ou le stockage du navigateur.
   const fbAllowed=()=>admin()&&allow('connections')&&allow('reviews');
-  const fbWorkspace=()=>fbAllowed()&&!selected&&screen==='desk';
+  const fbWorkspace=()=>fbAllowed()&&!selected&&screen==='desk'&&!google?.active();
   function forgetFacebook(){
    readVersion++;reading=null;clearTimeout(suspendTimer);suspended=null;
   }
@@ -640,6 +641,7 @@ SOFTWARE.
     ${reading.edit?fbEditor():fbActions(x,key,review)}</article>`;
   }
   function reception(){
+   if(google?.active())return google.inbox(fbReadable(fbSummary));
    const p=reading?.preview,s=fbSummary?.overview,linked=fbSummary?.stage==='connected'||!!p;
    const waiting=!!reading?.pending,rows=p?fbRows(p):[];
    const checking=!!summaryJob&&!reading,canRefresh=linked||!fbSummary||fbSummary.error==='offline';
@@ -657,7 +659,7 @@ SOFTWARE.
     ((reading?.replies??fbSummary?.replies)&&allow('publish')?'':' · Lecture seule');
    const reload=p?.history?btn('fb-history','Retour à la réception','arrow-left','btn primary','0'):canRefresh?btn('fb-sync',waiting?'Actualisation…':'Actualiser Facebook','refresh-cw','btn primary','',waiting):
     btn('page','Voir les intégrations','integrate','btn primary','settings');
-   const head=`<div class="rc-heading"><div><h1>${p?.history?'Avis plus anciens · Page '+(p.history+1):'Boîte de réception'}</h1><p class="source">${brand('facebook',19)}Facebook · ${E(hint)}</p></div>${reload}</div>`;
+   const head=`<div class="rc-heading"><div><h1>${p?.history?'Avis plus anciens · Page '+(p.history+1):'Boîte de réception'}</h1><p class="source">${brand('facebook',19)}Facebook · ${E(hint)}</p></div>${google&&!reading?.edit&&!p?.history?'<div class="g-actions">'+reload+google.shortcut()+'</div>':reload}</div>`;
    const blank=waiting?empty(reading.pending):checking?empty('Chargement du dernier relevé…'):
     fbSummary?.error==='offline'?empty('Compteurs indisponibles','Tu peux réessayer avec Actualiser Facebook.'):
     !linked&&fbSummary?empty('Facebook','Vérifie la connexion dans Intégrations.'):
@@ -720,6 +722,7 @@ SOFTWARE.
    }).catch(()=>{if(valid()&&!job.cancelled)stop()});
   }
   async function syncFbSummary(){
+   google?.leave();
    if(!fbAllowed()||document.hidden||!(screen==='desk'||(screen==='settings'&&section==='connections')))return;
    if(screen!=='desk'){
     if(!fbReadable(data))return;
@@ -1124,13 +1127,13 @@ SOFTWARE.
   function settings(){
    const nav=row(Object.entries({cost:'Coûts et alertes',team:'Droits',instructions:'Consignes IA',journal:'Journal'}).map(([k,t])=>btn('settings',t,'',section===k?'lite':'',k)).join(''));
    if(section==='connections'){
-    const services=['google','instagram','whatsapp','messenger','tripadvisor','outlook','x'];
+    const services=['google','instagram','whatsapp','messenger','tripadvisor','outlook','x'].filter(k=>k!=='google'||!google);
     const planned=services.map(k=>`<details class="other"><summary>${brand(k)}<span><b>${E(channels[k]||'X (Twitter)')}</b></span>${ico('down')}</summary>
      <p>${E(limits[k]||'Les mentions publiques pourront rejoindre les messages. Aucune collecte active.')}</p>
      ${k==='x'?'':row(visibleLink(k)+btn('channel','Voir les prérequis','settings-2','lite',k))}</details>`).join('');
     const intro=fbAllowed()?'Retrouve les avis, recommandations et commentaires dans '+btn('page','Réception','','inline','desk')+'.':'Gère les connexions de ton établissement.';
     return `<div class="rc-heading"><div><h1>Intégrations</h1><p>${intro}</p></div>${connDiagram()}</div>
-     ${fbPanel()}
+     ${fbPanel()}${google?.panel()||''}
      <details class="surface future">
       <summary class="catalogHead"><span><strong>Intégrations à venir</strong><small>${services.length} services</small></span>
        <span class="groupBrands">${services.map(k=>brand(k,23)).join('')}</span>${ico('down',21)}</summary>${planned}
@@ -1238,7 +1241,7 @@ SOFTWARE.
    const integrations=screen==='settings'&&section==='connections';
    const preferences=screen==='settings'&&!integrations;
    const current=folders?'messages':preferences?'':screen;
-   const count=fbAllowed()&&(reading?.preview&&!reading.preview.history?fbTotals(fbRows(reading.preview)).open:fbSummary?.overview?.open);
+   const count=google?.active()?google.count('open'):fbAllowed()&&(reading?.preview&&!reading.preview.history?fbTotals(fbRows(reading.preview)).open:fbSummary?.overview?.open);
    const iconsNav={desk:fbAllowed()?'inbox':'layout-dashboard',messages:'clipboard-list',stats:'chart',settings:'integrate'};
    const short={desk:fbAllowed()?'Réception':'Vue',messages:'Suivi',stats:'Stats',settings:'Intégrations'};
    const nav=Object.keys(iconsNav).filter(k=>opts[k]&&(k!=='settings'||allow('connections'))).map(k=>
@@ -1266,10 +1269,15 @@ SOFTWARE.
    if(section==='cost'&&fbAllowed()){
     const [settings,usage]=await Promise.all([rpc('settings'),facebook('draft_budget')]);
     data={...settings,reserved:Number.isInteger(usage?.cents)?usage.cents:null};
-   }else data=section==='connections'?reconcileFacebook(await facebook(),data):await rpc(['cost','instructions'].includes(section)?'settings':section);
+   }else if(section==='connections'){
+    // Local checks only. Opening Relation client never calls Google.
+    const [fb]=await Promise.all([facebook(),google?.status()]);
+    data=reconcileFacebook(fb,data);
+   }else data=await rpc(['cost','instructions'].includes(section)?'settings':section);
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
+   if(google?.active()){google.leave();draw()}
    if(reading){forgetFacebook();draw()}
    if(!Object.hasOwn(pages(),k))k='desk';
    const inbox=k==='desk'&&fbAllowed();
@@ -1311,8 +1319,31 @@ SOFTWARE.
    const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
    a.href=url;a.download='StopFlow-bilan-'+day(Date.now())+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
   }
+  async function googleAction(key,v){
+   if(!google||!fbAllowed()||!valid()||document.hidden)return;
+   const settings=screen==='settings'&&section==='connections';
+   if(!settings&&screen!=='desk')return;
+   if(['mode','select','list'].includes(key)){
+    if(!google.active())return;
+    google.select(key,v);draw();
+    if(key==='mode'&&one('.fb-list'))one('.fb-list').scrollTop=0;
+    if(key==='list')one('.g-inbox .line.active')?.focus();
+    if(key==='select')one('.g-inbox .fb-back button')?.focus();
+    return;
+   }
+   if(key==='facebook')return go('desk');
+   if(key!=='open'&&key!=='read'){
+    if(!settings)return;
+    const enter=await google.manage(key,v);
+    if(!enter)return draw();
+   }
+   cancelSummary();forgetFacebook();
+   screen='desk';selected=null;data=null;filters={};
+   await google.enter(key==='read');
+   draw();
+  }
   async function action(act,v){
-   if(act==='page'&&v==='desk'&&fbWorkspace())return;
+   if(act==='page'&&v==='desk'&&(fbWorkspace()||google?.active()))return;
    if(act==='fb-select'&&reading?.detail&&reading?.selectedKey===v)return;
    if(act==='fb-mode'&&(reading?.mode||'open')===v)return;
    if(act.startsWith('fb-item-'))return fbItem(act.slice(8),v);
@@ -1345,6 +1376,7 @@ SOFTWARE.
     if(!valid()||document.hidden||reading?.edit!==d)return;
     message='Brouillon copié. Colle-le dans ta réponse après avoir vérifié tes droits.';
    }else if(!discard())return;
+   if(act.startsWith('g-'))return googleAction(act.slice(2),v);
    switch(act){
     case 'fb-mode':
      if(Object.hasOwn(fbModes,v))changeView({mode:v});
@@ -1477,7 +1509,12 @@ SOFTWARE.
    const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;e.preventDefault();void work(()=>action(b.dataset.act,b.dataset.v))});
   await work(async()=>{
    subscription=supabaseClient.auth.onAuthStateChange?.((evt,s)=>{if(evt==='SIGNED_OUT'||s?.user?.id&&s.user.id!==user)stop()})?.data?.subscription;
-   profile=await rpc('access');await go(initial);
+   profile=await rpc('access');
+   if(fbAllowed()&&typeof window.stopflowGoogle==='function'){
+    google=window.stopflowGoogle({E,brand,btn,badge,tip,empty,date,time,signal,valid,draw,current:()=>current(user),
+     invoke:(body,signal)=>supabaseClient.functions.invoke('stopflow-google',{body,signal})});
+   }
+   await go(initial);
   });
   opening.remove();
  }

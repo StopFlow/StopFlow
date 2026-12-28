@@ -1,0 +1,49 @@
+// postgres.js runs entirely in the Edge Function with the pilot DB role.
+// Bind every transition to the active Direction session AND attempt.
+export function store(sql) {
+  function allowed() {
+    return sql`exists (select 1 from auth.sessions s where s.id=t.session_id and s.user_id=t.actor
+      and (s.not_after is null or s.not_after>now())
+      and array['connections','reviews']::text[] <@ private.rc_rights(t.actor))`;
+  }
+  return {
+    async active({ actor, session }) {
+      return (await sql`select 1 from auth.sessions s where s.id=${session}::uuid and s.user_id=${actor}::uuid
+        and (s.not_after is null or s.not_after>now())
+        and array['connections','reviews']::text[] <@ private.rc_rights(s.user_id)`).length === 1;
+    },
+    async create({ actor, session }, attempt, challenge, sealed, until) {
+      await sql`delete from private.rc_google_trial where expires_at<=now()`;
+      return (await sql`insert into private.rc_google_trial(session_id,actor,attempt,challenge,stage,sealed,expires_at)
+        select ${session}::uuid,${actor}::uuid,${attempt},${challenge},'waiting',${sealed},${new Date(until)}
+        from auth.sessions s where s.id=${session}::uuid and s.user_id=${actor}::uuid
+        and (s.not_after is null or s.not_after>now())
+        and array['connections','reviews']::text[] <@ private.rc_rights(s.user_id)
+        on conflict(session_id) do update set attempt=excluded.attempt,challenge=excluded.challenge,
+          actor=excluded.actor,stage='waiting',sealed=excluded.sealed,expires_at=excluded.expires_at returning 1`).length === 1;
+    },
+    async pending(challenge) {
+      const [row] = await sql`select actor,session_id as session,attempt,sealed,stage,
+        floor(extract(epoch from expires_at)*1000)::float8 as until from private.rc_google_trial t
+        where t.challenge=${challenge} and t.stage='waiting' and t.expires_at>now() and ${allowed()}`;
+      return row;
+    },
+    async load({ actor, session }) {
+      const [row] = await sql`with expired as (
+        delete from private.rc_google_trial where session_id=${session}::uuid and actor=${actor}::uuid and expires_at<=now()
+      )
+        select actor,session_id as session,attempt,sealed,stage,
+        floor(extract(epoch from expires_at)*1000)::float8 as until from private.rc_google_trial t
+        where t.session_id=${session}::uuid and t.actor=${actor}::uuid and t.expires_at>now() and ${allowed()}`;
+      return row;
+    },
+    async replace(row, stage, sealed, until = row.until) {
+      return (await sql`update private.rc_google_trial t set stage=${stage},sealed=${sealed},expires_at=${new Date(until)}
+        where t.session_id=${row.session}::uuid and t.actor=${row.actor}::uuid and t.attempt=${row.attempt}
+        and t.stage=${row.stage} and t.expires_at>now() and ${allowed()} returning 1`).length === 1;
+    },
+    async remove({ actor, session, attempt }) {
+      await sql`delete from private.rc_google_trial where session_id=${session}::uuid and actor=${actor}::uuid and attempt=${attempt}`;
+    },
+  };
+}
