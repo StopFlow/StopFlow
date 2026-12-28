@@ -24,3 +24,26 @@ html body .sfPilotGate .input{min-height:46px!important;font-size:16px!important
 .sfPilotQR{max-width:300px;margin:16px auto;background:white}.sfPilotQR svg{width:100%;height:auto;display:block}.sfPilotUrl{overflow-wrap:anywhere;font-size:13px}
 @media(max-width:720px){.sfPilotTeamGrid,.sfPilotPermissionGrid{grid-template-columns:minmax(0,1fr)}.sfPilotToolbar>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.sfPilotToolbar .btn{min-width:0}.sfPilotGate{margin:12px auto}}
 @media(min-width:951px){html body #app>.sidebar{display:none!important}}
+
+/* Actions de connexion, indépendantes du formulaire des droits. */
+#sfPilotReview .sfTeamSecurity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid #dfe7f3}
+#sfPilotReview .sfTeamSecurity span{min-width:0;overflow-wrap:anywhere;font-size:14px;color:#425675}
+#sfPilotReview .sfTeamSecurity button,#sfTeamReset .btn{min-height:44px!important;white-space:normal!important;font-size:14px!important;padding:10px 14px!important}
+#sfTeamReset{box-sizing:border-box;width:min(460px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:20px;box-shadow:0 20px 70px #1027512e;padding:clamp(16px,4vw,26px);color:#132b4e;background:white;line-height:1.45}
+#sfTeamReset::backdrop{background:#0d24486b}
+#sfTeamReset h2{margin:0 0 16px;font-size:21px;line-height:1.2}
+#sfTeamReset .sfTeamAccount{display:grid;gap:3px;background:#eff5ff;color:#173b78;padding:12px 14px;border-radius:12px;overflow-wrap:anywhere}
+#sfTeamReset .sfTeamAccount span,#sfTeamReset p{font-size:14px;color:#425675}
+#sfTeamReset p{margin:14px 0}
+#sfTeamReset p:empty{display:none}
+#sfTeamReset form,#sfTeamReset label{display:grid;min-width:0;gap:7px}
+#sfTeamReset form{gap:14px}
+#sfTeamReset label{font-weight:650;font-size:14px}
+#sfTeamReset input.input{width:100%;min-width:0;min-height:46px;font-size:16px;box-sizing:border-box}
+#sfTeamReset small{margin-top:-9px;color:#50627a;font-size:13px}
+#sfTeamReset .sfTeamReveal{display:flex;align-items:center;min-height:44px;margin:-8px 0;font-weight:500;cursor:pointer}
+#sfTeamReset .sfTeamReveal input{width:19px;height:19px;accent-color:#174bdd}
+#sfTeamReset [role=alert]{padding:10px;background:#fff2eb;color:#992d0b;border-radius:10px}
+#sfTeamReset .sfTeamFooter{display:flex;justify-content:center;margin-top:8px}
+#sfTeamReset button:disabled{opacity:.6}
+@media(max-width:520px){#sfPilotReview .sfTeamSecurity button{width:100%}}

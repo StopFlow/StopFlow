@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 27 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 28 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -49,6 +49,12 @@
 - Pour inviter, le propriétaire passe par **… → QR codes → QR d’inscription** ou **Équipe → QR codes**. Le QR d’inscription ouvre [le formulaire](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/?inscription=1). Le collaborateur confirme son e-mail, se reconnecte si besoin et choisit **Soumettre ma demande**.
 - Le propriétaire actualise la liste, vérifie les accès et choisit **Accepter avec ces accès**. Le collaborateur peut ensuite choisir **Vérifier mon statut** ou se reconnecter. L’inscription seule ne donne aucun droit métier.
 - Pour installer, partir de l’adresse normale du pilote. Sur iPhone, ouvrir dans Safari puis **Partager → Sur l’écran d’accueil**. Sur Android, utiliser le menu d’installation de Chrome. Garder la même adresse lors des mises à jour.
+
+#### Réinitialiser le mot de passe d’un compte d’équipe · 28 décembre 2026
+
+- Depuis l’adresse stable du pilote, ouvrir **⋯ → Équipe** avec le compte propriétaire. Sélectionner la fiche (par exemple **Tablette Salle**), vérifier l’adresse, puis **Réinitialiser le mot de passe**. Si StopFlow le demande, confirmer d’abord son identité de direction. Saisir deux fois le nouveau mot de passe de l’appareil, au moins 12 caractères, et l’enregistrer. L’opération est indépendante des droits. La tablette utilise ensuite l’adresse de sa fiche et ce nouveau mot de passe.
+- La fonction Supabase `stopflow-team-password` du pilote vérifie le jeton, le propriétaire actif, sa session récente par mot de passe (15 minutes), la fiche approuvée de l’employé ou du responsable, la version des accès et celle du compte. Elle ne modifie que le mot de passe via Auth Admin. Aucun mot de passe dans le dépôt, les rapports ou un e-mail. Aucun changement de schéma. En cas de retour incertain, essayer la connexion avant de recommencer.
+- Tests avec données fictives dans `tests/pilot-team-password.mjs` et `tests/pilot-team-password-browser.cjs`. Le second est intégré au contrôle tactile de la prévisualisation. Le test de connexion de l’appareil physique reste à faire par la direction.
 
 #### Ergonomie et sélection des droits · 25 décembre 2026
 

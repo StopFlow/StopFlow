@@ -22,7 +22,7 @@
   const approved = () => state.context?.status === 'approved';
   const who = () => typeof session !== 'undefined' ? session?.id || '' : '';
   const validEnvironment = () => window.stopflowEnvironment?.environment === 'development' && window.stopflowEnvironment?.supabaseUrl === TARGET;
-  const hasDraft = () => state.dirty || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
+  const hasDraft = () => state.dirty || !!document.getElementById('sfTeamReset') || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
   async function leave() {
     if (state.dirty && !await window.stopflowDialogs.confirm('Abandonner les modifications de droits non enregistrées ?')) return false;
     if (window.stopflowReservations?.confirmLeave && !await window.stopflowReservations.confirmLeave()) return false;
@@ -156,12 +156,213 @@
     });
     sync();
   }
+  // Password changes are independent of the permissions form. Only the server can authorize them.
+  function addPasswordReset(node,row) {
+    if (!row || row.status!=='approved' || !['employe','responsable'].includes(row.role) ||
+        !state.context?.is_owner || !approved() || row.profile_id===who() || !who()) return;
+    const fieldset=node.querySelector('#sfPilotReview fieldset');
+    const place=document.createElement('div');
+    place.className='sfTeamSecurity';
+    place.innerHTML='<span></span><button type="button" class="btn secondary">Réinitialiser le mot de passe</button>';
+    place.querySelector('span').textContent=row.email;
+    const button=place.querySelector('button');
+    button.addEventListener('click',()=>openPasswordReset(row));
+    fieldset.querySelector('legend').after(place);
+  }
+
+  function openPasswordReset(row) {
+    const actor=who(), trigger=document.querySelector('#sfPilotReview');
+    if (!actor || state.busy || state.uncertain || !state.context?.is_owner || !approved() ||
+        document.getElementById('sfTeamReset') || !trigger || trigger.dataset.profile!==row.profile_id ||
+        trigger.dataset.version!==String(row.version) || row.profile_id===actor) return;
+    if (!validEnvironment() || !client() || location.origin!==PUBLIC_ORIGIN) {
+      notice('Ouvre l’adresse habituelle du pilote StopFlow pour changer le mot de passe.',true);
+      return;
+    }
+    const target={profileId:row.profile_id,version:row.version};
+    const name=[row.first,row.last].filter(Boolean).join(' ')||row.email;
+    const dialog=document.createElement('dialog');
+    dialog.id='sfTeamReset';
+    dialog.className='sfPilotDialog';
+    dialog.setAttribute('aria-labelledby','sfTeamResetTitle');
+    dialog.innerHTML='<h2 id="sfTeamResetTitle">Réinitialiser le mot de passe</h2>'+
+      '<div class="sfTeamAccount"><strong></strong><span></span></div><div data-panel></div>'+
+      '<p data-status role="status" aria-live="polite"></p><div class="sfTeamFooter"><button class="btn ghost" type="button" data-cancel>Annuler</button></div>';
+    dialog.querySelector('strong').textContent=name;
+    dialog.querySelector('.sfTeamAccount span').textContent=row.email;
+    const panel=dialog.querySelector('[data-panel]'), status=dialog.querySelector('[data-status]');
+    const cancel=dialog.querySelector('[data-cancel]');
+    let proof=null, busy=false, saving=false, revision='', ended=false;
+    const valid=()=>!ended && dialog.open && who()===actor && approved() && state.context?.is_owner &&
+      trigger.isConnected && trigger.dataset.profile===target.profileId &&
+      selectedRow()?.profile_id===target.profileId && selectedRow()?.version===target.version &&
+      selectedRow()?.status==='approved' && selectedRow()?.email===row.email;
+    function message(value,error=false) {
+      status.textContent=value;
+      status.setAttribute('role',error?'alert':'status');
+    }
+    function clear() {
+      panel.querySelectorAll('input').forEach(input=>{input.value='';});
+      panel.replaceChildren();
+    }
+    function signOutProof() {
+      const temporary=proof;
+      proof=null;
+      if (temporary) void temporary.auth.signOut({scope:'local'}).catch(()=>{});
+    }
+    function close() {
+      if (ended) return;
+      ended=true;
+      clear();
+      signOutProof();
+      window.removeEventListener('pagehide',close);
+      dialog.close();
+      dialog.remove();
+    }
+    function finish(text,error=true) {
+      clear();signOutProof();
+      cancel.textContent='Fermer';cancel.disabled=false;
+      message(text,error);
+      cancel.focus();
+    }
+    function pending(flag,writing=false) {
+      busy=flag;saving=flag&&writing;
+      cancel.disabled=saving;
+      panel.querySelectorAll('input,button').forEach(control=>{control.disabled=flag;});
+    }
+    cancel.onclick=()=>{if (!saving) close();};
+    dialog.oncancel=event=>{event.preventDefault();if(!saving)close();};
+    dialog.onclose=close;
+    window.addEventListener('pagehide',close);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+
+    async function request(extra) {
+      const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),22000);
+      try {
+        const {data,error}=await (proof||client()).functions.invoke('stopflow-team-password',{
+          body:{...target,...extra},signal:ctrl.signal
+        });
+        if (!error) return data||{};
+        if ([403,409,422].includes(error.context?.status)) {
+          const refusal=await error.context.json();
+          if (['denied','stale','busy','invalid'].includes(refusal?.status)) return refusal;
+        }
+        if (error.context?.status===401) return {status:'denied'};
+      } catch {} finally {clearTimeout(timer);}
+      return {status:'unknown'};
+    }
+
+    async function check() {
+      pending(true);message('Vérification de tes accès…');
+      const result=await request({action:'check'});
+      pending(false);
+      if (!valid()) return close();
+      if (result.status==='reauth' && !proof) return identify();
+      if (result.status==='ready' && typeof result.revision==='string' && /^[0-9]{1,20}$/.test(result.revision)) {
+        revision=result.revision;
+        return choose();
+      }
+      finish(result.status==='denied'||result.status==='reauth'
+        ? 'Accès non confirmé. Actualise la fiche et vérifie ta connexion de direction.'
+        : 'Vérification indisponible. Ferme cette fenêtre et réessaie dans un instant.');
+    }
+
+    function identify() {
+      clear();message('');
+      panel.innerHTML='<p>Pour protéger les comptes de l’équipe, confirme d’abord ton identité avec ton compte de direction.</p>'+
+        '<form method="dialog"><input type="hidden" autocomplete="username" name="username">'+
+        '<label>Ton mot de passe de direction<input class="input" type="password" autocomplete="current-password" name="current" required></label>'+
+        '<button class="btn primary" type="submit">Confirmer mon identité</button></form>';
+      const form=panel.querySelector('form');
+      form.elements.username.value=session.email;
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if (busy) return;
+        if (!valid()) return close();
+        pending(true);message('Confirmation en cours…');
+        // A separate in-memory client keeps the owner's main session intact.
+        // The current password goes to Supabase Auth only, never to the reset function.
+        let temporary;
+        try {
+          const config=window.stopflowEnvironment;
+          temporary=window.supabase.createClient(TARGET,config.supabasePublicKey,{
+            auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'sf-proof-'+crypto.randomUUID()},
+            global:{fetch:window.stopflowEnvironmentPolicy.guardedFetch(config,window.fetch.bind(window))}
+          });
+          const login=temporary.auth.signInWithPassword({email:session.email,password:form.elements.current.value});
+          form.elements.current.value='';
+          const {data,error}=await login;
+          if (error || data?.user?.id!==actor || !data.session || !valid()) throw Error();
+          proof=temporary;
+        } catch {
+          if (temporary) void temporary.auth.signOut({scope:'local'}).catch(()=>{});
+          if (!valid()) return close();
+          pending(false);form.elements.current.value='';form.elements.current.focus();
+          message('Identité non confirmée. Vérifie ton mot de passe de direction et ta connexion.',true);
+          return;
+        }
+        clear();await check();
+      };
+      form.elements.current.focus();
+    }
+
+    function choose() {
+      clear();message('');
+      panel.innerHTML='<p>Le nouveau mot de passe remplacera l’ancien sans envoyer d’e-mail. Les droits et les réservations restent inchangés.</p>'+
+        '<form method="dialog"><input type="hidden" autocomplete="username" name="username">'+
+        '<label>Nouveau mot de passe<input class="input" type="password" name="nextPassword" autocomplete="new-password" aria-describedby="sfTeamPasswordHint" required></label>'+
+        '<small id="sfTeamPasswordHint">12 caractères minimum. Utilise un mot de passe propre à ce compte.</small>'+
+        '<label>Confirmer le mot de passe<input class="input" type="password" name="confirmPassword" autocomplete="new-password" required></label>'+
+        '<label class="sfTeamReveal"><input type="checkbox" name="reveal">Afficher les mots de passe</label>'+
+        '<button class="btn primary" type="submit">Enregistrer le mot de passe</button></form>';
+      const form=panel.querySelector('form');
+      const {username,nextPassword,confirmPassword,reveal}=form.elements;
+      username.value=row.email;
+      reveal.onchange=()=>{nextPassword.type=confirmPassword.type=reveal.checked?'text':'password';};
+      form.onsubmit=async event=>{
+        event.preventDefault();
+        if (busy) return;
+        if (!valid()) return close();
+        const value=nextPassword.value;
+        if ([...value].length<12 || value.trim()!==value || new TextEncoder().encode(value).length>72) {
+          nextPassword.focus();
+          return message('Choisis au moins 12 caractères, sans espace au début ni à la fin, et au maximum 72 octets.',true);
+        }
+        if (value!==confirmPassword.value) {
+          confirmPassword.focus();
+          return message('Les deux mots de passe sont différents.',true);
+        }
+        pending(true,true);message('Enregistrement en cours…');
+        nextPassword.type=confirmPassword.type='password';
+        reveal.checked=false;
+        const result=await request({action:'reset',revision,password:value});
+        pending(false);
+        if (!valid()) return close();
+        if (result.status==='updated') {
+          finish('Mot de passe modifié. Connecte ce compte à StopFlow avec son adresse ci-dessus et le nouveau mot de passe.',false);
+          notice('Mot de passe modifié pour '+name+'.');
+        } else if (result.status==='invalid') {
+          nextPassword.value=confirmPassword.value='';nextPassword.focus();
+          message('Mot de passe refusé. Choisis un autre mot de passe.',true);
+        } else if (['stale','busy','denied','reauth'].includes(result.status)) {
+          finish('La fiche ou ta session a changé. Aucun changement appliqué par cette demande. Actualise la liste avant de réessayer.');
+        } else {
+          finish('Changement non confirmé. Essaie le nouveau mot de passe sur l’appareil avant de recommencer.');
+        }
+      };
+      nextPassword.focus();
+    }
+    void check();
+  }
+
   function renderTeam() {
     const node=document.getElementById('sfPilotTeam'); if (!node) return;
     if (!state.context?.is_owner) {node.innerHTML='<h2>Équipe</h2><p>Cette page est réservée à Quentin.</p>'; return;}
     const rows=state.context.requests||[], row=selectedRow();
     const permitted=new Set((row?.permissions||[]).map(x=>x.permission_key+'|'+x.scope));
     node.innerHTML=`<div class="sfPilotHeading"><div><h1>Équipe</h1><p>${state.context.pending_count||0} demande(s) en attente</p></div><div><button class="btn primary" data-pilot-action="invite">QR codes</button><button class="btn ghost" data-pilot-action="refresh-team">Actualiser</button></div></div><p id="sfPilotTeamStatus" role="status">${esc(state.message)}</p><div class="sfPilotTeamGrid"><div class="card"><h2>Demandes et accès</h2>${rows.length?rows.map(x=>`<button class="sfPilotPerson" data-pilot-person="${esc(x.profile_id)}"><strong>${esc(x.first)} ${esc(x.last)}</strong><span>${esc(x.email)}</span><b>${esc(LABELS[x.status])}</b></button>`).join(''):'<p>Aucune demande pour le moment. Le QR code permet de s’inscrire.</p>'}</div><div>${row?`<form id="sfPilotReview" class="card" data-profile="${esc(row.profile_id)}" data-version="${esc(row.version)}"><fieldset ${state.busy||state.uncertain?'disabled':''}><legend>Accès de ${esc(row.first)} ${esc(row.last)}</legend><label>Profil<select class="input" name="role"><option value="employe" ${row.role==='employe'?'selected':''}>Employé</option><option value="responsable" ${row.role==='responsable'?'selected':''}>Responsable</option></select></label><p>Aucun droit Administrateur n’est attribué par ce formulaire.</p><div class="sfPilotPermissionGrid">${GROUPS.map(([label,scope,items])=>`<section>${moduleHeader(label)}${items.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-permission="${esc(key)}" data-scope="${esc(scope)}"${checked(permitted.has(key+'|'+scope))}>${esc(title)}</label>`).join('')}</section>`).join('')}<section>${moduleHeader('Réservations')}${RESERVATIONS.map(([key,title])=>`<label class="sfPilotCheck"><input type="checkbox" data-pilot-reservation="${key}"${checked(row.reservations?.[key])}>${esc(title)}</label>`).join('')}</section></div><div class="sfPilotDecisions"><button class="btn primary" type="submit">${row.status==='approved'?'Enregistrer les accès':'Accepter avec ces accès'}</button>${row.status!=='approved'?'<button class="btn ghost" type="button" data-pilot-action="reject">Refuser</button>':'<button class="btn danger" type="button" data-pilot-action="revoke">Retirer les accès</button>'}</div></fieldset></form>`:'<div class="card"><p>Sélectionnez une personne pour examiner sa demande ou modifier ses accès.</p></div>'}</div></div>`;
+    addPasswordReset(node,row);
     node.querySelectorAll('.sfPilotPermissionGrid section').forEach(bindModule);
   }
   async function openTeam() {
