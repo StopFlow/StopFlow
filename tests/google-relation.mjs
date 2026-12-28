@@ -39,7 +39,7 @@ async function session({admin=true,enabled=true}={}){
    }},
   },
   location:{origin},URL,performance,AbortController,addEventListener(){},setTimeout,clearTimeout,setInterval:()=>0,clearInterval,
-  open:()=>null,
+  requestAnimationFrame:cb=>setTimeout(cb,0),open:()=>null,
  };
  env.window=env;
  for(const file of [...(enabled?["stopflow-134-google.js"]:[]),"stopflow-133-relation.js"])

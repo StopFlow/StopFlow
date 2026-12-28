@@ -28,7 +28,7 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261228-rc20';
+ const relationStyle='stopflow-133-relation.css?v=20261228-rc21';
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
@@ -1029,6 +1029,20 @@ SOFTWARE.
     if(visible()){restore('offline',fbError.offline);draw()}
    });
   }
+  function connectedCard({network,title,subtitle,refresh,options,updated,rights,receive,action,after=''}) {
+   const stat=(icon,caption,value,cls='')=>`<span class="tile ${cls}">${ico(icon,21)}</span><div><span>${caption}</span><strong>${E(value)}</strong></div>`;
+   return `<section class="surface service ${network==='google'?'g-panel':''}" aria-label="${E(title)}">
+    <div class="account">
+     <div class="network">${brand(network,54)}<div><div class="name"><h2>${E(title)}</h2><span class="status">Connecté</span></div><p>${E(subtitle)}</p></div></div>
+     <div class="accountBtns">${refresh}${options}</div>
+    </div>
+    <div class="serviceDetails">
+     <div class="stat">${stat('clock','Dernière actualisation',updated)}</div>
+     <div class="stat">${stat('shield','Autorisations',rights,'allow')}</div>
+     ${action?`<button type="button" class="stat ongoing" data-act="${action}" data-v="desk">${stat('inbox','Réception',receive)}${ico('chevron-right',17)}</button>`:''}
+    </div>${after}
+   </section>`;
+  }
   function fbPanel(){
    if(!admin()||!allow('connections'))return '';
    const x=data||{}, stage=x.stage, connected=stage==='connected';
@@ -1080,20 +1094,11 @@ SOFTWARE.
     const options=menu('Options Facebook',fbButton('status','Vérifier la connexion','menurow','shield')+rights+
      fbButton('disconnect','Déconnecter Facebook','menurow danger','unlink'));
     const alert=x.error?tip(check?fbChecks[check]:fbError[x.error]||fbError.offline,'orange')+pagesLink:'';
-    const stat=(icon,caption,value,cls='')=>`<span class="tile ${cls}">${ico(icon,21)}</span><div><span>${caption}</span><strong>${E(value)}</strong></div>`;
     const receive=overview?overview.open+' à traiter'+(overview.uncertain?' · '+overview.uncertain+' à vérifier':''):'Ouvrir';
-    return `<section class="surface service" aria-label="Facebook">
-     <div class="account">
-      <div class="network">${brand('facebook',54)}<div><div class="name"><h2>Facebook</h2><span class="status">Connecté</span></div><p>${E(x.page||'Page Facebook')}</p></div></div>
-      <div class="accountBtns">${fbAllowed()?btn('fb-sync','Actualiser','refresh-cw','btn primary'):''}${options}</div>
-     </div>
-     <div class="serviceDetails">
-      <div class="stat">${stat('clock','Dernière actualisation',updated)}</div>
-      <div class="stat">${stat('shield','Autorisations',available?'Lecture et réponses':'Lecture seule','allow')}</div>
-      ${fbAllowed()?'<button type="button" class="stat ongoing" data-act="page" data-v="desk">'+stat('inbox','Réception',receive)+ico('chevron-right',17)+'</button>':''}
-     </div>
-     ${alert}${!available&&rights?'<div class="offline">Pour répondre depuis StopFlow, demande le droit de répondre dans le menu « … ».</div>':''}
-    </section>`;
+    return connectedCard({network:'facebook',title:'Facebook',subtitle:x.page||'Page Facebook',
+     refresh:fbAllowed()?btn('fb-sync','Actualiser','refresh-cw','btn primary'):'',options,updated,
+     rights:available?'Lecture et réponses':'Lecture seule',receive,action:fbAllowed()?'page':'',
+     after:alert+(!available&&rights?'<div class="offline">Pour répondre depuis StopFlow, demande le droit de répondre dans le menu « … ».</div>':'')});
    }
    return box(row(platform('facebook')+title('Facebook',x.page?x.page+(x.id?' · Page '+x.id:''):'Avis et commentaires de la Page')+
      badge(label,fbReadable(x)?'green':'grey'))+
@@ -1323,12 +1328,20 @@ SOFTWARE.
    if(!google||!fbAllowed()||!valid()||document.hidden)return;
    const settings=screen==='settings'&&section==='connections';
    if(!settings&&screen!=='desk')return;
-   if(['mode','select','list'].includes(key)){
+   if(key==='more'||key==='pause'){
+    if(google.active()){
+     if(key==='pause')google.pause();
+     else void google.more().catch(()=>stop());
+    }
+    return;
+   }
+   if(['mode','select','list','page','reset','toggle'].includes(key)){
     if(!google.active())return;
     google.select(key,v);draw();
-    if(key==='mode'&&one('.fb-list'))one('.fb-list').scrollTop=0;
-    if(key==='list')one('.g-inbox .line.active')?.focus();
-    if(key==='select')one('.g-inbox .fb-back button')?.focus();
+    if(['mode','page','reset'].includes(key)&&one('.fb-list'))one('.fb-list').scrollTop=0;
+    const focus={page:'.line',list:'.line.active',select:'.fb-back button',toggle:'.g-toggle',mode:'.tab[aria-pressed=true]',reset:'.g-reset'}[key];
+    // The workspace is inert until the current action finishes.
+    requestAnimationFrame(()=>one('.g-inbox '+focus)?.focus());
     return;
    }
    if(key==='facebook')return go('desk');
@@ -1468,7 +1481,18 @@ SOFTWARE.
    }
    return mutate(k,k==='request'?{request:p}:p);
   }
+  // Keep the search field mounted, including focus and caret on a phone.
+  function googleFilter(el){
+   if(busy||!valid()||document.hidden||!google?.active()||!fbAllowed())return;
+   const box=one('.g-results');
+   if(!box||!el.closest('.g-filters'))return;
+   google.select(el.name,el.value);
+   box.innerHTML=google.results();
+   const counter=one('.g-toggle span'),n=google.filterCount();
+   if(counter)counter.textContent=n?'('+n+')':'';
+  }
   root.addEventListener('input',e=>{
+   if(e.target.name==='query'&&e.target.closest('.g-filters'))return googleFilter(e.target);
    if(e.target.name==='fbText'&&reading?.edit&&!reading.edit.ticket&&!reading.edit.proposal){
     reading.edit.body=e.target.value;dirty=!!e.target.value;updateDraftTools();return;
    }
@@ -1477,6 +1501,7 @@ SOFTWARE.
   });
   root.addEventListener('change',e=>{
    const el=e.target,f=el.form;
+   if(el.closest('.g-filters')){if(el.name!=='query')googleFilter(el);return}
    if(el.name==='fbStyle'&&reading?.edit){reading.edit.style=el.value;return}
    if(el.name==='fbApprove'&&reading?.edit?.ticket){
     one('[data-act="fb-item-publish"]').disabled=!el.checked;return;
@@ -1511,7 +1536,8 @@ SOFTWARE.
    subscription=supabaseClient.auth.onAuthStateChange?.((evt,s)=>{if(evt==='SIGNED_OUT'||s?.user?.id&&s.user.id!==user)stop()})?.data?.subscription;
    profile=await rpc('access');
    if(fbAllowed()&&typeof window.stopflowGoogle==='function'){
-    google=window.stopflowGoogle({E,brand,btn,badge,tip,empty,date,time,signal,valid,draw,current:()=>current(user),
+    google=window.stopflowGoogle({E,brand,btn,badge,tip,empty,date,time,signal,valid,draw,ico,menu,fbDate,connectedCard,
+     progress:label=>{const el=one('.g-progress');if(el)el.textContent=label},current:()=>current(user),
      invoke:(body,signal)=>supabaseClient.functions.invoke('stopflow-google',{body,signal})});
    }
    await go(initial);

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { fixture } from "./google-fixture.mjs";
+import { fixture, catalogue } from "./google-fixture.mjs";
 import { origin,redirect } from "../supabase/functions/_shared/rc-google.mjs";
 const script=readFileSync(new URL("../stopflow-134-google.js",import.meta.url),"utf8");
 
@@ -50,7 +50,7 @@ test("Google starts only on click; filters and details never fetch",async t=>{
  m.select("mode","check");assert.match(m.inbox(true),/En cours de validation/);
  m.select("mode","done");m.select("select","4");
  assert.match(m.inbox(true),/croquettes/);assert.doesNotMatch(m.inbox(true),/textarea|publier|brouillon|fb-item-|Répondre/i);
- assert.equal(operations.filter(x=>x==="read").length,1);assert.equal(f.calls.length,4);
+ assert.equal(operations.filter(x=>x==="history").length,1);assert.equal(f.calls.length,4);
  m.hide();assert.doesNotMatch(m.inbox(true),/croquettes|plaisir/);
  m.leave();assert.equal(m.active(),false);assert.equal(m.count("all"),0);
  await m.manage("cancel");assert.equal(f.row,null);
@@ -126,4 +126,49 @@ test("expired access clears the display and the stored grant without a retry",as
  assert.match(m.inbox(true),/a expiré/);assert.doesNotMatch(m.inbox(true),/croquettes/);
  assert.equal(f.row,null);await m.status();assert.match(m.panel(),/À connecter/);
  assert.equal(f.calls.length,5);
+});
+
+test("805 reviews, creation vs update dates, filters across pages and replies, no new requests",async t=>{
+ const {model:m,auth,f,close,operations}=harness();t.after(close);await auth();
+ f.reviews=catalogue();await m.enter(true);
+ assert.equal(m.count("all"),50);assert.match(m.inbox(true),/50 sur 805 avis chargés/);
+ assert.equal(operations.filter(x=>x==="history").length,1);
+ await m.more();
+ assert.equal(m.count("all"),805);assert.match(m.inbox(true),/Historique complet/);
+ assert.match(m.inbox(true),/4,1 ★/);assert.doesNotMatch(m.inbox(true),/Charger tout/);
+ assert.deepEqual(["open","done","check"].map(k=>m.count(k)),[268,269,268]);
+ const top=()=>m.results().split("<article")[1];
+ assert.match(top(),/avis 1</);m.select("order","updated");assert.match(top(),/réponse 0</);assert.match(top(),/Mis à jour le/);
+ m.select("order","old");assert.match(top(),/réponse 0</);
+ m.select("page","32");assert.match(m.results(),/801–805 sur 805/);
+ m.select("query","FIDELITE, a bientot ! · reponse 804");assert.match(top(),/réponse 804</);
+ m.select("mode","open");assert.match(m.results(),/Aucun avis dans cette sélection/);
+ m.select("reset");m.select("mode","open");m.select("content","text");m.select("rating","four");
+ assert.match(m.results(),/Sans réponse/);assert.doesNotMatch(m.results(),/Note sans commentaire|class="response"|validation|refusée/);
+ assert.doesNotMatch(m.results(),/aria-label="[1235] sur 5"/);
+ m.select("content","stars");m.select("rating","all");assert.match(m.results(),/Note sans commentaire/);
+ m.select("reset");m.select("order","low");assert.match(top(),/1 sur 5/);
+ m.select("order","high");assert.match(top(),/5 sur 5/);
+ assert.equal(operations.filter(x=>x==="history").length,17);
+ m.leave();assert.equal(m.count("all"),0);
+});
+
+test("quota, pause, manual resume and hidden tab during history",async t=>{
+ const {model:m,auth,f,close,s}=harness();t.after(close);await auth();f.reviews=catalogue(68);
+ await m.enter(true);f.http=429;await m.more();
+ assert.match(m.inbox(true),/Limite de lecture/);assert.equal(m.count("all"),50);
+ f.http=0;f.beforeReturn=()=>m.pause();await m.more();
+ assert.equal(m.count("all"),50);assert.match(m.inbox(true),/Charger tout/);
+ f.beforeReturn=null;await m.more();assert.equal(m.count("all"),68);
+ await m.enter(true);f.beforeReturn=()=>{s.document.hidden=true;m.hide()};await m.more();
+ assert.equal(m.count("all"),0);assert.doesNotMatch(m.inbox(true),/accueil à la brasserie/);
+});
+
+test("overlapping pages never inflate counts or indicate a complete catalogue",async t=>{
+ const {model:m,auth,f,close}=harness();t.after(close);await auth();
+ f.reviews=catalogue(52);await m.enter(true);
+ const rows=catalogue(51)(new URL("https://example.invalid/")).reviews;
+ f.reviews={reviews:[rows[49],{...rows[48],reviewId:"new"}],totalReviewCount:52};
+ await m.more();assert.equal(m.count("all"),51);
+ assert.match(m.inbox(true),/Historique incomplet/);assert.doesNotMatch(m.inbox(true),/Historique complet/);
 });

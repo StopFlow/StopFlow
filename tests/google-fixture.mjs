@@ -48,7 +48,7 @@ export function fixture() {
       if(url.pathname==="/v4/accounts/22/locations/33/reviews"){
         if(f.beforeReturn)f.beforeReturn();
         if(f.http)return Response.json({message:"private error"},{status:f.http});
-        return Response.json(f.reviews);
+        return Response.json(typeof f.reviews==="function"?f.reviews(url):f.reviews);
       }
       throw Error("Unexpected request");
     }};
@@ -66,4 +66,21 @@ export function fixture() {
   f.finish=async ()=>{await f.start();await f.back();return f.act("finish")};
   f.connect=async ()=>{await f.finish();return f.act("confirm")};
   return f;
+}
+
+// A real-size catalogue, including older reviews edited more recently than new ones.
+export function catalogue(size=805) {
+  const rows=Array.from({length:size},(_,i)=>{
+    const updateTime=new Date(Date.UTC(2026,11,26-i,9)).toISOString();
+    const comment=i%5?"Très bon accueil à la brasserie · avis "+i:undefined;
+    const state=["APPROVED",null,null,"PENDING","REJECTED","APPROVED"][i%6];
+    return {reviewId:"artificial-id-"+i,starRating:["FIVE","FOUR","THREE","TWO","ONE"][Math.floor(i/2)%5],
+      reviewer:{displayName:"excluded"},comment,updateTime,createTime:i?updateTime:"2020-06-12T06:48:00Z",
+      ...(state?{reviewReply:{comment:"Merci pour votre fidélité, à bientôt ! · réponse "+i,updateTime,reviewReplyState:state}}:{})};
+  });
+  return url=>{
+    const token=url.searchParams.get("pageToken"), start=token?parseInt(token.split("/")[1],10):0;
+    return {reviews:rows.slice(start,start+50),totalReviewCount:size,averageRating:4.1,
+      ...(start+50<size?{nextPageToken:"only+google/"+(start+50)+"?="}:{})};
+  };
 }

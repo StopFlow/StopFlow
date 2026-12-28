@@ -61,7 +61,7 @@ export async function exchange(fetcher, config, code, verifier) {
 }
 
 // These three fixed resources are the entire Business Profile allowlist.
-async function get(fetcher, token, resource, account, location) {
+async function get(fetcher, token, resource, account, location, page) {
   let u;
   if (resource === "accounts") {
     u = new URL(accountURL);
@@ -73,9 +73,10 @@ async function get(fetcher, token, resource, account, location) {
     u.searchParams.set("pageSize", "100");
   } else if (resource === "reviews" && accountRef.test(account) && locationRef.test(location)) {
     u = new URL(reviews + account + "/" + location + "/reviews");
-    u.searchParams.set("pageSize", "5");
+    u.searchParams.set("pageSize", page ? "50" : "5");
+    if (page?.after) u.searchParams.set("pageToken", page.after);
     u.searchParams.set("orderBy", "updateTime desc");
-    u.searchParams.set("fields", "reviews(name,reviewId,starRating,comment,createTime,updateTime,reviewReply(comment,updateTime,reviewReplyState)),totalReviewCount,nextPageToken");
+    u.searchParams.set("fields", "reviews(name,reviewId,starRating,comment,createTime,updateTime,reviewReply(comment,updateTime,reviewReplyState)),totalReviewCount,averageRating,nextPageToken");
   } else fail("location");
   const response = await fetcher(u.href, {
     method: "GET", headers: { authorization: "Bearer " + token, accept: "application/json" },
@@ -146,12 +147,12 @@ function reviewRow(r, prefix) {
   return { rating, at, updated, body, state, answer, replied, incomplete: !complete };
 }
 
-export async function readReviews(fetcher, token, place) {
+export async function readReviews(fetcher, token, place, page = null) {
   const { account, location } = place;
-  const data = await get(fetcher, token, "reviews", account, location);
+  const data = await get(fetcher, token, "reviews", account, location, page);
   const rows = data.reviews ?? [];
   const total = data.totalReviewCount;
-  if (!Array.isArray(rows) || rows.length > 5 || data.reviews === null ||
+  if (!Array.isArray(rows) || rows.length > (page ? 50 : 5) || data.reviews === null ||
       (total !== undefined && (!Number.isSafeInteger(total) || total < rows.length)) ||
       (!rows.length && (total !== 0 || data.nextPageToken))) fail("incomplete");
   const prefix = account + "/" + location + "/reviews/";
@@ -163,6 +164,19 @@ export async function readReviews(fetcher, token, place) {
     if (id) seen.add(id);
     return item;
   });
+  // Legacy clients retain a single five-item preview. History is an explicit, paginated operation.
+  if (page) {
+    const next = data.nextPageToken ?? "";
+    if (typeof next !== "string" || next.length > 4096 ||
+        (next && (next === page.after || !next.trim())) || (page.after && !rows.length)) fail("incomplete");
+    const average = data.averageRating;
+    return {
+      items, ids: rows.map(r => r.reviewId || r.name?.slice(prefix.length) || null),
+      partial: items.some(x => x.incomplete), total: total ?? null,
+      average: Number.isFinite(average) && average >= 1 && average <= 5 ? average : null,
+      next, readAt: new Date().toISOString(),
+    };
+  }
   const partial = items.some(x => x.incomplete) ||
     (rows.length < 5 && (total > rows.length || !!data.nextPageToken));
   if (partial) for (const item of items) if (item.state === "none") item.state = "unknown";

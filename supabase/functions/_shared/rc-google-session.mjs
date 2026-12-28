@@ -110,6 +110,26 @@ function describe(row, payload) {
   return result;
 }
 
+// Page tokens never reach the interface. An opaque cursor is bound to the confirmed
+// session and attempt. It cannot change the path, location, account or page size.
+async function history(d, row, payload, cursor) {
+  let after = "";
+  if (cursor) {
+    try {
+      const data = await open(d.secret, { ...row, stage: "history-page", sealed: cursor });
+      if (typeof data.after !== "string" || !data.after || data.after.length > 4096) fail("invalid");
+      after = data.after;
+    } catch { fail("invalid"); }
+  }
+  const { ids, next, ...page } = await readReviews(d.fetcher, payload.token, payload.place, { after });
+  // Unlinkable across attempts. Identical reviews on overlapping pages count only once.
+  await Promise.all(page.items.map(async (item, i) => {
+    if (ids[i]) item.key = hex(await digest(row.attempt + "/review/" + ids[i]));
+  }));
+  page.cursor = next ? await seal(d.secret, row, "history-page", { after: next }) : null;
+  return page;
+}
+
 async function run(d, db, who, task) {
   const { action, attempt } = task;
   if (action === "start") return begin(d, db, who);
@@ -155,11 +175,12 @@ async function run(d, db, who, task) {
     if (!await db.replace(row, "connected", enc, payload.until)) fail("expired");
     return describe({ ...row, stage: "connected", until: payload.until }, payload);
   }
-  if (action !== "read" || row.stage !== "connected" || payload.until <= Date.now()) fail("expired");
+  if (!["read","history"].includes(action) || row.stage !== "connected" || payload.until <= Date.now()) fail("expired");
   let preview;
   try {
     if (d.pinned && payload.place.location !== "locations/" + d.pinned) fail("location");
-    preview = await readReviews(d.fetcher, payload.token, payload.place);
+    preview = action === "history" ? await history(d, row, payload, task.cursor)
+      : await readReviews(d.fetcher, payload.token, payload.place);
   } catch (e) {
     if (e instanceof GoogleIssue && ["expired","denied","location"].includes(e.message)) await db.remove(row);
     throw e;
@@ -179,13 +200,16 @@ export async function handle(request, d) {
   try {
     if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") || "")) throw Error();
     const raw = await request.text();
-    if (raw.length > 256) throw Error();
+    if (raw.length > 8400) throw Error();
     input = JSON.parse(raw);
+    const paging = input.action === "history" && Object.hasOwn(input, "cursor");
+    if (paging && (typeof input.cursor !== "string" || !/^[A-Za-z0-9+/]{40,8192}={0,2}$/.test(input.cursor))) throw Error();
+    if (!paging && raw.length > 256) throw Error();
     const plain = ["status","start"].includes(input.action);
     const selecting = input.action === "choose";
     if (selecting && (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= 20)) throw Error();
-    if ((!plain && !(["finish","choose","confirm","cancel","read"].includes(input.action) && id(input.attempt))) ||
-        Object.keys(input).length !== (plain ? 1 : selecting ? 3 : 2)) throw Error();
+    if ((!plain && !(["finish","choose","confirm","cancel","read","history"].includes(input.action) && id(input.attempt))) ||
+        Object.keys(input).length !== (plain ? 1 : (selecting || paging) ? 3 : 2)) throw Error();
   } catch { return json({ error: "invalid" }, 400); }
   try {
     const who = await identify(request, d);

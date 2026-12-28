@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {scope,redirect,origin} from "../supabase/functions/_shared/rc-google.mjs";
 import {handle} from "../supabase/functions/_shared/rc-google-session.mjs";
-import {fixture,place,review} from "./google-fixture.mjs";
+import {fixture,place,review,catalogue} from "./google-fixture.mjs";
 
 test("disabled by default, hard project boundary, authenticated Direction only",async()=>{
   for(const settings of [{enabled:false},{client:"999-fake.apps.googleusercontent.com"},{secret:""},{pinned:"bad"}]){
@@ -129,4 +129,44 @@ test("provider failures are scrubbed and never retried",async()=>{
     assert.equal((await f.act("status")).stage,[401,403,404].includes(http)?"ready":"connected");
     assert.equal(f.calls.length,n+1);
   }
+});
+
+test("history is read-only, scoped to this association, with opaque continuation",async()=>{
+  const f=fixture();await f.connect();f.calls.length=0;f.reviews=catalogue(52);
+  const req=async cursor=>(await f.send({action:"history",attempt:f.row.attempt,cursor})).json();
+  const first=(await req()).preview;
+  assert.equal(first.items.length,50);assert.equal(first.total,52);assert.equal(first.average,4.1);
+  assert.ok(first.cursor);assert.equal(new Set(first.items.map(r=>r.key)).size,50);
+  assert.doesNotMatch(JSON.stringify(first),/artificial-id|only\+google|excluded|fixture-only-token/);
+  const last=(await req(first.cursor)).preview;
+  assert.equal(last.items.length,2);assert.equal(last.cursor,null);
+  assert.equal(f.calls[1].url.searchParams.get("pageToken"),"only+google/50?=");
+  for(const {init,url} of f.calls){
+    assert.equal(init.method,"GET");assert.equal(url.pathname,"/v4/accounts/22/locations/33/reviews");
+    assert.equal(url.searchParams.get("pageSize"),"50");assert.doesNotMatch(url.searchParams.get("fields"),/reviewer/);
+  }
+  assert.equal((await req("https://example.invalid")).error,"invalid");
+  assert.equal((await f.send({action:"history",attempt:f.row.attempt,pageToken:"other"})).status,400);
+  assert.equal((await f.send({action:"history",attempt:f.row.attempt,cursor:first.cursor,location:"other"})).status,400);
+  assert.equal(f.calls.length,2);
+  await f.act("cancel");await f.connect();f.calls.length=0;
+  assert.equal((await req(first.cursor)).error,"invalid");assert.equal(f.calls.length,0);
+  assert.notEqual((await req()).preview.items[0].key,first.items[0].key);
+});
+
+test("history rejects stale continuations, oversize pages, other establishments and lost access",async()=>{
+  const f=fixture();await f.connect();f.reviews=catalogue(60);
+  const req=async cursor=>(await f.send({action:"history",attempt:f.row.attempt,cursor})).json();
+  const {cursor}= (await req()).preview;
+  f.reviews={reviews:[review(0)],nextPageToken:"only+google/50?="};
+  assert.equal((await req(cursor)).error,"incomplete");
+  f.reviews={reviews:Array(51).fill(review(0))};assert.equal((await req()).error,"incomplete");
+  f.reviews={reviews:[{...review(0),name:"accounts/22/locations/44/reviews/fixture-0"}]};
+  assert.equal((await req()).error,"location");
+  assert.equal(f.row,null);
+  await f.connect();f.reviews=catalogue(58);
+  const retry=(await req()).preview.cursor;
+  f.profile.admin=false;assert.equal((await req(retry)).error,"denied");
+  f.profile.admin=true;f.beforeReturn=()=>{f.live=false};
+  assert.equal((await req(retry)).preview,undefined);
 });

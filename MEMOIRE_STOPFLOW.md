@@ -22,9 +22,11 @@
 
 ### Relation client · Avis Google en lecture seule · 28 décembre 2026
 
-La direction dispose d’une [intégration Google](docs/pilot/google.md) réservée à l’aperçu pilote. La configuration de l’application et le consentement chez Google sont deux étapes séparées. La consultation réelle attend un accord distinct. L’ouverture de Réception ne déclenche aucune requête Google. Une fois la fiche confirmée, chaque clic sur « Actualiser Google » lit jusqu’à cinq avis avec leurs réponses existantes. Aucun envoi, archivage, classement persistant ni traitement par IA. Les commandes de Facebook restent indépendantes.
+La direction peut consulter les [avis Google](docs/pilot/google.md) sur le pilote. L’ouverture de Réception ne déclenche aucune requête Google. Une fois la fiche confirmée, « Actualiser Google » lit jusqu’à 50 avis avec leurs réponses existantes. « Charger tout l’historique » poursuit la lecture par pages, avec possibilité de suspendre et de reprendre. Les filtres et la recherche s’appliquent en mémoire aux avis chargés. Pour les commentaires à traiter, combiner « Sans réponse » et « Avec commentaire ». Les réponses incertaines, en validation ou refusées restent dans « À vérifier ». Aucun envoi, archivage, classement persistant ni traitement par IA des avis Google.
 
-**Vérifications isolées.** Compilation avec et sans le module, SDK local, 17 tests Node, Deno et PostgreSQL 17.12. Chromium et WebKit ont simulé la direction et un employé, la lecture à la demande et le retour à Facebook. Quatre largeurs testées, de 320 à 1 280 pixels. L’essai réel et les tests sur les appareils physiques restent à faire.
+Dans Intégrations, les deux cartes connectées partagent les mêmes rubriques. Les actions de Facebook restent indépendantes. Le menu « … » de Google contient l’adresse de la fiche et la fin de l’essai. La connexion temporaire et le délai d’effacement des textes restent inchangés.
+
+**Contrôles de référence** — Les 22 tests Node incluent une simulation de 805 avis, les interruptions, les droits et la reprise de lecture. Exécuter aussi les scénarios Chromium et WebKit de 320 à 1 280 pixels avec des données fictives. Les essais sur les appareils physiques et la comparaison de l’historique complet avec la fiche réelle relèvent de la direction.
 
 ### Relation client · Réception et intégrations · 27 décembre 2026
 

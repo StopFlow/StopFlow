@@ -1,7 +1,7 @@
 // Playwright + real Relation client and Google handlers, synthetic Google and Supabase only.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {chromium}=require('playwright');
+const engine=require('playwright')[process.env.GOOGLE_ENGINE||'chromium'];
 const source=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const read=f=>f.calls.filter(c=>c.url.pathname.endsWith('/reviews')).length;
 const target='https://stopflow.example.invalid';
@@ -28,7 +28,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   if(name!=='stopflow-facebook'||!['overview','status','preview'].includes(body.action)){
    bad.push(name);throw Error('Operation not allowed');
   }
-  return {data:{stage:'connected',page:'L’Union · test',id:'12345',replies:true,overview:{open:1},
+  return {data:{stage:'connected',page:'Taverne Restaurant de l’Union',id:'12345',replies:true,overview:{open:6,uncertain:2,checked_at:new Date().toISOString()},
     preview:{reviews:[],comments:[{body:'Exemple Facebook',replyState:'open',canReply:true,ref:'mock',at:'2026-12-24T11:00:00Z'}]}}};
  });
  function redirectOf(link){
@@ -61,7 +61,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
  const check=async label=>{
   const list=await root.evaluate(node=>{
    const shadow=node.firstElementChild.shadowRoot;
-   return [...shadow.querySelectorAll('#workspace,.g-actions,.g-setup,button,.bar,.g-panel,.reader,.tabs,.surface,.g-steps,.account')].filter(e=>{
+   return [...shadow.querySelectorAll('#workspace,.g-actions,.g-setup,button,.bar,.g-panel,.reader,.tabs,.surface,.g-steps,.account,.stat,.g-summary,.g-snapshot,.g-filters,.g-column,.g-label,.g-pages,input,select')].filter(e=>{
     if(!e.getClientRects().length)return false;
     const rect=e.getBoundingClientRect();
     return rect.left< -2||rect.right>innerWidth+2||e.scrollWidth-e.clientWidth>3;
@@ -71,8 +71,8 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   assert.deepEqual(bad,[]);
  };
  const capture=async label=>{
-  if(process.env.STOPFLOW_GOOGLE_FIXTURES&&width===1280)
-   await page.screenshot({path:path.join(process.env.STOPFLOW_GOOGLE_FIXTURES,label+'.png')});
+  if(process.env.STOPFLOW_GOOGLE_FIXTURES&&[1280,390].includes(width))
+   await page.screenshot({path:path.join(process.env.STOPFLOW_GOOGLE_FIXTURES,label+'-'+width+'.png')});
  };
  try{
   if(!admin){
@@ -125,7 +125,50 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   assert.equal(await el('.g-inbox .line').count(),0);
   await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
   await el('.g-inbox').waitFor();assert.equal(read(f),4);
-  await click('page','settings');await click('g-cancel');assert.equal(f.row,null);await check('disconnect');
+  await click('page','settings');
+  await check('both connected');await capture('cards');
+  const alignment=await root.evaluate(node=>[...node.firstElementChild.shadowRoot.querySelectorAll('section.service')].map(card=>{
+   const box=card.getBoundingClientRect();
+   return [...card.querySelectorAll('.brandicon,.accountBtns,.serviceDetails,.stat')].map(el=>{
+    const b=el.getBoundingClientRect();return [b.x-box.x,b.y-box.y,b.width].map(Math.round);
+   });
+  }));
+  assert.equal(alignment.length,2);assert.equal(alignment[0].length,6);
+  assert.deepEqual(alignment[0],alignment[1],'aligned integrations');
+  const {catalogue}=await import('./google-fixture.mjs');
+  f.reviews=catalogue(805);await el('.g-panel [data-act="g-read"]').click();
+  await el('[data-act="g-more"]').waitFor();await check('first page');await capture('history');
+  assert.match(await el('.g-progress').textContent(),/50 sur 805/);
+  await click('g-more');
+  await el('.g-progress').filter({hasText:'Historique complet'}).waitFor({timeout:22000});
+  assert.deepEqual(await el('.g-inbox .tab .number').allTextContents(),['805','268','269','268']);
+  await capture('complete');
+  assert.equal(read(f),21);assert.equal(await el('.g-inbox .line').count(),25);
+  await check('all reviews');await click('g-page','1');
+  assert.match(await el('.g-pages').textContent(),/26–50 sur 805/);
+  await click('g-mode','open');
+  if(width<=760)await click('g-toggle');
+  assert.ok(await el('.g-search input').evaluate(i=>parseFloat(getComputedStyle(i).paddingLeft)>32));
+  await el('[name="content"]').selectOption('text');await check('unanswered comments');
+  assert.equal(await el('.g-inbox .line:not(:has(.g-open))').count(),0);
+  assert.doesNotMatch(await el('.g-inbox').textContent(),/Note sans commentaire/);
+  await el('[name="rating"]').selectOption('four');await el('[name="order"]').selectOption('old');
+  assert.ok(await el('.g-inbox .line').count()>0);
+  assert.equal(await el('.g-inbox .line [aria-label="4 sur 5"]').count(),await el('.g-inbox .line').count());
+  await click('g-select');await check('unanswered');await capture('noanswer');
+  assert.equal(await el('.g-wait').isVisible(),true);if(width<=760)await click('g-list');
+  if(width<=760){
+   await click('g-toggle');assert.match(await el('.g-toggle').innerText(),/3/);
+   assert.equal(await el('[name="query"]').isVisible(),false);await click('g-toggle');
+  }
+  await click('g-reset');
+  await el('[name="query"]').fill('fidelite, a bientot ! · reponse 108');
+  await capture('filters');
+  assert.equal(await el('.g-inbox .line').count(),1);
+  await click('g-select');assert.match(await el('.response').innerText(),/réponse 108/);
+  assert.equal(read(f),21);assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+  await click('page','settings');await el('.g-panel summary').click();await check('Google menu');
+  await click('g-cancel');assert.equal(f.row,null);await check('disconnect');
   await page.evaluate(()=>window.disconnect());
   assert.equal(await root.count(),0);assert.deepEqual(bad,[]);
  }catch(e){console.error(width,(await el('main').allTextContents()).join(' ').slice(0,320),bad);throw e}
@@ -134,7 +177,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
 (async()=>{
  const {fixture}=await import('./google-fixture.mjs');
  const {origin,project}=await import('../supabase/functions/_shared/rc-google.mjs');
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined});
+ const browser=await engine.launch({executablePath:process.env.CHROMIUM||undefined});
  try{
   for(const w of [1280,820,390,320]){await scenario(browser,fixture,origin,project,w);console.log('OK',w)}
   await scenario(browser,fixture,origin,project,1280,false);console.log('OK inactive pilot');
