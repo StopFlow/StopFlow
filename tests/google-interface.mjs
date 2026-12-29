@@ -7,13 +7,14 @@ import { fixture, catalogue } from "./google-fixture.mjs";
 import { origin,redirect } from "../supabase/functions/_shared/rc-google.mjs";
 const script=readFileSync(new URL("../stopflow-134-google.js",import.meta.url),"utf8");
 
-function harness(){
- const f=fixture(),ctrl=new AbortController(),s={window:{open:()=>null},document:{hidden:false},location:{origin},
+function harness(f=fixture()){
+ const ctrl=new AbortController(),s={window:{open:()=>null,confirm:()=>true},document:{hidden:false},location:{origin},
    URL,AbortController,setTimeout,clearTimeout,Date};
  runInNewContext(script,s);
  const operations=[];
  const E=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
  const api={E,signal:ctrl.signal,valid:()=>!ctrl.signal.aborted,current:async()=>{},draw:()=>{},date:v=>String(v),time:v=>String(v),
+  menu:(title,body)=>body,connectedCard:card=>card.subtitle+card.options,fbDate:v=>String(v),
   brand:k=>k,btn:(act,t)=>'<button data-act="'+act+'">'+E(t)+'</button>',badge:E,tip:E,empty:(a,b)=>a+" "+b,
   invoke:async body=>{
    operations.push(body.action);
@@ -41,7 +42,7 @@ function harness(){
 test("Google starts only on click; filters and details never fetch",async t=>{
  const {model:m,f,auth,operations,close}=harness();t.after(close);
  assert.deepEqual(operations,[]);
- await auth();assert.deepEqual(operations,["status","start","finish","confirm"]);
+ await auth();assert.deepEqual(operations,["status","link","finish","confirm"]);
  assert.match(m.inbox(true),/Ta fiche est prête/);assert.doesNotMatch(m.inbox(true),/croquettes/);
  await m.enter(true);
  assert.deepEqual(["all","open","done","check"].map(k=>m.count(k)),[5,2,2,1]);
@@ -53,7 +54,7 @@ test("Google starts only on click; filters and details never fetch",async t=>{
  assert.equal(operations.filter(x=>x==="history").length,1);assert.equal(f.calls.length,4);
  m.hide();assert.doesNotMatch(m.inbox(true),/croquettes|plaisir/);
  m.leave();assert.equal(m.active(),false);assert.equal(m.count("all"),0);
- await m.manage("cancel");assert.equal(f.row,null);
+ await m.manage("cancel");assert.equal(f.row,null);assert.equal(f.grant,null);
 });
 
 test("popup blocked, early return, redirect validation and denial",async t=>{
@@ -119,13 +120,13 @@ test("several accounts require a choice, only the selected directory is queried"
  assert.equal(m.count("all"),5);assert.equal(f.calls.filter(c=>c.init.method==="GET").length,3);
 });
 
-test("expired access clears the display and the stored grant without a retry",async t=>{
+test("a second 401 after one refresh clears the display and the stored grant",async t=>{
  const {model:m,auth,f,close}=harness();t.after(close);await auth();
  await m.enter(true);assert.equal(m.count("all"),5);
  f.http=401;await m.enter(true);assert.equal(m.count("all"),0);
  assert.match(m.inbox(true),/a expiré/);assert.doesNotMatch(m.inbox(true),/croquettes/);
  assert.equal(f.row,null);await m.status();assert.match(m.panel(),/À connecter/);
- assert.equal(f.calls.length,5);
+ assert.equal(f.calls.length,7);assert.equal(f.grant,null);
 });
 
 test("805 reviews, creation vs update dates, filters across pages and replies, no new requests",async t=>{
@@ -171,4 +172,17 @@ test("overlapping pages never inflate counts or indicate a complete catalogue",a
  f.reviews={reviews:[rows[49],{...rows[48],reviewId:"new"}],totalReviewCount:52};
  await m.more();assert.equal(m.count("all"),51);
  assert.match(m.inbox(true),/Historique incomplet/);assert.doesNotMatch(m.inbox(true),/Historique complet/);
+});
+
+test("returning manager sees the connection without a Google call and can cancel the disconnect prompt",async t=>{
+ const first=harness(),f=first.f;await first.auth();first.close();
+ f.claims.session_id=f.session="12345678-0000-4000-8000-0123456789ad";
+ const {model:m,s,close}=harness(f);t.after(close);
+ await m.status();
+ assert.match(m.panel(),/Renouvellement automatique/);assert.match(m.panel(),/Déconnecter Google/);
+ assert.equal(f.calls.length,3);assert.equal(m.count("all"),0);
+ s.window.confirm=()=>false;await m.manage("cancel");assert.ok(f.grant);
+ await m.enter(true);assert.equal(m.count("all"),5);
+ m.leave();s.window.confirm=()=>true;await m.manage("cancel");
+ assert.equal(f.grant,null);assert.match(m.panel(),/Connecter Google/);assert.equal(f.calls.length,4);
 });

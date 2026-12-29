@@ -6,7 +6,46 @@ export function store(sql) {
       and (s.not_after is null or s.not_after>now())
       and array['connections','reviews']::text[] <@ private.rc_rights(t.actor))`;
   }
+  // The permanent row belongs to an actor. A fresh, authorized session is required on every use.
+  function authorized({ actor, session }) {
+    return sql`t.actor=${actor}::uuid and exists (select 1 from auth.sessions s
+      where s.id=${session}::uuid and s.user_id=t.actor and (s.not_after is null or s.not_after>clock_timestamp())
+      and array['connections','reviews']::text[] <@ private.rc_rights(t.actor))`;
+  }
   return {
+    async link(who) {
+      const [row] = await sql`select actor,attempt,sealed from private.rc_google_connection t where ${authorized(who)}`;
+      return row;
+    },
+    async promote(row, sealed) {
+      return sql.begin(async tx => {
+        const used = await tx`delete from private.rc_google_trial t
+          where t.actor=${row.actor}::uuid and t.session_id=${row.session}::uuid and t.attempt=${row.attempt}
+          and t.stage='confirm' and t.expires_at>now() and ${allowed()} returning 1`;
+        if (!used.length) return false;
+        const added = await tx`insert into private.rc_google_connection(actor,attempt,sealed)
+          values (${row.actor}::uuid,${row.attempt},${sealed}) on conflict(actor) do nothing returning 1`;
+        if (added.length) await tx`delete from private.rc_google_trial where actor=${row.actor}::uuid`;
+        return added.length === 1;
+      });
+    },
+    async disconnect(who, attempt, expected) {
+      return (await sql`delete from private.rc_google_connection t where ${authorized(who)}
+        and t.attempt=${attempt} ${expected ? sql`and t.sealed=${expected}` : sql``} returning 1`).length === 1;
+    },
+    async rotate(who, attempt, transform) {
+      // Serialize rotation, including refresh token replacement, across Edge workers.
+      // Never reinsert a grant after a concurrent disconnect.
+      return sql.begin(async tx => {
+        const [row] = await tx`select actor,attempt,sealed from private.rc_google_connection t
+          where ${authorized(who)} and t.attempt=${attempt} for update`;
+        if (!row) return false;
+        const sealed = await transform(row);
+        if (sealed === row.sealed) return true;
+        return (await tx`update private.rc_google_connection t set sealed=${sealed}
+          where ${authorized(who)} and t.attempt=${attempt} returning 1`).length === 1;
+      });
+    },
     async active({ actor, session }) {
       return (await sql`select 1 from auth.sessions s where s.id=${session}::uuid and s.user_id=${actor}::uuid
         and (s.not_after is null or s.not_after>now())

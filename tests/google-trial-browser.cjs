@@ -168,7 +168,13 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   await click('g-select');assert.match(await el('.response').innerText(),/réponse 108/);
   assert.equal(read(f),21);assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
   await click('page','settings');await el('.g-panel summary').click();await check('Google menu');
-  await click('g-cancel');assert.equal(f.row,null);await check('disconnect');
+  assert.match(await el('.g-panel').textContent(),/Renouvellement automatique/);
+  assert.match(await el('[data-act="g-cancel"]').textContent(),/Déconnecter Google/);
+  page.once('dialog',d=>d.dismiss());
+  await click('g-cancel');assert.ok(f.grant);
+  if(!await el('[data-act="g-cancel"]').isVisible())await el('.g-panel summary').click();
+  page.once('dialog',d=>d.accept());
+  await click('g-cancel');assert.equal(f.row,null);assert.equal(f.grant,null);await check('disconnect');
   await page.evaluate(()=>window.disconnect());
   assert.equal(await root.count(),0);assert.deepEqual(bad,[]);
  }catch(e){console.error(width,(await el('main').allTextContents()).join(' ').slice(0,320),bad);throw e}

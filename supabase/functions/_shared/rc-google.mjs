@@ -18,11 +18,11 @@ const date = x => typeof x === "string" && /^\d{4}-\d\d-\d\dT/.test(x) &&
 export class GoogleIssue extends Error {}
 export function fail(key) { throw new GoogleIssue(key); }
 
-export function consent(client, state, challenge) {
+export function consent(client, state, challenge, renewable = false) {
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.search = new URLSearchParams({
     client_id: client, redirect_uri: redirect, response_type: "code",
-    access_type: "online", prompt: "select_account", scope, state,
+    access_type: renewable ? "offline" : "online", prompt: renewable ? "consent select_account" : "select_account", scope, state,
     code_challenge: challenge, code_challenge_method: "S256",
   }).toString();
   return u.href;
@@ -43,21 +43,45 @@ async function parse(response, exchange = false) {
   return value;
 }
 
-// Only the OAuth exchange is a POST. Ask for a short-lived access token only.
-export async function exchange(fetcher, config, code, verifier) {
+// Only token requests are POSTs. Legacy online attempts never retain a refresh token.
+async function tokens(fetcher, config, fields, renewable, previous) {
   const response = await fetcher(tokenURL, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(8000),
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(8000), cache: "no-store",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code, client_id: config.client, client_secret: config.secret,
-      code_verifier: verifier, redirect_uri: redirect, grant_type: "authorization_code",
-    }),
+    body: new URLSearchParams({ client_id: config.client, client_secret: config.secret, ...fields }),
   });
+  if (previous && !response.ok) {
+    if (response.status === 429) fail("quota");
+    if (response.status === 400 && (await response.json())?.error === "invalid_grant") fail("expired");
+    // A provider or client configuration failure does not invalidate this user's grant.
+    fail("offline");
+  }
   const result = await parse(response, true);
   if (!text(result.access_token, 8192) || !/^Bearer$/i.test(result.token_type) ||
-      !Number.isInteger(result.expires_in) || result.expires_in < 90 ||
-      !text(result.scope, 4096).split(/\s+/).includes(scope)) fail("denied");
-  return { token: result.access_token, until: Date.now() + Math.min(result.expires_in - 60, 3300) * 1000 };
+      !Number.isInteger(result.expires_in) || result.expires_in < 90) fail("incomplete");
+  if ((!previous || result.scope !== undefined) && text(result.scope, 4096) !== scope) fail("denied");
+  const now = Date.now();
+  const access = { token: result.access_token, until: now + Math.min(result.expires_in - 60, 3300) * 1000 };
+  if (!renewable) return access;
+  const refresh = result.refresh_token === undefined ? previous?.refresh : text(result.refresh_token, 8192);
+  if (!refresh) fail(previous ? "incomplete" : "renewal");
+  let refreshUntil = previous?.refreshUntil ?? null;
+  if (result.refresh_token_expires_in !== undefined) {
+    const seconds = result.refresh_token_expires_in;
+    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(now + seconds * 1000)) fail("incomplete");
+    refreshUntil = now + seconds * 1000;
+  }
+  return { ...access, refresh, refreshUntil };
+}
+
+export function exchange(fetcher, config, code, verifier, renewable = false) {
+  return tokens(fetcher, config, {
+    code, code_verifier: verifier, redirect_uri: redirect, grant_type: "authorization_code",
+  }, renewable);
+}
+
+export function renew(fetcher, config, previous) {
+  return tokens(fetcher, config, { grant_type: "refresh_token", refresh_token: previous.refresh }, true, previous);
 }
 
 // These three fixed resources are the entire Business Profile allowlist.

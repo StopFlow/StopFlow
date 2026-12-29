@@ -16,7 +16,7 @@ function googleTrialHtml(value, env) {
   if (env.STOPFLOW_GOOGLE_TRIAL !== '1023816634048') return value;
   const anchor = '<script defer src="stopflow-133-relation.js?';
   if (value.split(anchor).length !== 2 || value.includes('stopflow-134-google.js')) throw Error('GOOGLE_PILOT_ANCHOR');
-  return value.replace(anchor, '<script defer src="stopflow-134-google.js?v=20261228-rc21"></script>\n' + anchor);
+  return value.replace(anchor, '<script defer src="stopflow-134-google.js?v=20261229-rc22"></script>\n' + anchor);
 }
 function run(env, output) {
   if (env.STOPFLOW_ENVIRONMENT !== 'development' || env.STOPFLOW_SUPABASE_URL !== target)

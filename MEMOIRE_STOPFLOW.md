@@ -20,13 +20,13 @@
 
 ## Parcours à préserver
 
-### Relation client · Avis Google en lecture seule · 28 décembre 2026
+### Relation client · Avis Google en lecture seule · 29 décembre 2026
 
 La direction peut consulter les [avis Google](docs/pilot/google.md) sur le pilote. L’ouverture de Réception ne déclenche aucune requête Google. Une fois la fiche confirmée, « Actualiser Google » lit jusqu’à 50 avis avec leurs réponses existantes. « Charger tout l’historique » poursuit la lecture par pages, avec possibilité de suspendre et de reprendre. Les filtres et la recherche s’appliquent en mémoire aux avis chargés. Pour les commentaires à traiter, combiner « Sans réponse » et « Avec commentaire ». Les réponses incertaines, en validation ou refusées restent dans « À vérifier ». Aucun envoi, archivage, classement persistant ni traitement par IA des avis Google.
 
-Dans Intégrations, les deux cartes connectées partagent les mêmes rubriques. Les actions de Facebook restent indépendantes. Le menu « … » de Google contient l’adresse de la fiche et la fin de l’essai. La connexion temporaire et le délai d’effacement des textes restent inchangés.
+Dans Intégrations, les deux cartes connectées partagent les mêmes rubriques. Les actions de Facebook restent indépendantes. Le menu « … » de Google contient l’adresse et la commande « Déconnecter Google ». Une nouvelle autorisation est nécessaire pour remplacer l’ancien essai. Après confirmation, le pilote conserve une association chiffrée par profil de direction dans la table privée `rc_google_connection`. Les demandes en cours restent liées à leur session. Chaque lecture vérifie les droits et renouvelle l’accès si nécessaire. Les textes disparaissent à la sortie, en arrière-plan ou au bout de dix minutes maximum. L’autorisation de renouvellement de Google dure sept jours pour cette application externe en mode Test. Aucun changement de publication Google, aucune tâche automatique.
 
-**Contrôles de référence** — Les 22 tests Node incluent une simulation de 805 avis, les interruptions, les droits et la reprise de lecture. Exécuter aussi les scénarios Chromium et WebKit de 320 à 1 280 pixels avec des données fictives. Les essais sur les appareils physiques et la comparaison de l’historique complet avec la fiche réelle relèvent de la direction.
+**Contrôles de référence** — Les 29 tests Node incluent une simulation de 805 avis, les interruptions, les droits, la reprise de lecture le lendemain, les quotas et la révocation. Le scénario PostgreSQL isolé vérifie en plus la rotation concurrente et l’effacement. Exécuter aussi les scénarios Chromium et WebKit de 320 à 1 280 pixels avec des données fictives. Les essais sur les appareils physiques et la comparaison de l’historique complet avec la fiche réelle relèvent de la direction.
 
 ### Relation client · Réception et intégrations · 27 décembre 2026
 

@@ -1,4 +1,4 @@
-/* StopFlow • essai Google à la demande. Activé uniquement sur le pilote. */
+/* StopFlow • avis Google à la demande. Activé uniquement sur le pilote. */
 (() => {
  'use strict';
  const origin='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app';
@@ -6,9 +6,10 @@
  const stages=['disabled','ready','waiting','returned','exchanging','choose','confirm','connected'];
  const messages={
   origin:'Ouvre StopFlow depuis l’adresse habituelle du pilote.',
-  configuration:'L’essai Google doit encore être configuré par la direction.',
+  configuration:'La connexion Google doit encore être configuré par la direction.',
   denied:'Accès refusé. Vérifie le compte gestionnaire et les autorisations de la fiche.',
-  expired:'L’accès temporaire a expiré. Reconnecte Google dans Intégrations.',
+  expired:'L’accès Google a expiré ou a été retiré. Va dans Intégrations et choisis « Connecter Google ».',
+  renewal:'Google n’a pas accordé le renouvellement. Recommence avec le compte qui gère L’Union et confirme l’autorisation.',
   location:'La fiche de L’Union à Nivelles n’a pas pu être confirmée. Vérifie le nom, l’adresse et le compte choisi.',
   ambiguous:'Plusieurs comptes ou fiches sont possibles. La direction doit identifier la bonne fiche avant la lecture.',
   no_access:'Ce compte ne donne accès à aucune fiche. Choisis le compte qui gère L’Union.',
@@ -35,14 +36,15 @@
   if(u.origin!=='https://accounts.google.com'||u.pathname!=='/o/oauth2/v2/auth'||u.username||u.password||u.hash||
      q.get('redirect_uri')!==redirect||q.get('response_type')!=='code'||q.get('scope')!=='https://www.googleapis.com/auth/business.manage'||
      !/^1023816634048-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(q.get('client_id'))||
-     !/^[0-9a-f]{64}$/.test(q.get('state'))||q.get('code_challenge_method')!=='S256'||q.get('access_type')!=='online'||
+     !/^[0-9a-f]{64}$/.test(q.get('state'))||q.get('code_challenge_method')!=='S256'||q.get('access_type')!=='offline'||
+     q.get('prompt')!=='consent select_account'||!/^[\w-]{43}$/.test(q.get('code_challenge'))||
      [...q.keys()].some(k=>q.getAll(k).length!==1))throw Error('URL');
   return u.href;
  }
  window.stopflowGoogle=({E,brand,btn,badge,tip,empty,date,time,signal,valid,current,draw,invoke,ico=()=>"",menu,connectedCard,fbDate,progress})=>{
   let link={stage:'idle'},url='',issue='',preview=null,view=false,mode='all',index=0,detail=false,timer,epoch=0,loading=false;
   let filters=defaults(),filtersOpen=false,pageNo=0,lastRead=null,following=false,pending=null;
-  const connected=()=>link.stage==='connected'&&link.until>Date.now();
+  const connected=()=>link.stage==='connected'&&((link.renewable&&link.until===null)||link.until>Date.now());
   function clear(){
    clearTimeout(timer);preview=null;mode='all';index=-1;detail=false;epoch++;
    filters=defaults();filtersOpen=false;pageNo=0;following=false;loading=false;pending?.abort();pending=null;
@@ -60,11 +62,11 @@
    await current();
    if(action==='history'&&(version!==epoch||document.hidden||!view))return {error:'cleared'};
    if(!valid())throw Error('SESSION');
-   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='finish'?36000:18000);
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='finish'||action==='history'?36000:18000);
    if(action==='history')pending=ctrl;
    const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
    try{
-    const body=['start','status'].includes(action)?{action}:{action,attempt:link.attempt};
+    const body=action==='start'?{action:'link'}:action==='status'?{action}:{action,attempt:link.attempt};
     if(action==='choose')body.choice=Number(choice);
     if(action==='history'&&choice)body.cursor=choice;
     const {data,error}=await invoke(body,ctrl.signal);
@@ -76,7 +78,8 @@
     if(!stages.includes(data.stage))throw Error('STAGE');
     if(data.stage==='choose'&&(!Array.isArray(data.choices)||data.choices.length<2||data.choices.length>20||
        !data.choices.every(x=>typeof x==='string'&&x.length<=160)))throw Error('CHOICES');
-    if(!['disabled','ready'].includes(data.stage)&&(!/^[a-f0-9]{64}$/.test(data.attempt)||!Number.isFinite(data.until)))throw Error('STATE');
+    const openEnded=data.stage==='connected'&&data.renewable===true&&data.until===null;
+    if(!['disabled','ready'].includes(data.stage)&&(!/^[a-f0-9]{64}$/.test(data.attempt)||(!openEnded&&!Number.isFinite(data.until))))throw Error('STATE');
     if(data.url)data.url=consentLink(data.url);
     if(action!=='history')delete data.preview;
     return data;
@@ -89,8 +92,8 @@
     if(data.attempt!==link.attempt||data.stage!=='connected')lastRead=null;
     if(data.attempt!==link.attempt||data.stage!=='waiting')url='';
     if(data.url)url=data.url;
-    link={stage:data.stage,title:data.title,address:data.address,attempt:data.attempt,until:data.until,choices:data.choices};
-   }else if(['expired','location','denied','ambiguous','no_access','configuration'].includes(issue)){
+    link={stage:data.stage,title:data.title,address:data.address,attempt:data.attempt,until:data.until,renewable:data.renewable===true,choices:data.choices};
+   }else if(['expired','location','denied','ambiguous','no_access','configuration','renewal'].includes(issue)){
     link={stage:'ready'};url='';
    }
   }
@@ -98,6 +101,10 @@
   async function manage(key,choice){
    if(!['start','status','finish','choose','confirm','cancel'].includes(key))return false;
    if(key==='choose'&&(!/^(?:[0-9]|1[0-9])$/.test(choice)||!link.choices?.[Number(choice)]))return false;
+   if(key==='cancel'&&link.renewable){
+    if(!window.confirm('Déconnecter Google de ton profil StopFlow ? L’accès enregistré sera supprimé. Tes avis et tes réponses resteront sur Google. Pour retirer aussi le consentement chez Google, ouvre les connexions de ton compte Google.'))return false;
+    key='unlink';
+   }
    let tab=null;
    // Open in the original click, including on Safari. A blocked tab has a normal link fallback.
    if(key==='start'){
@@ -105,6 +112,7 @@
    }
    try{
     const result=await request(key,choice);update(result);
+    if(key==='unlink'&&result.stage==='ready')clear();
     if(key==='start'&&result.url&&tab&&!tab.closed){
      try{tab.location.replace(result.url);tab=null}catch{/* Next click will open the fallback. */}
     }
@@ -152,7 +160,7 @@
    update(data);
    if(issue)return;
    if(!remember(data.preview)){preview=null;issue='incomplete';return}
-   timer=setTimeout(hide,Math.min(600000,Math.max(1,link.until-Date.now())));
+   timer=setTimeout(hide,link.until===null?600000:Math.min(600000,Math.max(1,link.until-Date.now())));
   }
   function pause(){
    if(!following)return;
@@ -202,10 +210,10 @@
   function panel(){
    const stage=link.stage,ready=connected();
    const caption=({waiting:'Autorisation en cours',returned:'Retour reçu',exchanging:'Vérification',choose:'Compte à choisir',confirm:'À confirmer',disabled:'À configurer'})[stage]||(ready?'Connecté':'À connecter');
-   let note='Google demande un accès de gestion. Cet essai permet uniquement de consulter les avis et les réponses existantes.';
+   let note='Google demande un accès de gestion. StopFlow conserve la connexion pour ton profil et lit les avis et réponses à ta demande. En mode Test, Google redemande ton accord après 7 jours.';
    const action=(act,t,icon='',primary=false)=>btn('g-'+act,t,icon,primary?'btn primary':'btn lite');
    let controls=action('start','Connecter Google','',true);
-   if(stage==='disabled'||stage==='idle'){controls=action('status','Vérifier la configuration','refresh-cw');note='Essai réservé à la direction.'}
+   if(stage==='disabled'||stage==='idle'){controls=action('status','Vérifier la configuration','refresh-cw');note='Connexion réservée à la direction.'}
    if(['waiting','returned','exchanging'].includes(stage)){
     note='Choisis le compte qui gère la fiche de L’Union. Ferme l’onglet Google après autorisation, puis vérifie le retour ici.';
     controls=action('cancel','Annuler')+(stage==='exchanging'?action('status','Vérifier la connexion','refresh-cw',true):action('finish','Vérifier le retour','check',true));
@@ -219,11 +227,11 @@
     controls=action('cancel','Changer de compte')+action('confirm','Confirmer cette fiche','check',true);
    }else if(ready){
     const options=menu('Options Google',
-     '<div class="g-location"><b>'+E(link.title)+'</b><br>'+E(link.address)+'</div>'+
+     '<div class="g-location"><b>'+E(link.title)+'</b><br>'+E(link.address)+(link.renewable?'<br>Renouvellement automatique à la lecture.':'')+'</div>'+
      btn('g-status','Vérifier la connexion','shield','menurow')+
-     btn('g-cancel','Terminer l’essai','unlink','menurow danger'));
+     btn('g-cancel',link.renewable?'Déconnecter Google':'Terminer l’essai','unlink','menurow danger'));
     return connectedCard({network:'google',title:'Google',
-     subtitle:(link.title||'L’Union')+' · Nivelles · Accès jusqu’à '+time(link.until),
+     subtitle:link.renewable?'L’Union · Nivelles':(link.title||'L’Union')+' · Nivelles · Accès jusqu’à '+time(link.until),
      refresh:action('read','Actualiser','refresh-cw',true),options,
      updated:lastRead?fbDate(lastRead):'Aucune lecture',rights:'Lecture seule',receive:'Voir les avis',action:'g-open',after:alert()});
    }
@@ -336,7 +344,7 @@
     ${data?.partial?tip('Lecture incomplète. Les réponses incertaines sont classées dans « À vérifier ».','orange'):''}
     ${data?.drift?tip('Le nombre d’avis a changé ou des pages se chevauchent. Actualise Google pour revérifier les totaux.','orange'):''}
     <section class="surface mailbox">${content}</section>
-    <p class="rc-note">${following?'Les compteurs seront mis à jour à la fin du chargement. ':data?.cursor?'Les filtres portent sur les avis chargés. ':''}Consultation temporaire réservée à la direction.</p></div>`;
+    <p class="rc-note">${following?'Les compteurs seront mis à jour à la fin du chargement. ':data?.cursor?'Les filtres portent sur les avis chargés. ':''}Avis visibles pendant 10 minutes maximum, sans archivage.</p></div>`;
   }
   return {status,panel,shortcut,manage,enter,more,pause,leave,hide,active:()=>view,inbox,results,select,count,filterCount};
  };

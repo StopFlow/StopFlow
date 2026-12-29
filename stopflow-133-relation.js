@@ -28,7 +28,7 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261228-rc21';
+ const relationStyle='stopflow-133-relation.css?v=20261229-rc22';
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;

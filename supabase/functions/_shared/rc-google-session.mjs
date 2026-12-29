@@ -1,4 +1,4 @@
-import { project, origin, redirect, GoogleIssue, fail, consent, exchange, listAccounts, findPlace, readReviews } from "./rc-google.mjs";
+import { project, origin, redirect, GoogleIssue, fail, consent, exchange, renew, listAccounts, findPlace, readReviews } from "./rc-google.mjs";
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 const nonce = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -67,12 +67,12 @@ async function identify(request, d) {
   return { actor: p.actor, session: claims.session_id };
 }
 
-async function begin(d, db, who) {
+async function begin(d, db, who, renewable) {
   const attempt = nonce(), state = nonce(), verifier = nonce(), until = Date.now() + 600000;
   const row = { ...who, attempt };
-  const enc = await seal(d.secret, row, "waiting", { verifier });
+  const enc = await seal(d.secret, row, "waiting", { verifier, renewable });
   if (!await db.create(who, attempt, hex(await digest(state)), enc, until)) fail("denied");
-  return { stage: "waiting", attempt, until, url: consent(d.client, state, await pkce(verifier)) };
+  return { stage: "waiting", attempt, until, url: consent(d.client, state, await pkce(verifier), renewable) };
 }
 
 // No user data, token exchange or Google calls on this unauthenticated route.
@@ -130,9 +130,82 @@ async function history(d, row, payload, cursor) {
   return page;
 }
 
+// A confirmed grant must survive a StopFlow session change. Keep the encrypted
+// grant distinct from pending sessions and from session-bound history cursors.
+const bound = row => ({ ...row, session: "direction", stage: "linked" });
+const linked = (row, value) => ({
+  ...describe({ stage: "connected", attempt: row.attempt, until: value.refreshUntil }, value),
+  renewable: true,
+});
+
+function checkGrant(d, value) {
+  if (!value.refresh || (value.refreshUntil !== null && value.refreshUntil <= Date.now())) fail("expired");
+  if (d.pinned && value.place.location !== "locations/" + d.pinned) fail("location");
+}
+
+async function useLink(d, db, who, task, row) {
+  const { action, attempt } = task;
+  if (!["status","link","start"].includes(action) && row.attempt !== attempt) fail("expired");
+  if (action === "unlink") {
+    if (!await db.disconnect(who, attempt)) fail("expired");
+    return { stage: "ready" };
+  }
+  if (!["status","start","link","history","read"].includes(action)) fail("busy");
+  let value = await open(d.secret, bound(row));
+  async function rotate(rejected) {
+    const saved = await db.rotate(who, row.attempt, async current => {
+      row = current;
+      value = await open(d.secret, bound(row));
+      checkGrant(d, value);
+      // A different request might already have replaced this access token.
+      if (value.until > Date.now() && value.token !== rejected) return row.sealed;
+      const fresh = await renew(d.fetcher, d, value);
+      value = { ...fresh, place: value.place };
+      return seal(d.secret, bound(row), "linked", value);
+    });
+    if (!saved) fail("expired");
+    row = await db.link(who);
+    if (row?.attempt !== attempt) fail("expired");
+    value = await open(d.secret, bound(row));
+    checkGrant(d, value);
+  }
+  const read = () => action === "history" ? history(d, { ...who, attempt }, value, task.cursor)
+    : readReviews(d.fetcher, value.token, value.place);
+  try {
+    checkGrant(d, value);
+    // Opening the module/status never triggers an OAuth renewal or a review read.
+    if (["status","link","start"].includes(action)) return linked(row, value);
+    const stale = value.until <= Date.now();
+    if (stale) await rotate();
+    let preview;
+    try {
+      preview = await read();
+    } catch (e) {
+      // Retry a premature 401 exactly once, never a quota or network error.
+      if (stale || !(e instanceof GoogleIssue) || e.message !== "expired") throw e;
+      await rotate(value.token);
+      preview = await read();
+    }
+    const check = await db.link(who);
+    if (check?.attempt !== attempt) fail("expired");
+    checkGrant(d, value);
+    return { ...linked(row, value), preview };
+  } catch (e) {
+    if (e instanceof GoogleIssue && ["expired","location","denied"].includes(e.message) &&
+        row && (row.attempt === attempt || ["status","link","start"].includes(action))) {
+      // A stale request must never delete a newer successful rotation.
+      await db.disconnect(who, row.attempt, row.sealed);
+    }
+    throw e;
+  }
+}
+
 async function run(d, db, who, task) {
   const { action, attempt } = task;
-  if (action === "start") return begin(d, db, who);
+  const grant = await db.link(who);
+  if (grant) return useLink(d, db, who, task, grant);
+  if (action === "link" || action === "start") return begin(d, db, who, action === "link");
+  if (action === "unlink") fail("expired");
   const row = await db.load(who);
   if (!row || row.until <= Date.now()) {
     if (action === "status") return { stage: "ready" };
@@ -153,11 +226,12 @@ async function run(d, db, who, task) {
     if (selecting && (row.stage !== "choose" || !payload.choices[task.choice])) fail("invalid");
     if ((!selecting && row.stage !== "returned") || !await db.replace(row, "exchanging", "")) fail("busy");
     try {
-      const { token, until } = selecting ? payload : await exchange(d.fetcher, d, payload.code, payload.verifier);
+      const { token, until, refresh, refreshUntil } = selecting ? payload :
+        await exchange(d.fetcher, d, payload.code, payload.verifier, payload.renewable === true);
       if (until <= Date.now()) fail("expired");
       const choices = selecting ? payload.choices : await listAccounts(d.fetcher, token);
       const stage = !selecting && choices.length > 1 ? "choose" : "confirm";
-      const next = {token, until};
+      const next = { token, until, ...(refresh ? { refresh, refreshUntil } : {}) };
       if (stage === "choose") next.choices = choices;
       else next.place = await findPlace(d.fetcher, token, choices[task.choice ?? 0].account, d.pinned);
       const enc = await seal(d.secret, row, stage, next);
@@ -171,6 +245,12 @@ async function run(d, db, who, task) {
   }
   if (action === "confirm") {
     if (row.stage !== "confirm" || payload.until <= Date.now()) fail("expired");
+    if (payload.refresh) {
+      checkGrant(d, payload);
+      const sealed = await seal(d.secret, bound(row), "linked", payload);
+      if (!await db.promote(row, sealed)) fail("expired");
+      return linked(row, payload);
+    }
     const enc = await seal(d.secret, row, "connected", payload);
     if (!await db.replace(row, "connected", enc, payload.until)) fail("expired");
     return describe({ ...row, stage: "connected", until: payload.until }, payload);
@@ -205,10 +285,10 @@ export async function handle(request, d) {
     const paging = input.action === "history" && Object.hasOwn(input, "cursor");
     if (paging && (typeof input.cursor !== "string" || !/^[A-Za-z0-9+/]{40,8192}={0,2}$/.test(input.cursor))) throw Error();
     if (!paging && raw.length > 256) throw Error();
-    const plain = ["status","start"].includes(input.action);
+    const plain = ["status","start","link"].includes(input.action);
     const selecting = input.action === "choose";
     if (selecting && (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= 20)) throw Error();
-    if ((!plain && !(["finish","choose","confirm","cancel","read","history"].includes(input.action) && id(input.attempt))) ||
+    if ((!plain && !(["finish","choose","confirm","cancel","unlink","read","history"].includes(input.action) && id(input.attempt))) ||
         Object.keys(input).length !== (plain ? 1 : (selecting || paging) ? 3 : 2)) throw Error();
   } catch { return json({ error: "invalid" }, 400); }
   try {
