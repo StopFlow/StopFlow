@@ -16,6 +16,19 @@ assert(model.documentMatches(drafts[2].view,'N-100'));
 assert(!model.documentMatches(closed[1].view,'ancien'));
 const addr={key:'email',value:'new@example.invalid'};
 assert.deepEqual(ui.different({email:'old@example.invalid',suggestions:[addr,{key:'order_email',value:'other'},{key:'email',value:'OLD@EXAMPLE.INVALID'}]}),[addr]);
+// Archived suppliers are still present in the department history.
+const vendorState={dep:'salle',vendorDetail:'old',context:{
+ suppliers:[{id:'a',active:true,name:'Vin A'},{id:'old',active:false,name:'Archived'},{id:'b',active:true,name:'Vin B'}],
+ products:[{id:'k',active:true,name:'Vin en fût de 25 L'},{id:'btl',active:true,name:'Vin rouge'}],
+ offers:[{product_id:'k',supplier_id:'a',active:true},{product_id:'btl',supplier_id:'b',active:true},{product_id:'k',supplier_id:'b',active:false}]
+}};
+const cards=ui.vendors(vendorState,()=>'',{salle:'Salle'});
+assert.equal(cards.match(/data-op="supplier-detail"/g).length,2);
+assert(!cards.includes('Archived')&&!cards.includes('data-contact-card'));
+assert.equal(vendorState.context.suppliers.length,3);
+const marks=Array.from(cards.matchAll(/<svg class="sf129-illustration".*?<\/svg>/g),m=>m[0]);
+assert.equal(marks.length,2);
+assert.notEqual(marks[0],marks[1]);
 const plans=usage=>ui.rooms({data:{rooms:[{id:'a',active:true,name:'A & B'}],tables:[],usage}},a=>a,()=>true);
 assert(!plans(null).includes('archive-room'));assert(!plans({a:5}).includes('archive-room'));assert(plans({a:0}).includes('archive-room'));
 assert(!ui.photoOK({size:0,type:'image/png'}));assert(!ui.photoOK({size:20971521,type:'image/jpeg'}));assert(!ui.photoOK({size:14,type:'image/svg+xml'}));

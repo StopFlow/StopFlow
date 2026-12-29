@@ -45,7 +45,11 @@ try {
     assert(index.includes(asset+'?v='+version));
     assert(release.source_assets[asset]);
   }
-  for (const asset of ['stopflow-129-workspaces.js','stopflow-129-workspaces.css','stopflow-100-operations.js','stopflow-091-reservations.js']) {
+  for (const asset of ['stopflow-129-workspaces.js','stopflow-100-operations.js']) {
+    assert(index.includes(asset+'?v=20261229-suppliers1'));
+    assert(release.source_assets[asset]);
+  }
+  for (const asset of ['stopflow-129-workspaces.css','stopflow-091-reservations.js']) {
     assert(index.includes(asset+'?v=20261223-ux1'));
     assert(release.source_assets[asset]);
   }

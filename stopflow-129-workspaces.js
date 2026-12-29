@@ -105,8 +105,8 @@ function bindLunch(node,s,refresh,user,rescue,waiting){
 
 const contactLabels={email:'E-mail de contact',order_email:'E-mail de commande',phone:'Téléphone',contact_name:'Personne de contact',address:'Adresse',vat_number:'N° de TVA'};
 const fold=s=>(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-function emblem(name){
- const n=fold(name),idx=['hls','vin','binchoise','cordier','bruy','metro'].findIndex(x=>n.includes(x));
+function emblem(name,wineOnTap){
+ const n=fold(name),idx=wineOnTap?2:['hls','vin','binchoise','cordier','bruy','metro'].findIndex(x=>n.includes(x));
  if(idx<0)return `<span class="sf129-mark">${esc(name.slice(0,2).toUpperCase())}</span>`;
  const bottle=x=>`<g transform="translate(${x} 12)"><path fill="#66c98e" d="M4 0h8v10c0 6 4 9 4 14v20H0V24c0-5 4-8 4-14z"/><path stroke="white" opacity=".8" d="M7 6v8l-3 9"/><rect x="3" y="0" width="10" height="4" rx="1" fill="#418bbf"/></g>`;
  const crate=(color,side)=>`<path fill="${side}" d="M80 43l15-6v32l-15 9z"/><rect x="5" y="43" width="75" height="35" rx="3" fill="${color}"/><path d="M6 60h74l15-8M12 50v1m0 16v1m61-18v1m0 16v1"/><rect x="31" y="49" width="22" height="5" rx="2.5" fill="#243f58" stroke="none"/><path stroke="#fff" opacity=".5" d="M17 64h50"/>`;
@@ -121,11 +121,13 @@ function emblem(name){
  return `<svg class="sf129-illustration" aria-hidden="true" viewBox="0 0 104 86" fill="none" stroke="#17334b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${drawings[idx]}</svg>`;
 }
 function vendors(s,btn,labels){
- const list=s.context.suppliers,v=list.find(x=>x.id===s.vendorDetail),extra=v?`data-id="${esc(v.id)}"`:'';
+ const kegs=new Set((s.context.products||[]).filter(p=>p.active&&/\bvin\b.*\bfuts?\b/.test(fold(p.name))).map(p=>p.id));
+ const wineOnTap=new Set((s.context.offers||[]).filter(o=>o.active&&kegs.has(o.product_id)).map(o=>o.supplier_id));
+ const list=s.context.suppliers.filter(t=>t.active!==false),v=list.find(x=>x.id===s.vendorDetail),extra=v?`data-id="${esc(v.id)}"`:'';
  return `<div class="sf129-tools">${btn('new-supplier','+ Ajouter un fournisseur',true)}${btn('legacy-suppliers','Contacts et conditions de livraison')}</div>
  <div class="sf129-directory${v?' sf129-chosen':''}"><div class="sf129-book">
  <label class="sf129-query">${icon('search')}<input type="search" aria-label="Rechercher un fournisseur" placeholder="Rechercher un fournisseur" value="${esc(s.vendorFilter)}"></label>
- <div class="sf129-grid">${list.map(t=>`<button type="button" class="sf129-tile" data-op="supplier-detail" data-id="${esc(t.id)}" aria-pressed="${t===v}">${emblem(t.name)}<strong>${esc(t.name)}</strong><small>${(t.departments||[s.dep]).map(d=>esc(labels[d])).join(' · ')}</small></button>`).join('')}</div>
+ <div class="sf129-grid">${list.map(t=>`<button type="button" class="sf129-tile" data-op="supplier-detail" data-id="${esc(t.id)}" aria-pressed="${t===v}">${emblem(t.name,wineOnTap.has(t.id))}<strong>${esc(t.name)}</strong><small>${(t.departments||[s.dep]).map(d=>esc(labels[d])).join(' · ')}</small></button>`).join('')}</div>
  <p data-no-vendors hidden>Aucun fournisseur trouvé.</p></div>
  ${v?`<section class="sf119-supplier-detail sf129-detail">${btn('supplier-list','‹ Fournisseurs')}<h2>${esc(v.name)}</h2><div data-contact-card>Lecture des coordonnées…</div>
  <div class="sf129-tools">${btn('edit-supplier','Nom et départements',false,extra)}${btn('supplier-articles','Articles de ce fournisseur',false,extra)}</div></section>`:''}</div>`;
