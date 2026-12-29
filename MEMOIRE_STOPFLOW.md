@@ -160,6 +160,12 @@ Quentin reporte le choix des stocks cibles. Le comptage reste libre ou sur liste
 
 ## Réservations et synchronisation Zenchef
 
+**Prise par et Suivi · 29 décembre 2026.** Après activation sur le pilote, choisir son prénom en bas de chaque saisie sur le compte de la tablette principale. La liste propose les profils personnels actifs autorisés à gérer les réservations de cet établissement. Sur un compte personnel, le prénom est automatique. Le compte générique d’équipe garde son identité collective. Sur la fiche, ouvrir **Suivi** pour lire les changements en heure de Bruxelles. Les notes de service restent séparées.
+
+La [migration](supabase/migrations/20261229153000_stopflow_booking_followup.sql) complète le journal existant. Les identifiants des comptes partagés se configurent en privé dans `private.reservation_operator_accounts`. Une déclaration sur la tablette conserve aussi l’identité du compte partagé. Une ancienne prise sans prénom connu reste attribuée au compte ou au canal d’origine, lorsqu’il est connu. La lecture se limite aux personnes autorisées à consulter la réservation. Un changement de coordonnées ou de note est signalé sans en afficher le contenu dans le suivi.
+
+Contrôles en copie isolée avec `node --test tests/booking-followup.cjs` et `node tests/pilot-release.cjs`. Le générateur `tests/booking-followup-sql.cjs` attend un dossier de définitions SQL relues des sept fonctions existantes listées dans le script. Il produit un scénario sur des tables temporaires terminé par un retour arrière. Conserver les scripts de paramétrage privé hors du dépôt. Prévoir un rechargement du pilote sur la tablette après mise en service.
+
 **En salle.** Une réservation sans icône de facture indique un paiement sur place. L’icône rouge indique un paiement sur facture avec fiche client à vérifier. L’icône verte indique que la fiche de facturation est prête. Elle ne prouve aucun règlement. La bulle de note ouvre le texte complet, puis la croix ramène à la liste et au service en cours. Voir [facturation et notes](docs/BILAN-RESERVATIONS-FACTURES-NOTES-20261209.md).
 
 **Pour la maintenance.** La tâche externe « Synchroniser Zenchef et StopFlow » est programmée chaque jour à 8 h, heure de Bruxelles. Vérifier son dernier compte rendu avant une reprise manuelle. Le code du site seul ne recrée pas cette tâche. Zenchef reste la source officielle des réservations importées. Les réservations locales de StopFlow restent indépendantes.

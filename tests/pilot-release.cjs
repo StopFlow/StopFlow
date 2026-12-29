@@ -23,7 +23,12 @@ try {
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
   assert(index.includes('stopflow-122-feedback.js?v=20261227-team1'));
   assert(release.source_assets['stopflow-122-feedback.js']);
-  const relationVersion='20261227-rc19';
+  for(const name of ['stopflow-135-booking-followup.js','stopflow-135-booking-followup.css','stopflow-093-service.js','stopflow-097-dialogs.js']){
+    assert(index.includes(name+'?v=20261229-suivi1'));
+    assert(release.source_assets[name]);
+  }
+  assert(index.indexOf('stopflow-135-booking-followup.js?')<index.indexOf('stopflow-093-service.js?'));
+  const relationVersion='20261229-rc22';
   assert(index.includes('stopflow-133-relation.js?v='+relationVersion));
   const relation=fs.readFileSync(path.join(output,'stopflow-133-relation.js'),'utf8');
   assert(relation.includes('stopflow-133-relation.css?v='+relationVersion));
@@ -36,15 +41,15 @@ try {
     assert(index.includes(asset+'?v=20261225-tools5'));
     assert(release.source_assets[asset]);
   }
-  for (const asset of ['stopflow-pilot-team.js','stopflow-101-harmony.js']) {
-    assert(index.includes(asset+'?v=20261225-ux2'));
+  for(const [asset,version] of [['stopflow-pilot-team.js','20261228-equipe1'],['stopflow-101-harmony.js','20261225-ux2']]) {
+    assert(index.includes(asset+'?v='+version));
     assert(release.source_assets[asset]);
   }
   for (const asset of ['stopflow-129-workspaces.js','stopflow-129-workspaces.css','stopflow-100-operations.js','stopflow-091-reservations.js']) {
     assert(index.includes(asset+'?v=20261223-ux1'));
     assert(release.source_assets[asset]);
   }
-  assert(index.includes('stopflow-pilot-team.css?v=20261118-team1'));
+  assert(index.includes('stopflow-pilot-team.css?v=20261228-equipe1'));
   for(const name of ['pilot-install.svg','pilot-inscription.svg']){
     const qr=fs.readFileSync(path.join(output,name),'utf8');assert(qr.startsWith('<svg'));assert(!/(?:href|src)=["']http/.test(qr));
   }
