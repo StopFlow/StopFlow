@@ -76,3 +76,76 @@ test('Les montants des vingt hausses sont limités à la même sélection',()=>{
  assert.equal(r.total('obs'),270)
  assert.equal(r.total('sim'),4*270)
 })
+
+// Exercise the browser controller with explicit server replies, without real accounts or a network.
+function reader(){
+ const vm=require('node:vm'),fs=require('node:fs')
+ const c={clock:0,window:{}}
+ vm.runInNewContext('Date.now=()=>clock;\n'+fs.readFileSync(require.resolve('../stopflow-136-purchases.js'),'utf8'),c)
+ const op={actor:'A',dep:'cuisine',tab:'articles'}
+ const log=[],requests=[]
+ const driver=c.window.stopflowPurchases.create({
+  op,actor:()=>op.actor,allowed:()=>true,
+  read(previous){return new Promise(finish=>requests.push({previous,finish}))},
+  refresh(){log.push('render')},restore(){log.push('fallback')}
+ })
+ const next=()=>new Promise(resolve=>setImmediate(resolve))
+ const visit=async(force=false)=>{driver.reset(force);driver.prepare();driver.prepare();await next();return requests[requests.length-1]}
+ const reply=async(request,stamp='one',services=['cuisine'])=>{
+  request.finish({data:{stamp,book:{services,asof,vendors:[],rows:[]}}})
+  await next()
+ }
+ return {driver,log,requests,visit,reply,next,op,c}
+}
+test('Achats · une seule lecture et confirmation obligatoire à chaque retour, même en mémoire',async()=>{
+ const {log,requests,visit,reply,next,c}=reader()
+ const first=await visit()
+ assert.equal(first.previous,null)
+ assert.equal(requests.length,1)
+ await reply(first)
+ const second=await visit()
+ assert.equal(second.previous,'one')
+ assert.deepEqual(log,['render'])
+ second.finish({data:{unchanged:true,stamp:'one'}})
+ await next()
+ assert.deepEqual(log,['render','render'])
+ const changed=await visit()
+ await reply(changed,'two')
+ const fresh=await visit()
+ assert.equal(fresh.previous,'two')
+ await reply(fresh,'two')
+ c.clock=180001
+ const expired=await visit()
+ assert.equal(expired.previous,null)
+ await reply(expired)
+ assert.equal((await visit(true)).previous,null)
+})
+test('Achats · refus, réponse incohérente et service manquant ne réaffichent aucun résultat antérieur',async()=>{
+ for(const bad of [{error:{code:'42501'}},{data:{unchanged:true,stamp:'wrong'}},{data:{book:{asof,services:['salle'],rows:[],vendors:[]},stamp:'new'}}]){
+  const {driver,log,visit,reply,next}=reader()
+  await reply(await visit())
+  const again=await visit()
+  again.finish(bad)
+  await next()
+  assert.equal(driver.failed,true)
+  assert.deepEqual(log,['render','fallback'])
+  assert.equal((await visit()).previous,null)
+ }
+})
+test('Achats · changement de profil, réponse tardive et brouillon',async()=>{
+ const {driver,log,op,visit,reply}=reader()
+ await reply(await visit())
+ const old=await visit()
+ op.actor='B'
+ const active=await visit()
+ assert.equal(active.previous,null)
+ await reply(old,'late')
+ assert.deepEqual(log,['render'])
+ await reply(active,'current')
+ assert.deepEqual(log,['render','render'])
+ op.dep='salle'
+ assert.equal((await visit()).previous,null)
+ op.form={kind:'product'}
+ driver.reset()
+ assert.equal(driver.prepare(),false)
+})

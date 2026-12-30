@@ -17,13 +17,13 @@ module.exports=async({page,http,idle,shot,checks,actor,aiCount,ops})=>{
  await page.locator('[data-receipt=guide-section][data-section=containers]').tap();await page.locator('#receipt-containers').waitFor({state:'visible'});a.equal(await page.locator('#receipt-containers').getAttribute('open'),'');await shot('COMPTOIR-02-BACS');await page.locator('[data-receipt=guide-save]').tap();await page.locator('.sf110-lobby').waitFor();await page.locator('[data-receipt=open-document][data-id="'+id+'"]').tap();await idle();a.equal(await page.locator('[data-guide-line="3"] [data-receipt=sheet-temperature] strong').innerText(),'-18 °C');a.equal(aiCount(),0);checks.push('BROUILLON_REOUVERT_MESURES_PHOTO_SANS_SCAN_PAYANT');
  await page.setViewportSize({width:768,height:1024});await idle();a(await page.locator('.sf110-sheet').evaluate(n=>n.getBoundingClientRect().right<=innerWidth));await shot('COMPTOIR-03-FICHE-PORTRAIT');await page.setViewportSize({width:1024,height:768});
  const sid=uid(),pid=uid(),oid=uid();http.suppliers.push({id:sid,name:'Cordier — FICTIF',active:true,version:1,departments:['cuisine']});http.products.push({id:pid,name:'FRITES BELGE SAC DE 2.5 KG — FICTIF',department:'cuisine',unit:'piece',active:true,version:1,target:0});http.offers.push({id:oid,product_id:pid,supplier_id:sid,supplier_reference:'00189020AB',active:true,version:1,pack_price:6.68,pack_quantity:1,pack_unit:'piece',price_date:'2026-11-19',price_basis:null});
- await page.route('**/rest/v1/rpc/pilot_purchase_book',async route=>{
-  a.deepEqual(route.request().postDataJSON(),{});
+ await page.route('**/rest/v1/rpc/pilot_purchase_snapshot',async route=>{
+  a.deepEqual(route.request().postDataJSON(),{p_previous:null});
   return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
-   asof:'2026-12-30',services:['cuisine'],vendors:[[sid,'Cordier — FICTIF',true,['cuisine'],false,null]],
+   stamp:'d'.repeat(64),book:{asof:'2026-12-30',services:['cuisine'],vendors:[[sid,'Cordier — FICTIF',true,['cuisine'],false,null]],
    rows:[[pid,'FRITES BELGE SAC DE 2.5 KG — FICTIF','cuisine','piece',null,sid,'00189020AB','piece',1,6.68,'2026-11-19',null,null,null,
      [['2026-11-19',reading.number,6.68,1,'piece',null,1,'delivery','draft',true,id]],oid,true,'EUR',null,[]]]
-  })});
+  }})});
  });
  await page.route('**/rest/v1/rpc/pilot_documents',async route=>{const req=route.request().postDataJSON();if(req.p_action!=='history')return route.fallback();return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({history:[{id:uid(),document_id:id,document_number:reading.number,price_date:'2026-11-19',pack_price:6.68,pack_quantity:1,pack_unit:'piece',basis:null,original_accessible:true}]})});});
  await page.evaluate(async()=>{await stopflowReceiptReading.save();stopflowReceiptReading.enter();await stopflowOperations.open('cuisine','articles')});

@@ -46,7 +46,8 @@ try {
     assert(release.source_assets[asset]);
   }
   for (const asset of ['stopflow-129-workspaces.js','stopflow-136-purchases.js','stopflow-100-operations.js','stopflow-119-central-catalogue.js']) {
-    assert(index.includes(asset+'?v=20261230-achats1'));
+    const version=['stopflow-136-purchases.js','stopflow-100-operations.js'].includes(asset)?'20261230-rapide1':'20261230-achats1';
+    assert(index.includes(asset+'?v='+version));
     assert(release.source_assets[asset]);
   }
   assert(release.source_assets['stopflow-136-purchases.css']);

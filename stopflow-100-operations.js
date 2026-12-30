@@ -8,10 +8,19 @@
  function actor(){try{return session?.authMode==='supabase'?session.id:'';}catch{return '';}}
  function identity(){if(window.stopflowEnvironment?.supabaseUrl!=='https://mmrdpyhoawwoplbzqwag.supabase.co'||window.stopflowEnvironment?.environment!=='development'||!actor())throw Error('PILOT_SESSION_REQUIRED');}
  async function rpc(action,payload={},request=null){identity();const extended=['catalogue','archive_product','restore_product','order_update'].includes(action)||(action==='receipt'&&['archive_product','restore_product','order_update'].includes(S.intent?.current?.action));const r=await supabaseClient.rpc(extended?'pilot_inventory':'pilot_operations',{p_action:action,p_request:request,p_payload:{department:S.dep,...payload}});if(r.error)throw r.error;return r.data;}
+ let navigation=0,contextRequest=null;
  const purchases=window.stopflowPurchases?.create({
-  op:S,allowed,actor,action,open,refresh:render,
-  read(){identity();return supabaseClient.rpc('pilot_purchase_book',{});},
-  bindCard:(node,s,who)=>window.stopflow129.bindVendors(node,s,who),
+  op:S,allowed,actor,action:purchaseAction,open,refresh:render,restore:classic,
+  read(previous){identity();return supabaseClient.rpc('pilot_purchase_snapshot',{p_previous:previous});},
+  bindCard(node,s,who,vendor){
+   // The existing card reads one authorised supplier. It does not need every
+   // product and offer just to locate the supplier by ID.
+   const binding=Object.create(s);
+   if(!s.context?.suppliers.some(v=>v.id===vendor.id)){
+    binding.context={suppliers:[{id:vendor.id,name:vendor.name}]};
+   }
+   window.stopflow129.bindVendors(node,binding,who);
+  },
   switchVendor:(dep,id)=>window.stopflowOperations.openSupplier(dep,id)
  });
  function node(){let n=document.getElementById('sf100Operations');if(!n){n=document.createElement('section');n.id='sf100Operations';n.className='page hidden';document.querySelector('#app main.main').append(n);try{STOPFLOW_STABLE_PAGES.add(n.id);}catch{}}return n;}
@@ -24,20 +33,84 @@
  function initLines(){S.lines=[];S.countStarted=false;}
  function showMessage(text,error=false){S.message=text;S.error=error;const n=node().querySelector('[data-op-status]');if(n){n.textContent=text;n.classList.toggle('error',error);}}
  function errorText(e){return ({'40001':'Le document ou le catalogue a changé. Vos saisies sont conservées : relisez la version serveur avant de corriger.', '42501':'Vous ne disposez plus du droit nécessaire. Vos saisies sont conservées.', '23514':'Le comptage, le conditionnement ou l’adresse fournisseur reste à compléter.', '22023':'Le serveur a refusé ces valeurs. Vérifiez les nombres et la compatibilité des unités ; vos saisies sont conservées.',RECONCILIATION_REQUIRED:'Un envoi précédent reste à vérifier. Retrouvez son résultat avant une nouvelle action.'})[e?.code||e?.message]||'Résultat non confirmé. La même intention est conservée : utilisez Vérifier l’envoi.';}
- async function load(){
-  const who=actor(),dep=S.dep;
+ async function load(lazy=false){
+  const who=actor(),dep=S.dep,token=navigation;
   const [context,meta]=await Promise.all([rpc('context'),S.tab==='articles'?rpc('catalogue'):null]);
-  if(who!==actor()||dep!==S.dep)throw Error('CATALOGUE_SCOPE_CHANGED');
+  if(token!==navigation||who!==actor()||dep!==S.dep)throw Error('CATALOGUE_SCOPE_CHANGED');
   S.context=meta?{...context,origins:meta.origins||{}}:context;
+  if(!lazy&&!purchases?.basic&&!purchases?.failed)purchases?.reset(true);
+ }
+ // Forms, orders and the classic screen need the full editable catalogue.
+ // A normal purchase read never downloads it. Reject late completions.
+ async function ensureContext(){
+  if(S.context)return S.actor===actor()&&visible();
+  const token=navigation,who=actor(),dep=S.dep,tab=S.tab;
+  const current=()=>token===navigation&&who===actor()&&who===S.actor&&S.dep===dep&&S.tab===tab&&visible();
+  if(!current())return false;
+  try{
+   if(!contextRequest){
+    showMessage('Chargement des fiches de gestion…');
+    const req=load(true).finally(()=>{if(contextRequest===req)contextRequest=null;});
+    contextRequest=req;
+   }
+   await contextRequest;
+   if(token===navigation&&S.actor===actor()&&S.message==='Chargement des fiches de gestion…')showMessage('');
+   if(!current())return false;
+   return true;
+  }catch(e){if(current())showMessage(errorText(e),true);return false;}
+ }
+ async function classic(){
+  const token=navigation;
+  await ensureContext();
+  if(token===navigation&&actor()===S.actor&&visible())render();
+ }
+ async function purchaseAction(kind,button){
+  if(['new-product','edit-product','new-supplier','edit-supplier','new-offer','edit-offer','archive_product','restore_product','article-detail'].includes(kind)){
+   const original=node().querySelector('#sf136-host')?.shadowRoot?.querySelector('main');
+   if(!await ensureContext()||!original?.isConnected||!purchases.enabled())return;
+   const id=button?.dataset.id;
+   if((['edit-product','new-offer','archive_product','restore_product','article-detail'].includes(kind)&&!product(id))||
+      (kind==='edit-offer'&&!S.context.offers.some(o=>o.id===id))||(kind==='edit-supplier'&&!supplier(id))){
+    showMessage('Cette fiche a changé. Actualisez le catalogue.',true);return;
+   }
+  }
+  if(kind==='article-detail')purchases.useClassic();
+  return action(kind,button);
  }
  function syncActor(){const a=actor();if(a!==S.actor){S.actor=a;S.countStarted=false;S.lines=[];S.run=null;S.notes={};S.dirty=false;S.context=null;S.form=null;S.documentEdit=null;S.documents=[];}S.intent=new M.Intent(localStorage,`stopflow-product-intent:${a}:${S.dep}`);}
  async function open(dep,tab='count'){if(!labels[dep])return;const needed=tab==='articles'?'articles.manage':tab==='suppliers'?'suppliers.manage':tab==='documents'?'orders.manage':'inventory.use';if(!allowed(needed,dep)&&!(tab==='documents'&&allowed('inventory.use',dep)))return;
   if(visible()&&(S.dirty||S.form)&&dep!==S.dep&&!await stopflowDialogs.confirm('Quitter ce département ? Le brouillon local reste disponible.'))return;
+  const token=++navigation;contextRequest=null;
   if(dep!==S.dep){S.lines=[];S.run=null;S.notes={};S.context=null;S.dirty=false;S.form=null;S.documentEdit=null;S.documents=[];S.search='';S.category='';S.message='';}S.dep=dep;try{syncActor();}catch{S.message='Le reçu local est illisible. Aucun nouvel envoi : conservez ce navigateur pour la récupération.';S.error=true;node();page('sf100Operations');render();return;}S.tab=tab;S.catalogDetail=null;S.vendorDetail=null;S.vendorFilter='';S.form=null;
-  // Do not expose a stale search box that will be replaced as the first keys arrive.
-  purchases?.reset();if(tab==='articles'||tab==='suppliers')S.context=null;
-  node();page('sf100Operations');render();
-  try{await load();const rescue=JSON.parse(localStorage.getItem(key())||'null');if(!S.lines.length){if(rescue){S.run=rescue.run;S.lines=rescue.lines;S.countStarted=true;S.notes=rescue.notes||{};S.dirty=true;S.message='Brouillon local retrouvé ; vérifiez puis enregistrez-le sur le serveur.';}else initLines();}if(tab==='documents')S.documents=await rpc('documents');if(tab==='articles'||tab==='suppliers'){const draft=JSON.parse(localStorage.getItem('stopflow-catalog-draft:'+S.actor+':'+S.dep)||'null');if(draft&&((tab==='articles'&&draft.kind!=='supplier')||(tab==='suppliers'&&draft.kind==='supplier')))S.form=draft;}render();}catch(e){showMessage(e.code==='PGRST202'?'Le parcours produits n’est pas encore installé sur ce pilote. Les anciens documents restent accessibles dans Historique.':errorText(e),true);}
+  purchases?.reset();
+  const shopping=tab==='articles'||tab==='suppliers';
+  if(S.message==='Chargement des fiches de gestion…')S.message='';
+  if(shopping)S.context=null;
+  node();page('sf100Operations');
+  try{
+   const rescue=JSON.parse(localStorage.getItem(key())||'null');
+   if(!S.lines.length){
+    if(rescue){S.run=rescue.run;S.lines=rescue.lines;S.countStarted=true;S.notes=rescue.notes||{};S.dirty=true;S.message='Brouillon local retrouvé ; vérifiez puis enregistrez-le sur le serveur.';}
+    else initLines();
+   }
+   if(shopping){
+    const draft=JSON.parse(localStorage.getItem('stopflow-catalog-draft:'+S.actor+':'+S.dep)||'null');
+    if(draft&&((tab==='articles'&&draft.kind!=='supplier')||(tab==='suppliers'&&draft.kind==='supplier')))S.form=draft;
+   }
+   render();
+   if(purchases?.enabled())return;
+   await load();
+   if(tab==='documents'){
+    const docs=await rpc('documents');
+    if(token!==navigation||S.actor!==actor())return;
+    S.documents=docs;
+   }
+   render();
+  }catch(e){
+   if(token!==navigation||S.actor!==actor())return;
+   if(!node().querySelector('[data-op-status]'))render();
+   showMessage(e.code==='PGRST202'?'Le parcours produits n’est pas encore installé sur ce pilote. Les anciens documents restent accessibles dans Historique.':errorText(e),true);
+  }
  }
  function button(action,text,primary=false,extra=''){return `<button type="button" class="btn ${primary?'primary':'ghost'}" data-op="${action}" ${extra}>${text}</button>`;}
  function stockRow(line){const p=product(line.product_id);if(!p)return `<tr><td colspan="5">Produit à réconcilier : la saisie est conservée.</td></tr>`;return `<tr data-product="${p.id}"><th scope="row">${esc(p.name)}<small>${esc(p.category)}</small></th><td>${esc(p.unit)}</td><td><div class="sf100-stepper">${button('minus','−',false,`data-id="${p.id}" aria-label="Réduire ${esc(p.name)}"`)}<input inputmode="decimal" aria-label="Stock constaté ${esc(p.name)}" data-line="stock" data-id="${p.id}" value="${esc(line.stock)}" placeholder="À compter">${button('plus','+',false,`data-id="${p.id}" aria-label="Augmenter ${esc(p.name)}"`)}</div></td><td><input inputmode="decimal" aria-label="Stock souhaité ${esc(p.name)}" data-line="target" data-id="${p.id}" value="${esc(line.target)}"></td><td data-need="${p.id}">${M.need(line)===null?'Non compté':M.format(M.need(line))}</td></tr>`;}
@@ -86,8 +159,8 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
  async function action(kind,b={dataset:{}}){if(S.busy)return;try{
   if(kind==='purchase-reopen'||kind==='purchase-reload'){
    if(S.intent?.current||S.form||S.busy)return showMessage('Terminez la saisie ou la vérification en cours.',true);
-   if(kind==='purchase-reload')await load();
-   S.catalogDetail=null;S.catalogHistory=null;purchases?.reset();render();return;
+   navigation++;contextRequest=null;S.context=null;
+   S.catalogDetail=null;S.catalogHistory=null;purchases?.reset(true);render();return;
   }
   if(kind==='reload-current'){if(S.intent?.current)return showMessage('Vérifiez d’abord l’envoi en attente.',true);if(S.form){if(!await stopflowDialogs.confirm('Relire la fiche serveur et remplacer les champs affichés ? Aucun enregistrement ne sera effectué.'))return;await load();const f=S.form;const value=f.kind==='product'?product(f.data.id):f.kind==='supplier'?supplier(f.data.id):S.context.offers.find(o=>o.id===f.data.id);if(!value)return showMessage('Cette fiche n’est plus accessible. Le brouillon est conservé.',true);S.form.data=structuredClone(value);localStorage.removeItem('stopflow-catalog-draft:'+S.actor+':'+S.dep);showMessage('Version serveur relue. Vous pouvez corriger puis enregistrer.');render();}else if(S.run?.phase==='draft')await resumeRun(S.run.id);else{await load();render();}return;}
   if(kind==='article-detail'){S.catalogDetail={product:b.dataset.id,offer:b.dataset.offer};await catalogHistory();return;}
@@ -107,7 +180,16 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
   if(kind==='order-edit-save'){const e=S.documentEdit,epoch=e.epoch;const out=await write('order_update',{id:e.order.id,version:e.order.revision,lines:Object.entries(e.packs).map(([key,packs])=>({key,packs})),note:e.note});if(!out)return;S.documents=await rpc('documents');if(e.epoch===epoch){localStorage.removeItem('stopflow-order-edit:'+S.actor+':'+e.order.id);S.documentEdit=null;}else{e.order.revision=out.revision;localStorage.setItem('stopflow-order-edit:'+S.actor+':'+e.order.id,JSON.stringify(e));showMessage('Enregistrement confirmé ; vos modifications récentes restent à enregistrer.');}render();return;}
   if(kind==='back'){if((S.dirty||S.form)&&!await stopflowDialogs.confirm('Quitter le comptage ? Votre secours local sera conservé.'))return;return stopflow070CardNavigation.openZone(S.tab==='count'||S.tab==='offers'?S.dep:'general');}
   if(['count','offers'].includes(kind)&&!S.legacyMode&&window.stopflowInventory?.active){return stopflowInventory.open(S.dep,true);}
-  if(['count','offers','articles','suppliers','documents'].includes(kind)){if(kind==='count'||kind==='offers'){if(!allowed('inventory.use'))return;}if(kind==='articles'&&!allowed('articles.manage'))return;if(kind==='suppliers'&&!allowed('suppliers.manage'))return;if(S.form&&!await stopflowDialogs.confirm('Quitter cette fiche ? Les champs restent dans le brouillon local.'))return;purchases?.reset();S.tab=kind;S.catalogDetail=null;S.vendorDetail=null;S.form=null;if(kind==='documents')S.documents=await rpc('documents');render();return;}
+  if(['count','offers','articles','suppliers','documents'].includes(kind)){if(kind==='count'||kind==='offers'){if(!allowed('inventory.use'))return;}if(kind==='articles'&&!allowed('articles.manage'))return;if(kind==='suppliers'&&!allowed('suppliers.manage'))return;if(S.form&&!await stopflowDialogs.confirm('Quitter cette fiche ? Les champs restent dans le brouillon local.'))return;
+   if(!S.context||kind==='articles'||kind==='suppliers')return open(S.dep,kind);
+   const token=++navigation;contextRequest=null;purchases?.reset();
+   S.tab=kind;S.catalogDetail=null;S.vendorDetail=null;S.form=null;
+   if(kind==='documents'){
+    const docs=await rpc('documents');
+    if(token!==navigation||S.actor!==actor())return;
+    S.documents=docs;
+   }
+   render();return;}
   if(kind==='select-product'){const p=product(b.dataset.id);if(!p||!p.active||!allowed('inventory.use'))return;if(!S.lines.some(l=>l.product_id===p.id)){S.lines.push({product_id:p.id,stock:'',target:String(p.target),offer_id:p.preferred_offer_id||null,note:''});touched();render();}const row=node().querySelector('[data-product="'+p.id+'"]');row?.scrollIntoView({block:'center',behavior:'smooth'});row?.classList.add('sf120-selected-line');row?.querySelector('[data-line=stock]')?.focus({preventScroll:true});setTimeout(()=>row?.classList.remove('sf120-selected-line'),1800);return;}
   if(kind==='remove-product'){S.lines=S.lines.filter(l=>l.product_id!==b.dataset.id);touched();render();return;}
   if(kind==='plus'||kind==='minus'){const l=S.lines.find(l=>l.product_id===b.dataset.id),v=M.number(l.stock);if(v===null&&l.stock!=='')return showMessage('Corrigez la quantité avant de l’ajuster.',true);l.stock=String(Math.max(0,Number(v||0n)/1000+(kind==='plus'?1:-1)));touched();render();return;}
@@ -130,5 +212,5 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
   if(['submit','validate','ordered','cancel'].includes(kind)){if(!await stopflowDialogs.confirm(({submit:'Transmettre ce bon au responsable ?',validate:'Valider ce bon ?',ordered:'Marquer ce bon commandé ? Cette action n’envoie aucun e-mail.',cancel:'Annuler ce bon ?'})[kind]))return;await write('transition',{id:d.order.id,version:d.order.revision,transition:kind});S.documents=await rpc('documents');render();}
  }catch(e){if(!S.message)showMessage(errorText(e),true);}}
  window.addEventListener('beforeunload',e=>{if(visible()&&(S.dirty||S.intent?.current||S.form)){e.preventDefault();e.returnValue='';}});
- window.stopflowOperations={active:true,open,openLegacy:async(dep,tab='count')=>{S.legacyMode=true;return open(dep,tab);},resumeRun,refresh:render,hasDraft:()=>visible()&&(S.dirty||!!S.intent?.current||!!S.form||!!S.documentEdit),state:S,async openSupplier(dep,id){await open(dep,'suppliers');if(S.dep===dep&&supplier(id)&&allowed('suppliers.manage')){S.vendorDetail=id;render();}}};
+ window.stopflowOperations={active:true,open,openLegacy:async(dep,tab='count')=>{S.legacyMode=true;return open(dep,tab);},resumeRun,refresh:render,hasDraft:()=>visible()&&(S.dirty||!!S.intent?.current||!!S.form||!!S.documentEdit),state:S,async openSupplier(dep,id){await open(dep,'suppliers');if(S.dep===dep&&S.tab==='suppliers'&&S.actor===actor()&&(supplier(id)||purchases?.enabled())&&allowed('suppliers.manage')){S.vendorDetail=id;render();}}};
 })();

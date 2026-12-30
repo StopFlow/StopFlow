@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 28 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 30 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -140,6 +140,14 @@ Dans Intégrations, les deux cartes connectées partagent les mêmes rubriques. 
 - **Enregistrer** conserve le comptage. **Préparer les commandes** compare ensuite le stock au stock cible. Le jumelage des références est explicite et conserve leurs historiques. Pour recommander une offre, vérifier les quantités comptées, les unités, les conditionnements et la base HT ou TTC. L’équipe garde la main sur les commandes et leur envoi.
 
 [Inventaire par référence](docs/INVENTAIRE-COMPTOIR-20261205.md) · [Règles des références internes](supabase/pilot/receipt-internal-references.sql)
+
+#### Ouverture des achats · 30 décembre 2026
+
+Articles et Fournisseurs demandent une seule lecture à l’ouverture du module Achats. Le catalogue de gestion se charge à la demande pour les modifications et la vue classique. Les droits Fournisseurs seuls et les brouillons locaux conservent le parcours de gestion. En cas d’indisponibilité de l’analyse, utiliser la vue classique ou « Réessayer l’analyse ».
+
+- La migration `purchase_read_speed` du pilote conserve `pilot_purchase_book()` et ajoute `pilot_purchase_snapshot(text)`. Ce dernier contrôle les données accessibles au moment de la demande, y compris la date de Bruxelles. Revoir la condition de lecture des documents si les règles de `private.pilot_document_access` changent.
+- La dernière lecture peut être réutilisée en mémoire pendant trois minutes après confirmation du serveur. « Actualiser » force une lecture complète. Aucune copie persistante du catalogue ou des prix.
+- Résultats avant et après identiques pour cinq profils simulés. Contrôles locaux avec données fictives à 390 et 1 024 pixels, dont réouverture, refus, changement de compte, brouillon et retour au comptage. Temps de bout en bout à mesurer sur les appareils de l’équipe.
 
 #### Inventaires et bons · 20 décembre 2026
 

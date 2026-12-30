@@ -9,10 +9,12 @@ const ms=d=>Date.parse(d)/86400000
 const valid=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')&&Number.isFinite(ms(d))&&new Date(d).toISOString().slice(0,10)===d
 const iso=n=>new Date(n*86400000).toISOString().slice(0,10)
 const fold=s=>(s??'').toString().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').replace(/[^a-z0-9]+/g,' ').trim()
-const matches=(q,s)=>fold(q).split(' ').every(t=>s.includes(t))
+const matcher=q=>{const words=fold(q).split(' ');return s=>words.every(t=>s.includes(t))}
+const matches=(q,s)=>matcher(q)(s)
 const unit=u=>({piece:'pièce',l:'L',kg:'kg'}[u]||u||'unité')
 const val=y=>y&&num(y[2])&&y[3]>0?y[2]/y[3]:null
-const byName=(a,b)=>a.name.localeCompare(b.name,'fr-BE',{numeric:true})
+const collator=new Intl.Collator('fr-BE',{numeric:true})
+const byName=(a,b)=>collator.compare(a.name,b.name)
 function period(day) {
  if(!valid(day))throw Error('PURCHASE_DATE')
  const prev=(+day.slice(0,4)-1)+day.slice(4)
@@ -154,8 +156,13 @@ time:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'
 }
 function ico(k,w=20){return `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[k]||shapes.box}</svg>`}
 const tile=(k,big=false)=>`<span class="icon ${k} ${big?'big':''}">${ico(k,big?33:23)}</span>`
-const euro=(n,d=4)=>!num(n)?'—':Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:d})+' €'
-const count=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:3})
+const prices=new Map()
+function euro(n,d=4){
+ if(!num(n))return '—'
+ if(!prices.has(d))prices.set(d,new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:d}))
+ return prices.get(d).format(n)+' €'
+}
+const count=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:3}).format
 const signed=(v,p=false,d=4)=>(v>.0000001?'+':v<-.0000001?'−':'')+(p?Math.abs(v).toFixed(2).replace('.',',')+' %':euro(Math.abs(v),d))
 const dt=d=>valid(d)?d.slice(0,10).split('-').reverse().join('/'):'—',short=d=>dt(d).slice(0,5)
 const note=(s,w='')=>`<div class="note ${w}">${ico(w==='warn'?'warn':'info',18)}<div>${s}</div></div>`
@@ -169,30 +176,59 @@ const search=(field,q,txt)=>`<label class="search">${ico('search')}<input type="
 const opt=(k,options,v,label,cl='')=>`<select aria-label="${label}" data-select="${k}" class="${cl}">${options.map(([a,b])=>`<option value="${esc(a)}" ${String(v)===String(a)?'selected':''}>${esc(b)}</option>`).join('')}</select>`
 const next=ico('next',18),empty=t=>`<div class="empty"><h3>${t}</h3><p>Essaie une autre recherche ou efface les filtres.</p></div>`
 const stat=(k,v,s,extra='',c='')=>`<section class="card stat ${c}"><span class="small">${k}</span><div class="money">${v}</div><small>${s}</small>${extra}</section>`
-// Keep no book beyond a session / department change. A missing RPC leaves the original tools available.
+// Keep only the last authorised result in memory. Never render it before a
+// new server read has confirmed the exact data, including the caller's scopes.
+const sheetURL='stopflow-136-purchases.css?v=20261230-achats1'
+function preloadSheet(){
+ if(!root.document?.head||document.querySelector('link[data-purchase-preload]'))return
+ const link=document.createElement('link')
+ link.rel='preload';link.as='style';link.href=sheetURL;link.dataset.purchasePreload='1'
+ document.head.append(link)
+}
 function create(env){
  const {op,actor,allowed,read,refresh}=env
- let current=null,pending=null,retry=false,error=false,scope='',screen=null,context=null,serial=0,selected=null
- function reset(){
-  serial++;selected=null;pending=null;current=null;screen?.dispose();screen=null;context=null;error=false;retry=false
+ let current=null,pending=null,retry=false,error=false,scope='',screen=null,serial=0,selected=null,last=null
+ const key=()=>actor()+'|'+op.dep
+ const enabled=()=>['articles','suppliers'].includes(op.tab)&&!op.form&&!!actor()&&actor()===op.actor&&
+   allowed('articles.manage')&&(op.tab!=='suppliers'||allowed('suppliers.manage'))
+ function reset(forget=false){
+  serial++;selected=null;pending=null;current=null;screen?.dispose();screen=null;error=false;retry=false
+  if(forget||last?.actor!==actor())last=null
+ }
+ function classic(failed=false){
+  retry=!failed;error=failed
+  if(failed)last=null
+  return env.restore()
  }
  function prepare(){
-  if(!['articles','suppliers'].includes(op.tab)||!op.context||op.form||!actor()||actor()!==op.actor||
-      !allowed('articles.manage')||op.tab==='suppliers'&&!allowed('suppliers.manage'))return false
-  const key=op.actor+'|'+op.dep
-  if(key!==scope||context!==op.context){reset();scope=key;context=op.context}
+  if(!enabled())return false
+  if(key()!==scope){reset();scope=key()}
   if(retry||error)return false
   if(!current&&!pending){
+   preloadSheet()
    const token=++serial
-   const active=()=>token===serial&&context===op.context&&scope===actor()+'|'+op.dep&&actor()===op.actor&&allowed('articles.manage')
-   pending=Promise.resolve().then(read).then(r=>{
+   const active=()=>token===serial&&scope===key()&&enabled()
+   const cached=last?.actor===actor()&&last.book.services.includes(op.dep)&&Date.now()-last.time<180000?last:null
+   pending=Promise.resolve().then(()=>active()?read(cached?.stamp||null):null).then(r=>{
     if(!active())return
-    if(r.error||!r.data?.services?.includes(op.dep)||!Array.isArray(r.data.rows)||!valid(r.data.asof))throw Error('PURCHASE_SCOPE')
-    current=model(r.data)
+    const reply=r?.data
+    if(r?.error||!reply?.stamp)throw Error('PURCHASE_SNAPSHOT')
+    if(reply.unchanged===true){
+     if(!cached||reply.stamp!==cached.stamp)throw Error('PURCHASE_STAMP')
+     current=cached.book
+    }else{
+     const data=reply.book
+     if(!data?.services?.includes(op.dep)||!Array.isArray(data.rows)||!valid(data.asof))throw Error('PURCHASE_SCOPE')
+     current=model(data)
+     last={actor:actor(),book:current,stamp:reply.stamp,time:Date.now()}
+    }
    }).catch(()=>{if(active())error=true}).finally(()=>{
     if(token!==serial)return
     pending=null
-    if(active()&&!op.form&&['articles','suppliers'].includes(op.tab))refresh()
+    if(active()){
+     if(error)return classic(true)
+     refresh()
+    }
    })
   }
   return true
@@ -201,7 +237,7 @@ function create(env){
   screen?.dispose()
   if(!current||!node)return
   try{
-   screen=view(node,current,{...env,basic(){retry=true},
+   screen=view(node,current,{...env,
     async switchItem(x){
      await env.open(x.dep,'articles')
      if(op.dep===x.dep&&actor()===op.actor&&op.tab==='articles'&&!op.form){
@@ -209,11 +245,11 @@ function create(env){
       else selected={pid:x.pid,oid:x.oid}
      }
     }
-   },screen?.S,()=>{retry=true;refresh()})
+   },screen?.S,()=>classic())
    if(selected){const pick=selected;selected=null;screen.go(pick.pid,pick.oid)}
-  }catch{error=true;queueMicrotask(refresh)}
+  }catch{queueMicrotask(()=>{if(node.isConnected&&enabled())classic(true)})}
  }
- return {reset,prepare,mount,unmount(){screen?.dispose()},get failed(){return error},get basic(){return retry}}
+ return {reset,prepare,mount,enabled,useClassic(){retry=true},unmount(){screen?.dispose()},get failed(){return error},get basic(){return retry}}
 }
 function view(host,book,env,prior,fallback){
  const {op,allowed,actor,action,open}=env,who=actor(),dep=op.dep
@@ -234,13 +270,13 @@ function view(host,book,env,prior,fallback){
  const rootNode=host.attachShadow({mode:'open'}),$=q=>rootNode.querySelector(q)
  const style=document.createElement('link')
  host.style.minHeight='66px'
- style.rel='stylesheet';style.href='stopflow-136-purchases.css?v=20261230-achats1'
+ style.rel='stylesheet';style.href=sheetURL
  style.onerror=()=>{if(safe())fallback()}
  rootNode.append(style)
  const area=document.createElement('div')
  area.className='book';area.style.visibility='hidden'
  rootNode.append(area)
- const stats=report(book,asof)
+ const stats=book.annual||(book.annual=report(book,asof))
  let analysisData=S.asof===asof&&!S.analysisDep?stats:report(book,S.asof,S.analysisDep)
  const selectService=(key,value)=>opt(key,[['','Tous mes services'],...services.map(d=>[d,sectors[d]])],value,'Service')
  const yearStart=asof.slice(0,4)
@@ -269,14 +305,16 @@ function view(host,book,env,prior,fallback){
   ['old','Avant '+yearStart,x=>x.live&&x.stale],['missing','Sans prix',x=>x.live&&x.sid&&!x.ok],
   ['orphan','Sans offre',x=>x.live&&!x.sid],['retired','Retirés',x=>!x.active]
  ]
+ const units=[...new Set(articles.map(x=>x.du))].sort()
+ const suppliers=V.filter(v=>v.active&&v.list.length).sort(byName)
+ const alphabetical=book.sorted||(book.sorted=articles.slice().sort(byName))
  function catalogue(){
-  const units=[...new Set(articles.map(x=>x.du))].sort()
-  const suppliers=V.filter(v=>v.active&&v.list.length).sort(byName)
-  const base=articles.filter(x=>(!S.sector||x.dep===S.sector)&&(S.vend===''||x.v===+S.vend)&&(!S.cat||x.du===S.cat)&&matches(S.q,x.key))
+  const match=matcher(S.q)
+  const base=alphabetical.filter(x=>(!S.sector||x.dep===S.sector)&&(S.vend===''||x.v===+S.vend)&&(!S.cat||x.du===S.cat)&&match(x.key))
   const found=base.filter(filters.find(f=>f[0]===S.view)[2])
   const compared=!!S.cat&&['price','high'].includes(S.sort)
   const date=x=>valid(x.d)?x.d:''
-  found.sort((a,b)=>{
+  if(S.sort!=='az')found.sort((a,b)=>{
    if(S.sort==='date'||S.sort==='oldest')return (!date(a))-(!date(b))||date(a).localeCompare(date(b))*(S.sort==='date'?-1:1)||byName(a,b)
    if(compared){
     const value=x=>x.ok&&x.b==='HT'&&!x.draft?x.p/x.q:null
@@ -430,12 +468,12 @@ function directory(){
  const pick=`<section class="card ${S.svOpen?'hid':''}"><div class="pick">${search('sq',S.sq,'Rechercher un fournisseur')}<div class="tags space">${tag('contacts','Contacts à compléter · '+VS.filter(v=>v.contact===false).length,S.contacts)}</div></div>
   <div class="directory">${filtered.map(v=>`<button class="choice ${v.i===S.v?'current':''}" data-a="vendor:${v.i}">${tile(v.kind)}<span class="catgroup"><b>${esc(v.name)}</b><small>${v.caption?esc(v.caption)+' · ':''}${v.list.length} offre${v.list.length===1?'':'s'}</small></span>${next}</button>`).join('')||empty('Aucun fournisseur trouvé')}</div></section>`
  if(!filtered.length)return title+pick
- const scope=t.scopes.includes(dep)&&op.context.suppliers.some(v=>v.id===t.id)
+ const scope=t.scopes.includes(dep)
  const count=t.bills.length,first=t.bills[0]
  const labels=[['items','Articles'],['docs','Factures'],['info','Coordonnées']]
  let rows='',more=0
  if(S.stab==='items'){
-  const list=t.list.filter(x=>matches(S.vq,x.key))
+  const match=matcher(S.vq),list=t.list.filter(x=>match(x.key))
   more=list.length
   rows=`<div class="pick">${search('vq',S.vq,'Rechercher parmi les articles')}</div><div class="row head subrow"><span>Article</span><span class="num">Prix de la fiche</span><span class="num subdate">Date</span><span></span></div>${list.slice(0,S.slimit).map(x=>`<button class="row subrow" data-a="item:${x.i}"><span class="catgroup"><b>${esc(x.name)}</b><small>${esc(x.r||'—')}${x.draft?' · Bon provisoire':x.amb?' · Prix à contrôler':x.stale?' · Prix ancien':''}</small><small class="onlyMobile">${dt(x.d)}</small></span><span class="num"><b>${tagPrice(x)}</b><small>${basis(x)}</small></span><span class="num subdate">${dt(x.d)}</span>${next}</button>`).join('')||empty('Aucun article trouvé')}`
  }else if(S.stab==='docs'){
@@ -515,7 +553,7 @@ function render(top=false){
  op.vendorDetail=S.page==='vendors'&&S.svOpen?V[S.v]?.id:null
  if($('[data-contact-card]')&&canVendor){
   op.vendorDetail=V[S.v].id
-  env.bindCard(rootNode,op,actor)
+  env.bindCard(rootNode,op,actor,V[S.v])
  }
  draw()
  if(top)scrollTopOfBook()
@@ -582,7 +620,7 @@ function apply(a){
   return action(v,{dataset:{id:v==='edit-offer'?x.oid:x.pid}})
  }
  if(k==='legacy'||k==='original'){
-  if(k==='original'&&x?.dep===dep){env.basic();return action('article-detail',{dataset:{id:x.pid,offer:x.oid||''}})}
+  if(k==='original'&&x?.dep===dep){return action('article-detail',{dataset:{id:x.pid,offer:x.oid||''}})}
   return fallback()
  }
  if(k==='switch'&&x&&allowed('articles.manage',x.dep))return env.switchItem(x)
