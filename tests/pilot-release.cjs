@@ -45,11 +45,13 @@ try {
     assert(index.includes(asset+'?v='+version));
     assert(release.source_assets[asset]);
   }
-  for (const asset of ['stopflow-129-workspaces.js']) {
-    assert(index.includes(asset+'?v=20261229-suppliers1'));
+  for (const asset of ['stopflow-129-workspaces.js','stopflow-136-purchases.js','stopflow-100-operations.js','stopflow-119-central-catalogue.js']) {
+    assert(index.includes(asset+'?v=20261230-achats1'));
     assert(release.source_assets[asset]);
   }
-  for (const asset of ['stopflow-100-operations.js','stopflow-119-central-catalogue.js','stopflow-101-harmony.css']) {
+  assert(release.source_assets['stopflow-136-purchases.css']);
+  assert(fs.readFileSync(path.join(output,'stopflow-136-purchases.js'),'utf8').includes('stopflow-136-purchases.css?v=20261230-achats1'));
+  for (const asset of ['stopflow-101-harmony.css']) {
     assert(index.includes(asset+'?v=20261230-prix2'));
     assert(release.source_assets[asset]);
   }

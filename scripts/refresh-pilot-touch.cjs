@@ -13,6 +13,7 @@ files.push('stopflow-131-home-model.js','stopflow-131-home.js','stopflow-131-hom
 files.push('stopflow-070-mobile-card-touch.js','stopflow-073-mobile-responsive-standard.js','stopflow-073-mobile-actions.js','stopflow-132-responsive.css');
 files.push('stopflow-133-relation.css','stopflow-133-relation.js','stopflow-134-google.js');
 files.push('stopflow-135-booking-followup.js','stopflow-135-booking-followup.css');
+files.push('stopflow-136-purchases.js','stopflow-136-purchases.css');
 const assets=Object.fromEntries(files.map(f=>[f,crypto.createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest('hex')]));
 const manifest=path.join(root,'tools/pilot/touch-release.json');
 const {edition,r3_reference}=JSON.parse(fs.readFileSync(manifest,'utf8'));

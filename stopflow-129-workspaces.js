@@ -136,12 +136,12 @@ function different(card){
  return (card.suggestions||[]).filter(a=>Object.hasOwn(contactLabels,a.key)&&a.key!=='order_email'&&a.value?.trim()&&a.value.trim().toLowerCase()!==(card[a.key]||'').trim().toLowerCase());
 }
 function bindVendors(node,s,actor){
- const search=node.querySelector('.sf129-query input');if(!search)return;
+ const search=node.querySelector('.sf129-query input');if(search){
  search.oninput=()=>{
   s.vendorFilter=search.value;let count=0;
-  node.querySelectorAll('.sf129-tile').forEach(t=>{t.hidden=!fold(t.textContent).includes(fold(search.value));if(!t.hidden)count++;});
+  node.querySelectorAll('.sf129-tile').forEach(t=>{t.hidden=!fold(search.value).split(/\s+/).every(w=>fold(t.textContent).includes(w));if(!t.hidden)count++;});
   node.querySelector('[data-no-vendors]').hidden=!!count;
- };search.oninput();
+ };search.oninput();}
  const el=node.querySelector('[data-contact-card]'),v=s.context.suppliers.find(x=>x.id===s.vendorDetail);
  if(!el||!v)return;
  const dep=s.dep,who=actor(),valid=()=>el.isConnected&&s.dep===dep&&who&&actor()===who&&s.vendorDetail===v.id;

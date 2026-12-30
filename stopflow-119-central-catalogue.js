@@ -2,7 +2,11 @@
 (function(root){'use strict';const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),num=n=>Number(n).toLocaleString('fr-BE',{minimumFractionDigits:2,maximumFractionDigits:4}),unit=u=>({piece:'pièce',l:'L'})[u]||u||'unité à vérifier',date=d=>/^\d{4}-\d{2}-\d{2}/.test(d||'')?d.slice(0,10).split('-').reverse().join('/'):'Date à vérifier';
 function price(o){if(!o||o.pack_price==null||!String(o.pack_price).trim()||!Number.isFinite(+o.pack_price)||+o.pack_price<0||!(+o.pack_quantity>0)||!Number.isFinite(+o.pack_quantity)||!o.pack_unit||o.currency&&o.currency!=='EUR')return 'Prix à renseigner';const q=Number(o.pack_quantity),p=Number(o.pack_price)/q;return num(p)+' €/'+unit(o.pack_unit)+(o.price_basis||o.basis?' '+(o.price_basis||o.basis):' · base à vérifier');}
 function rows(c){return c.products.flatMap(p=>{const offers=c.offers.filter(o=>o.product_id===p.id&&o.active);return offers.length?offers.map(o=>({product:p,offer:o,supplier:c.suppliers.find(s=>s.id===o.supplier_id)||{},unit:o.pack_unit||p.unit})): [{product:p,offer:null,supplier:{},unit:p.unit}];});}
-function match(x,q){return [x.product.name,x.offer?.supplier_reference,x.supplier?.name].join(' ').toLocaleLowerCase('fr-BE').includes(q.toLocaleLowerCase('fr-BE'));}
+function match(x,q){
+ const fold=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/[^a-z0-9]+/g,' ').trim();
+ const text=fold([x.product.name,x.offer?.supplier_reference,x.supplier?.name,x.supplier?.contact_name,x.offer?.characteristics?.receipt_description,x.offer?.characteristics?.invoice_description].join(' '));
+ return fold(q).split(' ').every(word=>text.includes(word));
+}
 function sort(rows,by){return rows.sort((a,b)=>{if(by.startsWith('price')){const p=x=>x.offer?.pack_price==null?null:Number(x.offer.pack_price)/Number(x.offer.pack_quantity||1),ap=p(a),bp=p(b);if(ap===null)return bp===null?0:1;if(bp===null)return -1;return by==='price-desc'?bp-ap:ap-bp;}return a.product.name.localeCompare(b.product.name,'fr-BE',{numeric:true});});}
 // Keep every source available. A duplicate upload is not a second price observation.
 function reviewHistory(history,offer,documentDays){
