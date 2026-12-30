@@ -188,6 +188,15 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   }if(name==='pilot_inventory'&&a.p_action==='catalogue')return json(route,{origins:{}});if(name==='pilot_inventory'&&a.p_action==='context')return json(route,{...ops.ctx,lists:[],groups:[],targets:[],packs:[],inventories:[]});if(name==='pilot_kitchen_menus'||name==='pilot_weekly_lunch')return json(route,[]);
  if(name==='pilot_room_usage')return json(route,{'plan-a':3,'plan-b':0});
  if(name==='reservations_read'&&stage==='PLANS_ACTIFS_ARCHIVES')return json(route,{rooms:[{id:'plan-a',name:'Plan A',active:true},{id:'plan-b',name:'Plan B',active:true},{id:'plan-c',name:'Plan C',active:false}],tables:[],layouts:[],elements:[]});
+ if(name==='pilot_purchase_book'){
+  assert.deepEqual(a,{});
+  const p=ops.ctx.products[0],v=ops.ctx.suppliers[0],o=ops.ctx.offers[0];
+  const h=[['2026-01-08','TEST-A',5,2.5,'kg','HT',2,'invoice','applied',false,'test-a'],
+           ['2026-12-11','TEST-B',5.75,2.5,'kg','HT',3,'invoice','applied',true,'test-b']];
+  return json(route,{services:['cuisine'],asof:'2026-12-30',
+   vendors:[[v.id,v.name,true,['cuisine'],true,null]],
+   rows:[[p.id,p.name,'cuisine',p.unit,p.category,v.id,'REF-TEST','kg',2.5,5.75,'2026-12-11','HT',null,null,h,o.id,true,'EUR',null,[]]]});
+ }
  if(name==='pilot_supplier_card'){
   const vendor=ops.ctx.suppliers.find(x=>x.id===a.p_supplier);assert(vendor);
   if(a.p_changes){assert.deepEqual(a.p_changes,{email:'contact@example.invalid'});assert.equal(a.p_version,vendor.version);Object.assign(vendor,a.p_changes);vendor.version++;}
@@ -279,7 +288,31 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   await temp.locator('.sf70-tv3-history-line').waitFor({state:'attached'});
   assert.equal(cold.writes,1);assert.match(await temp.locator('.sf70-tv3-history-line').textContent(),/-18[.,]5/);
   checks.push('CONGELATEUR_LIMITES_SIGNE_MOBILE_ET_RELEVE_NEGATIF_RELUS');
-  stage='AUTRES_ESPACES';await page.setViewportSize({width:1024,height:768});await page.evaluate(()=>stopflowOperations.open('cuisine','articles'));await page.locator('[data-op=article-detail]').first().tap();await page.locator('[data-op=edit-product]').first().tap();await page.locator('#sf100Edit').waitFor();await shot('fiche-article-1024');await page.locator('[data-op=cancel-form]').tap();await page.evaluate(()=>stopflowOperations.open('cuisine','suppliers'));await page.locator('.sf129-tile').first().tap();await page.locator('[data-use="0"]').waitFor();await shot('fournisseurs-1024');
+  stage='AUTRES_ESPACES';await page.setViewportSize({width:1024,height:768});await page.evaluate(()=>stopflowOperations.open('cuisine','articles'));
+  const book=page.locator('#sf136-host');
+  await book.locator('button.catalog').first().tap();
+  await book.locator('#plot svg').waitFor();
+  assert.equal(await book.locator('#plot circle[fill=transparent]').count(),2);
+  assert((await book.locator('.impact').innerText()).includes('2,25'));
+  await book.locator('[data-a="point:0"]').first().waitFor({state:'attached'});
+  await book.locator('.point button').first().tap();
+  assert((await book.locator('.point').innerText()).includes('08/01/2026'));
+  await book.locator('[data-a="nav:analysis"]').tap();
+  assert.equal(await book.locator('button.rank').count(),1);
+  await book.locator('[data-a="nav:vendors"]').tap();
+  await book.locator('[data-a="stab:docs"]').tap();
+  assert.equal(await book.locator('button[data-a^="bill:"]').count(),2);
+  await book.locator('[data-a="nav:review"]').tap();
+  await book.locator('[data-a="nav:list"]').tap();
+  await book.locator('[data-a="legacy"]').tap();
+  checks.push('ACHATS_PIECES_DATEES_ECART_FACTURES_ET_RETOUR_CATALOGUE');
+  await page.locator('[data-op=article-detail]').first().tap();await page.locator('[data-op=edit-product]').first().tap();await page.locator('#sf100Edit').waitFor();await shot('fiche-article-1024');await page.locator('[data-op=cancel-form]').tap();await page.evaluate(()=>stopflowOperations.open('cuisine','suppliers'));
+  await book.locator('.directory button').first().tap();
+  await book.locator('[data-a="stab:info"]').tap();
+  await book.locator('[data-use="0"]').waitFor();
+  await book.locator('[data-a="legacy"]').tap();
+  await page.locator('[data-op=supplier-list]').tap();
+  await page.locator('.sf129-tile').first().tap();await page.locator('[data-use="0"]').waitFor();await shot('fournisseurs-1024');
  await page.locator('[data-use="0"]').tap();await page.locator('.sf129-edit [type=submit]').tap();
  await page.locator('[data-contact-card] [role=status]').filter({hasText:'Coordonnées enregistrées'}).waitFor();
  assert.equal(await page.locator('.sf129-detected').count(),0);
