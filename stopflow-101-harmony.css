@@ -352,8 +352,6 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
  #sf100Operations .sf119-metrics{padding:14px 10px 8px;gap:8px;align-items:start;flex-wrap:wrap}
  #sf100Operations .sf119-metrics>div+div{padding-left:8px}
  #sf100Operations .sf119-metrics span{font-size:12px}
- #sf100Operations .sf119-days span:first-child{transform:translateX(-5%)}
- #sf100Operations .sf119-days span:last-child{transform:translateX(-90%)}
  #sf100Operations .sf119-plot{grid-template-columns:56px minmax(0,1fr);margin:5px 16px 6px 10px}
  #sf100Operations .sf119-readout{gap:7px;padding:8px}
  #sf100Operations .sf119-readout output{font-size:13px}
@@ -368,8 +366,6 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
  @media(max-width:780px){
   #sf100Operations .sf119-prices .sf119-tag,#sf100Operations .sf119-days span:not(:first-child):not(:last-child){display:none}
   #sf100Operations .sf119-plot{grid-template-columns:58px minmax(0,1fr);margin:5px 16px 6px 10px}
-  #sf100Operations .sf119-days span:first-child{transform:translateX(-5%)}
-  #sf100Operations .sf119-days span:last-child{transform:translateX(-90%)}
   #sf100Operations .sf119-metrics{flex-wrap:wrap;gap:8px;padding:14px 10px 8px}
   #sf100Operations .sf119-metrics strong{font-size:16px}
   #sf100Operations .sf119-metrics>div+div{padding-left:8px}
@@ -386,17 +382,23 @@ body.sf101-harmony #sf70Home .sf101-quick>header .btn{min-height:44px!important;
 #sf100Operations .sf119-top select{margin-inline-start:5px}
 #sf100Operations .sf119-top label{padding-block:3px}
 #sf100Operations .sf119-scans li>div{min-width:0}
-@container(min-width:245px) and (max-width:680px){
- #sf100Operations .sf119-series[data-short="true"] .sf119-days{height:34px}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span{display:block;transform:translateX(-50%);font-size:0;line-height:1.25}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:before{display:block;content:attr(data-day);font-size:12px;font-weight:600}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:after{display:block;content:attr(data-year);font-size:11px}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:last-child{transform:translateX(-65%)}
+@container(max-width:680px){
+ #sf100Operations .sf119-series .sf119-days{height:34px}
+ #sf100Operations .sf119-series .sf119-days span{transform:translateX(-50%);font-size:0;line-height:1.25}
+ #sf100Operations .sf119-series .sf119-days span:before{display:block;content:attr(data-day);font-size:12px;font-weight:600}
+ #sf100Operations .sf119-series .sf119-days span:after{display:block;content:attr(data-year);font-size:11px}
+ #sf100Operations .sf119-series .sf119-days span:last-child{transform:translateX(-65%)}
 }
-@supports not (container-type:inline-size){@media(min-width:315px) and (max-width:780px){
- #sf100Operations .sf119-series[data-short="true"] .sf119-days{height:34px}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span{display:block;transform:translateX(-50%);font-size:0;line-height:1.25}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:before{display:block;content:attr(data-day);font-size:12px;font-weight:600}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:after{display:block;content:attr(data-year);font-size:11px}
- #sf100Operations .sf119-series[data-short="true"] .sf119-days span:last-child{transform:translateX(-65%)}
+@container(min-width:245px) and (max-width:680px){
+ #sf100Operations .sf119-series[data-short="true"] .sf119-days span{display:block}
+}
+@supports not (container-type:inline-size){@media(max-width:780px){
+ #sf100Operations .sf119-series .sf119-days{height:34px}
+ #sf100Operations .sf119-series .sf119-days span{transform:translateX(-50%);font-size:0;line-height:1.25}
+ #sf100Operations .sf119-series .sf119-days span:before{display:block;content:attr(data-day);font-size:12px;font-weight:600}
+ #sf100Operations .sf119-series .sf119-days span:after{display:block;content:attr(data-year);font-size:11px}
+ #sf100Operations .sf119-series .sf119-days span:last-child{transform:translateX(-65%)}
+}
+@media(min-width:360px) and (max-width:780px){
+ #sf100Operations .sf119-series[data-short="true"] .sf119-days span{display:block}
 }}
