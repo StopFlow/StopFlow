@@ -297,13 +297,13 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   await book.locator('[data-a="point:0"]').first().waitFor({state:'attached'});
   await book.locator('.point button').first().tap();
   assert((await book.locator('.point').innerText()).includes('08/01/2026'));
-  await book.locator('[data-a="nav:analysis"]').tap();
+  await book.locator('nav [data-a="nav:analysis"]').tap();
   assert.equal(await book.locator('button.rank').count(),1);
-  await book.locator('[data-a="nav:vendors"]').tap();
+  await book.locator('nav [data-a="nav:vendors"]').tap();
   await book.locator('[data-a="stab:docs"]').tap();
   assert.equal(await book.locator('button[data-a^="bill:"]').count(),2);
-  await book.locator('[data-a="nav:review"]').tap();
-  await book.locator('[data-a="nav:list"]').tap();
+  await book.locator('nav [data-a="nav:review"]').tap();
+  await book.locator('nav [data-a="nav:list"]').tap();
   await book.locator('[data-a="legacy"]').tap();
   checks.push('ACHATS_PIECES_DATEES_ECART_FACTURES_ET_RETOUR_CATALOGUE');
   await page.locator('[data-op=article-detail]').first().tap();await page.locator('[data-op=edit-product]').first().tap();await page.locator('#sf100Edit').waitFor();await shot('fiche-article-1024');await page.locator('[data-op=cancel-form]').tap();await page.evaluate(()=>stopflowOperations.open('cuisine','suppliers'));
