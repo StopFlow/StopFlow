@@ -1,12 +1,17 @@
 // Playwright + real Relation client and Google handlers, synthetic Google and Supabase only.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const engine=require('playwright')[process.env.GOOGLE_ENGINE||'chromium'];
+const replyCheck=process.env.STOPFLOW_GOOGLE_REPLY_SMOKE==='1';
+const engine=require(process.env.STOPFLOW_PLAYWRIGHT_MODULE||'playwright')[process.env.GOOGLE_ENGINE||'chromium'];
 const source=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const read=f=>f.calls.filter(c=>c.url.pathname.endsWith('/reviews')).length;
 const target='https://stopflow.example.invalid';
 async function scenario(browser,fixture,origin,project,width,enabled=true,admin=true){
  const f=fixture(),calls=[],bad=[];
+ if(replyCheck){
+  const {replies}=await import('./google-reply-fixture.mjs');
+  replies(f);await f.connect('link');
+ }
  f.profile.admin=admin;if(!admin)f.profile.rights=['access'];
  const context=await browser.newContext({viewport:{width,height:width<600?800:980},serviceWorkers:'block'});
  const page=await context.newPage();page.setDefaultTimeout(4500);
@@ -15,6 +20,11 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   const u=new URL(route.request().url());
   if(u.origin===target&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body></body>'});
   if(u.origin===target&&u.pathname==='/stopflow-133-relation.css')return route.fulfill({contentType:'text/css',body:source(u.pathname.slice(1))});
+  if(replyCheck&&u.origin===target&&u.pathname==='/api/facebook-draft'&&route.request().method()==='POST'){
+   const data=route.request().postDataJSON();
+   if(data.channel!=='google'||!data.consent||!data.ref||!data.attempt||JSON.stringify(data).includes('Très bon lunch'))bad.push('draft');
+   return route.fulfill({json:{draft:data.operation==='proofread'?'Merci pour votre visite.':'Je suis désolé de vous avoir fait attendre.'}});
+  }
   bad.push(u.origin+u.pathname);return route.abort();
  });
  await page.goto(target);
@@ -39,7 +49,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   window.session={authMode:'supabase',id:profile.actor};
   window.stopflowEnvironment={environment:'development',supabaseUrl:project};
   window.supabaseClient={
-   auth:{getSession:async()=>({data:{session:{user:{id:profile.actor}}}}),onAuthStateChange:cb=>{window.disconnect=()=>cb('SIGNED_OUT')}},
+   auth:{getSession:async()=>({data:{session:{user:{id:profile.actor},access_token:"synthetic.bearer.only"}}}),onAuthStateChange:cb=>{window.disconnect=()=>cb('SIGNED_OUT')}},
    from:()=>({select:()=>({limit:async()=>({data:[{summary:{access:true}}]})})}),
    rpc:async(name,{p_action})=>({data:p_action==='access'?profile:{cases:[],team:[]}}),
    functions:{invoke:(name,options)=>window.server(name,options.body)}
@@ -82,6 +92,42 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   }
   await el('[data-act="fb-sync"]').first().waitFor();
   assert.ok(!calls.some(k=>k.startsWith('stopflow-google:')));
+  if(replyCheck){
+   await click('g-open');await click('g-read');await click('g-mode','open');await click('g-select','1');
+   await click('g-reply-start');
+   const btn=key=>el('[data-act="g-reply-'+key+'"]');
+   const checkWidth=async()=>{
+    assert.ok(await el('.g-editor').evaluate(node=>[node,...node.querySelectorAll('button,textarea,select')].every(e=>{
+     const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+2;
+    })));
+   };
+   await el('#gBody').waitFor();await checkWidth();
+   assert.ok(await btn('prepare').isDisabled());
+   await el('#gBody').fill('Merci pour votre visites.');
+   page.once('dialog',d=>d.accept());await click('g-reply-correct');
+   await el('.g-proposal').waitFor();assert.match(await el('.g-proposal').innerText(),/Merci pour votre visite\./);
+   await click('g-reply-reject');assert.equal(await el('#gBody').inputValue(),'Merci pour votre visites.');
+   page.once('dialog',d=>d.accept());await click('g-reply-generate');
+   await click('g-reply-accept');const message=await el('#gBody').inputValue();
+   assert.ok(message.includes('attendre'));
+   await click('g-reply-prepare');await el('[name=gConsent]').waitFor();await checkWidth();
+   assert.ok(await btn('send').isDisabled());assert.equal(f.writes.length,0);
+   await el('[name=gConsent]').check();await click('g-reply-back');
+   await click('g-reply-prepare');assert.ok(await btn('send').isDisabled());assert.equal(f.writes.length,0);
+   await el('[name=gConsent]').check();await click('g-reply-send');
+   await el('.g-outcome.g-done').waitFor();
+   assert.equal(f.writes.length,1);assert.equal(f.writes[0].comment,message);
+   assert.equal(await el('[data-act=g-mode][data-v=done]').getAttribute('aria-pressed'),'true');
+   await click('g-reply-start');assert.equal(await el('#gBody').inputValue(),message);
+   assert.ok(await btn('prepare').isDisabled());
+   f.moderation='PENDING';await el('#gBody').fill('Je vous présente mes excuses pour cette attente.');
+   await click('g-reply-prepare');await el('[name=gConsent]').check();await click('g-reply-send');
+   await el('.g-outcome').waitFor();assert.equal(f.writes.length,2);
+   assert.equal(await el('[data-act=g-mode][data-v=check]').getAttribute('aria-pressed'),'true');
+   assert.equal(await btn('start').count(),0);
+   assert.deepEqual(await page.evaluate(()=>[localStorage.length,sessionStorage.length]),[0,0]);
+   assert.deepEqual(bad,[]);console.log('GOOGLE_REPLIES_OK '+width);return;
+  }
   await check('opening');
   await click('page','settings');
   if(!enabled){
@@ -186,6 +232,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
  const browser=await engine.launch({executablePath:process.env.CHROMIUM||undefined});
  try{
   for(const w of [1280,820,390,320]){await scenario(browser,fixture,origin,project,w);console.log('OK',w)}
+  if(replyCheck)return;
   await scenario(browser,fixture,origin,project,1280,false);console.log('OK inactive pilot');
   await scenario(browser,fixture,origin,project,1280,true,false);console.log('OK staff access');
  }finally{await browser.close()}

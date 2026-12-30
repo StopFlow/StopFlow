@@ -27,24 +27,38 @@ async function bounded(r,limit) {
 async function run(input,auth,origin,env,fetcher=fetch){
  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==BRANCH||env.STOPFLOW_SUPABASE_URL!==TARGET||origin!==ORIGIN||
     !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth||'')||auth.length>10000)return fail('denied',403);
+ // The shared pilot endpoint routes only two explicit, independent kinds of grants.
+ const google=input?.channel==='google';
+ let attempt;
+ if(google){
+  if(env.STOPFLOW_GOOGLE_TRIAL!=='1023816634048'||env.STOPFLOW_GOOGLE_AI==='disabled')return fail('ai_disabled');
+  if(typeof input.attempt!=='string'||!/^[a-f0-9]{64}$/.test(input.attempt))return fail('invalid',400);
+  const {channel,attempt:grantId,...task}=input;
+  attempt=grantId;input=task;
+ }
  const proofread=input?.operation==='proofread';
  const keys=input&&Object.keys(input).sort().join(',');
  if(!input||(proofread?(keys!=='consent,operation,ref,requestId,text'||!correct.eligible(input.text)):
     (!['consent,ref,requestId,style','consent,ref,requestId,style,variant'].includes(keys)||!styles.has(input.style)))||
     (Object.hasOwn(input,'variant')&&![0,1,2].includes(input.variant))||input.consent!==true||
     typeof input.ref!=='string'||!/^[A-Za-z0-9+/=]{40,1600}$/.test(input.ref)||typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))return fail('invalid',400);
- if(!env.OPENAI_API_KEY||!env.STOPFLOW_AI_LEDGER_TOKEN||!env.STOPFLOW_SUPABASE_PUBLIC_KEY||env.STOPFLOW_FACEBOOK_AI==='disabled')return fail('ai_disabled');
+ if(!env.OPENAI_API_KEY||!env.STOPFLOW_AI_LEDGER_TOKEN||!env.STOPFLOW_SUPABASE_PUBLIC_KEY||(!google&&env.STOPFLOW_FACEBOOK_AI==='disabled'))return fail('ai_disabled');
  try{
-  const permission=await fetcher(TARGET+'/functions/v1/stopflow-facebook',{
+  const permission=await fetcher(TARGET+(google?'/functions/v1/stopflow-google':'/functions/v1/stopflow-facebook'),{
    method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
    headers:{authorization:auth,apikey:env.STOPFLOW_SUPABASE_PUBLIC_KEY,'content-type':'application/json',origin:ORIGIN,'x-stopflow-ledger':env.STOPFLOW_AI_LEDGER_TOKEN},
-   body:JSON.stringify({action:'draft_claim',ref:input.ref,requestId:input.requestId,consent:true}),
+   body:JSON.stringify({action:'draft_claim',...(google?{attempt}:{}),ref:input.ref,requestId:input.requestId,consent:true}),
   });
   if([401,403].includes(permission.status))return fail('denied',403);
   const grant=await bounded(permission,4096);
   if(grant.stage!=='reserved')return fail(['ai_limit','ai_used','stale','denied','engagement'].includes(grant.error)?grant.error:'ai_disabled');
   const variant=input.variant??0;
   const body=proofread?correct.request(input.text):request(grant,input.style,variant);
+  if(google&&!proofread){
+    body.instructions=body.instructions.replace('réponse Facebook','réponse à un avis Google');
+    if(Number.isInteger(grant.rating)&&grant.rating>=1&&grant.rating<=5)body.input+=' Note sur cinq : '+grant.rating+'.';
+    if(grant.noComment===true)body.input+=' Note seule. Ne cite aucun détail du repas. Une à deux phrases suffisent.';
+  }
   const r=await fetcher('https://api.openai.com/v1/responses',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(28000),
     headers:{authorization:'Bearer '+env.OPENAI_API_KEY,'content-type':'application/json'},

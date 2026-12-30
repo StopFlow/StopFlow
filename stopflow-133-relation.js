@@ -28,7 +28,7 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261229-rc22';
+ const relationStyle='stopflow-133-relation.css?v=20261230-rc23';
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
@@ -175,7 +175,7 @@ SOFTWARE.
    if(event?.type!=='pagehide'&&actor()===user&&!document.hidden)check(true);
   }
   active={stop};
-  const discard=()=>!dirty||confirm('Quitter sans enregistrer les changements en cours ?');
+  const discard=()=>!dirty&&!google?.changed()||confirm('Quitter sans enregistrer les changements en cours ?');
   modal.addEventListener('cancel',e=>{e.preventDefault();if(!profile)return stop();const m=one('.menuwrap[open]');if(m){m.open=false;m.querySelector('summary').focus();return}if(!busy&&discard()){if(popup)closePopup();else stop()}});
   modal.addEventListener('close',stop,{once:true});window.addEventListener('pagehide',stop,{signal,once:true});
   // Un retour immédiat, sans montrer de données avant le contrôle des droits.
@@ -1145,9 +1145,9 @@ SOFTWARE.
      </details>
      <p class="rc-note">${ico('info',16)}La mise à jour est manuelle. Aucune réponse ne part sans ta confirmation.</p>`;
    }
-   if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel','Réponses Facebook · mois en cours à Bruxelles')+'<h1>'+(data.reserved==null?'—':(data.reserved/100).toFixed(2).replace('.',',')+' $')+' / '+(data.cap_cents/100).toFixed(2).replace('.',',')+' $</h1><progress value="'+(data.reserved||0)+'" max="'+Math.max(1,data.cap_cents)+'"></progress>'+tip('Chaque génération ou correction demandée réserve 0,01 $ US, même si la réponse du service se perd. Ce compteur est une estimation prudente. Zéro désactive la génération.'))}
+   if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel',google?'Réponses Google et Facebook · mois en cours à Bruxelles':'Réponses Facebook · mois en cours à Bruxelles')+'<h1>'+(data.reserved==null?'—':(data.reserved/100).toFixed(2).replace('.',',')+' $')+' / '+(data.cap_cents/100).toFixed(2).replace('.',',')+' $</h1><progress value="'+(data.reserved||0)+'" max="'+Math.max(1,data.cap_cents)+'"></progress>'+tip('Chaque génération ou correction demandée réserve 0,01 $ US, même si la réponse du service se perd. Ce compteur est une estimation prudente. Zéro désactive la génération.'))}
     ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond mensuel ne peut pas dépasser 5 $.')+save()))}</div>`;
-   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Sur Facebook, le style Direction écrit en « je » et signe au nom de la direction. Les autres styles parlent pour l’équipe. Le vouvoiement est proposé par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
+   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Le style Direction écrit en « je » et signe au nom de la direction. Les autres styles parlent pour l’équipe. Le vouvoiement est proposé par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
    if(section==='journal')return nav+box(title('Journal des interventions','300 dernières actions · Heure de Bruxelles')+data.map(l=>row(title(labels[l.action]||l.action,[l.seq?'RC-'+String(l.seq).padStart(3,'0'):'',l.affected,l.rev?'v'+l.rev:''].filter(Boolean).join(' · '))+`<span>${E(l.author)}</span><small>${date(l.at)}</small>`,'block')).join(''));
    const fixed=choice.role==='admin',enabled=choice.rights.includes('access'),rcap=choice.cap.filter(k=>k!=='access'),all=rcap.every(k=>choice.rights.includes(k));
    const editor=select('person','Collaborateur',Object.fromEntries(data.map(x=>[x.id,x.name+' · '+({admin:'Administrateur',responsable:'Responsable',employe:'Employé'})[x.role]])),choice.id)+
@@ -1359,6 +1359,11 @@ SOFTWARE.
    if(act==='page'&&v==='desk'&&(fbWorkspace()||google?.active()))return;
    if(act==='fb-select'&&reading?.detail&&reading?.selectedKey===v)return;
    if(act==='fb-mode'&&(reading?.mode||'open')===v)return;
+   if(act.startsWith('g-reply-')){
+    if(google?.active()&&fbAllowed()&&allow('publish')&&screen==='desk'&&valid()&&!document.hidden)
+     return google.edit(act.slice(8),v);
+    return;
+   }
    if(act.startsWith('fb-item-'))return fbItem(act.slice(8),v);
    if(act==='back'){if(discard())closePopup();return}
    if(act==='exit'){if(discard())stop();return}
@@ -1492,6 +1497,7 @@ SOFTWARE.
    if(counter)counter.textContent=n?'('+n+')':'';
   }
   root.addEventListener('input',e=>{
+   if(e.target.name==='gBody'&&e.target.closest('.g-editor'))return google?.input(e.target);
    if(e.target.name==='query'&&e.target.closest('.g-filters'))return googleFilter(e.target);
    if(e.target.name==='fbText'&&reading?.edit&&!reading.edit.ticket&&!reading.edit.proposal){
     reading.edit.body=e.target.value;dirty=!!e.target.value;updateDraftTools();return;
@@ -1501,6 +1507,7 @@ SOFTWARE.
   });
   root.addEventListener('change',e=>{
    const el=e.target,f=el.form;
+   if(el.closest('.g-editor'))return google?.input(el);
    if(el.closest('.g-filters')){if(el.name!=='query')googleFilter(el);return}
    if(el.name==='fbStyle'&&reading?.edit){reading.edit.style=el.value;return}
    if(el.name==='fbApprove'&&reading?.edit?.ticket){
@@ -1537,6 +1544,17 @@ SOFTWARE.
    profile=await rpc('access');
    if(fbAllowed()&&typeof window.stopflowGoogle==='function'){
     google=window.stopflowGoogle({E,brand,btn,badge,tip,empty,date,time,signal,valid,draw,ico,menu,fbDate,connectedCard,
+     publish:allow('publish'),find:one,
+     async assist(task,abort){
+      const {data}=await supabaseClient.auth.getSession(),session=data?.session;
+      if(!valid()||session?.user?.id!==user||!session?.access_token)throw Error('SESSION');
+      if(abort.aborted||document.hidden||!google?.active()||!allow('publish'))return;
+      const response=await fetch('/api/facebook-draft',{method:'POST',redirect:'error',cache:'no-store',signal:abort,
+       headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},body:JSON.stringify(task)});
+      if([401,403].includes(response.status))return {error:'denied'};
+      if(response.status===400&&task.operation==='proofread')return {error:'correction_unsafe'};
+      if(response.ok)return response.json();
+     },
      progress:label=>{const el=one('.g-progress');if(el)el.textContent=label},current:()=>current(user),
      invoke:(body,signal)=>supabaseClient.functions.invoke('stopflow-google',{body,signal})});
    }

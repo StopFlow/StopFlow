@@ -28,7 +28,7 @@ try {
     assert(release.source_assets[name]);
   }
   assert(index.indexOf('stopflow-135-booking-followup.js?')<index.indexOf('stopflow-093-service.js?'));
-  const relationVersion='20261229-rc22';
+  const relationVersion='20261230-rc23';
   assert(index.includes('stopflow-133-relation.js?v='+relationVersion));
   const relation=fs.readFileSync(path.join(output,'stopflow-133-relation.js'),'utf8');
   assert(relation.includes('stopflow-133-relation.css?v='+relationVersion));

@@ -1,3 +1,4 @@
+import { offerReply, reply, replyAction, validTask } from "./rc-google-replies.mjs";
 import { project, origin, redirect, GoogleIssue, fail, consent, exchange, renew, listAccounts, findPlace, readReviews } from "./rc-google.mjs";
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -64,7 +65,7 @@ async function identify(request, d) {
   const claims = JSON.parse(atob(authorization.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
   if (claims.role !== "authenticated" || claims.is_anonymous === true ||
       claims.sub !== p.actor || !uuid(claims.session_id)) return;
-  return { actor: p.actor, session: claims.session_id };
+  return { actor: p.actor, session: claims.session_id, canPublish: p.rights.includes("publish") };
 }
 
 async function begin(d, db, who, renewable) {
@@ -124,6 +125,7 @@ async function history(d, row, payload, cursor) {
   const { ids, next, ...page } = await readReviews(d.fetcher, payload.token, payload.place, { after });
   // Unlinkable across attempts. Identical reviews on overlapping pages count only once.
   await Promise.all(page.items.map(async (item, i) => {
+    await offerReply(d,row,payload.place,ids[i],item,seal);
     if (ids[i]) item.key = hex(await digest(row.attempt + "/review/" + ids[i]));
   }));
   page.cursor = next ? await seal(d.secret, row, "history-page", { after: next }) : null;
@@ -150,7 +152,7 @@ async function useLink(d, db, who, task, row) {
     if (!await db.disconnect(who, attempt)) fail("expired");
     return { stage: "ready" };
   }
-  if (!["status","start","link","history","read"].includes(action)) fail("busy");
+  if (!replyAction(action) && !["status","start","link","history","read"].includes(action)) fail("busy");
   let value = await open(d.secret, bound(row));
   async function rotate(rejected) {
     const saved = await db.rotate(who, row.attempt, async current => {
@@ -169,7 +171,9 @@ async function useLink(d, db, who, task, row) {
     value = await open(d.secret, bound(row));
     checkGrant(d, value);
   }
-  const read = () => action === "history" ? history(d, { ...who, attempt }, value, task.cursor)
+  const read = () => replyAction(action)
+    ? reply(d,db,{...who,attempt},task,value,open,seal)
+    : action === "history" ? history(d, { ...who, attempt }, value, task.cursor)
     : readReviews(d.fetcher, value.token, value.place);
   try {
     checkGrant(d, value);
@@ -189,9 +193,11 @@ async function useLink(d, db, who, task, row) {
     const check = await db.link(who);
     if (check?.attempt !== attempt) fail("expired");
     checkGrant(d, value);
+    if (action === "draft_claim") return preview;
+    if (replyAction(action)) return { ...linked(row,value), ...preview };
     return { ...linked(row, value), preview };
   } catch (e) {
-    if (e instanceof GoogleIssue && ["expired","location","denied"].includes(e.message) &&
+    if (e instanceof GoogleIssue && (!replyAction(action) || e.message === "expired") && ["expired","location","denied"].includes(e.message) &&
         row && (row.attempt === attempt || ["status","link","start"].includes(action))) {
       // A stale request must never delete a newer successful rotation.
       await db.disconnect(who, row.attempt, row.sealed);
@@ -204,6 +210,7 @@ async function run(d, db, who, task) {
   const { action, attempt } = task;
   const grant = await db.link(who);
   if (grant) return useLink(d, db, who, task, grant);
+  if (replyAction(action)) fail("expired");
   if (action === "link" || action === "start") return begin(d, db, who, action === "link");
   if (action === "unlink") fail("expired");
   const row = await db.load(who);
@@ -259,7 +266,7 @@ async function run(d, db, who, task) {
   let preview;
   try {
     if (d.pinned && payload.place.location !== "locations/" + d.pinned) fail("location");
-    preview = action === "history" ? await history(d, row, payload, task.cursor)
+    preview = action === "history" ? await history(d, { ...row, canPublish:false }, payload, task.cursor)
       : await readReviews(d.fetcher, payload.token, payload.place);
   } catch (e) {
     if (e instanceof GoogleIssue && ["expired","denied","location"].includes(e.message)) await db.remove(row);
@@ -280,20 +287,26 @@ export async function handle(request, d) {
   try {
     if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") || "")) throw Error();
     const raw = await request.text();
-    if (raw.length > 8400) throw Error();
+    if (raw.length > 12000) throw Error();
     input = JSON.parse(raw);
-    const paging = input.action === "history" && Object.hasOwn(input, "cursor");
-    if (paging && (typeof input.cursor !== "string" || !/^[A-Za-z0-9+/]{40,8192}={0,2}$/.test(input.cursor))) throw Error();
-    if (!paging && raw.length > 256) throw Error();
-    const plain = ["status","start","link"].includes(input.action);
-    const selecting = input.action === "choose";
-    if (selecting && (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= 20)) throw Error();
-    if ((!plain && !(["finish","choose","confirm","cancel","unlink","read","history"].includes(input.action) && id(input.attempt))) ||
-        Object.keys(input).length !== (plain ? 1 : (selecting || paging) ? 3 : 2)) throw Error();
+    if (replyAction(input.action)) {
+      if (!id(input.attempt) || !validTask(input)) throw Error();
+      if (input.action === "draft_claim") input.serverProof=request.headers.get("x-stopflow-ledger");
+    } else {
+      if (raw.length > 8400) throw Error();
+      const paging = input.action === "history" && Object.hasOwn(input, "cursor");
+      if (paging && (typeof input.cursor !== "string" || !/^[A-Za-z0-9+/]{40,8192}={0,2}$/.test(input.cursor))) throw Error();
+      if (!paging && raw.length > 256) throw Error();
+      const plain = ["status","start","link"].includes(input.action);
+      const selecting = input.action === "choose";
+      if (selecting && (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= 20)) throw Error();
+      if ((!plain && !(["finish","choose","confirm","cancel","unlink","read","history"].includes(input.action) && id(input.attempt))) ||
+          Object.keys(input).length !== (plain ? 1 : (selecting || paging) ? 3 : 2)) throw Error();
+    }
   } catch { return json({ error: "invalid" }, 400); }
   try {
     const who = await identify(request, d);
-    if (!who) return json({ error: "denied" }, 403);
+    if (!who || (replyAction(input.action) && !who.canPublish)) return json({ error: "denied" }, 403);
     if (!configured(d)) return json({ stage: "disabled", error: "configuration" });
     const db = d.db();
     if (!await db.active(who)) return json({ error: "denied" }, 403);

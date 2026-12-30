@@ -33,6 +33,47 @@ export function store(sql) {
       return (await sql`delete from private.rc_google_connection t where ${authorized(who)}
         and t.attempt=${attempt} ${expected ? sql`and t.sealed=${expected}` : sql``} returning 1`).length === 1;
     },
+    // The slot belongs to a revision across all direction accounts and devices.
+    // Commit before talking to Google. A dropped response must never undo a claim.
+    async claimReply(who, attempt, fingerprint, until) {
+      return sql.begin(async t => {
+        await t`delete from private.rc_google_reply_guard where expires_at <= clock_timestamp()`;
+        const rows = await t`insert into private.rc_google_reply_guard(fingerprint,expires_at)
+          select ${fingerprint}, clock_timestamp() + interval '11 minutes'
+          from private.rc_google_connection t
+          where ${authorized(who)} and t.attempt=${attempt}
+            and 'publish'=any(private.rc_rights(t.actor))
+            and clock_timestamp() < to_timestamp(${until}::double precision/1000)
+          on conflict do nothing returning 1`;
+        return rows.length === 1;
+      });
+    },
+    // Same ledger, row lock, time zone and unit as Facebook. Never store text.
+    async reserveDraft(who, attempt, requestId, proof, until) {
+      return sql.begin(async t => {
+        const [checked] = await t`select 1 from private.pilot_ai_budget
+          where id and server_token_hash=sha256(convert_to(${proof}::text,'UTF8'))`;
+        if (!checked) return { error: "denied" };
+        const [cfg] = await t`select cap_cents,warn,instructions,
+          date_trunc('month',now() at time zone 'Europe/Brussels')::date::text as period
+          from private.rc_config where singleton for update`;
+        if (!cfg?.cap_cents) return { error: "ai_limit" };
+        const [used] = await t`select count(*)::int as n from private.rc_fb_ai_slots where period=${cfg.period}::date`;
+        if (used.n >= cfg.cap_cents) return { error: "ai_limit" };
+        const inserted = await t`insert into private.rc_fb_ai_slots(request_id,actor,period)
+          select ${requestId}::uuid,t.actor,${cfg.period}::date from private.rc_google_connection t
+          where ${authorized(who)} and t.attempt=${attempt} and 'publish'=any(private.rc_rights(t.actor))
+            and clock_timestamp() < to_timestamp(${until}::double precision/1000)
+          on conflict do nothing returning 1`;
+        if (!inserted.length) return { error: "ai_used" };
+        const rules = String(cfg.instructions).toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/[^a-z]+/g," ");
+        return {
+          stage: "reserved", warning: (used.n + 1) * 100 >= cfg.warn * cfg.cap_cents,
+          formal: !/\b(tutoyer|tutoiement)\b/.test(rules) || /\b(vouvoyer|vouvoiement|ne pas tutoyer)\b/.test(rules),
+          sign: !/\b(sans signature|ne pas signer)\b/.test(rules),
+        };
+      });
+    },
     async rotate(who, attempt, transform) {
       // Serialize rotation, including refresh token replacement, across Edge workers.
       // Never reinsert a grant after a concurrent disconnect.

@@ -84,7 +84,7 @@ export function renew(fetcher, config, previous) {
   return tokens(fetcher, config, { grant_type: "refresh_token", refresh_token: previous.refresh }, true, previous);
 }
 
-// These three fixed resources are the entire Business Profile allowlist.
+// Fixed resources for discovery and list reads. Single-review routes are defined below.
 async function get(fetcher, token, resource, account, location, page) {
   let u;
   if (resource === "accounts") {
@@ -205,4 +205,45 @@ export async function readReviews(fetcher, token, place, page = null) {
     (rows.length < 5 && (total > rows.length || !!data.nextPageToken));
   if (partial) for (const item of items) if (item.state === "none") item.state = "unknown";
   return { items, partial, readAt: new Date().toISOString() };
+}
+
+// Google sends an opaque v4 review ID. Accept a single URL-safe path segment only.
+export const safeReview = value => typeof value === "string" && value.length <= 512 &&
+  /^[A-Za-z0-9_-]+={0,2}$/.test(value);
+function resource(place, id) {
+  if (!accountRef.test(place.account) || !locationRef.test(place.location) || !safeReview(id)) fail("invalid");
+  return reviews + place.account + "/" + place.location + "/reviews/" + encodeURIComponent(id);
+}
+export async function readOne(fetcher, token, place, id) {
+  const url = new URL(resource(place, id));
+  url.searchParams.set("fields","name,reviewId,starRating,comment,createTime,updateTime,reviewReply(comment,updateTime,reviewReplyState)");
+  const response = await fetcher(url.href, {
+    method:"GET", headers:{authorization:"Bearer " + token, accept:"application/json"},
+    signal:AbortSignal.timeout(7000), redirect:"error", cache:"no-store",
+  });
+  // Failure on an individual review must not delete the confirmed association.
+  if (response.status === 404) fail("stale");
+  if (response.status === 403) fail("reply_denied");
+  const data = await parse(response);
+  const prefix = place.account + "/" + place.location + "/reviews/";
+  if ((data.name !== undefined && data.name !== prefix + id) ||
+      (data.reviewId !== undefined && data.reviewId !== id) ||
+      (!data.name && !data.reviewId)) fail("stale");
+  return reviewRow(data,prefix);
+}
+
+// This is the only Google write. The caller has consumed a single revision claim.
+// No automatic retries, including on 401, 429, network errors or ambiguous responses.
+export async function sendReply(fetcher, token, place, id, comment) {
+  const response = await fetcher(resource(place,id) + "/reply", {
+    method:"PUT", headers:{authorization:"Bearer " + token, "content-type":"application/json"},
+    signal:AbortSignal.timeout(9000), redirect:"error", cache:"no-store",
+    body:JSON.stringify({ comment }),
+  });
+  if (response.status === 429) fail("reply_quota");
+  if ([401,403].includes(response.status)) fail("reply_denied");
+  if ([400,404].includes(response.status)) fail("reply_refused");
+  const result = await parse(response);
+  if (typeof result.comment !== "string" || result.comment.trim() !== comment) fail("uncertain");
+  return result.reviewReplyState;
 }
