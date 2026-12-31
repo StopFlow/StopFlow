@@ -7,7 +7,7 @@ const source=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const read=f=>f.calls.filter(c=>c.url.pathname.endsWith('/reviews')).length;
 const target='https://stopflow.example.invalid';
 async function scenario(browser,fixture,origin,project,width,enabled=true,admin=true){
- const f=fixture(),calls=[],bad=[];
+ const f=fixture(),calls=[],bad=[],plans=[];
  if(replyCheck){
   const {replies}=await import('./google-reply-fixture.mjs');
   replies(f);await f.connect('link');
@@ -20,6 +20,9 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   const u=new URL(route.request().url());
   if(u.origin===target&&u.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><body></body>'});
   if(u.origin===target&&u.pathname==='/stopflow-133-relation.css')return route.fulfill({contentType:'text/css',body:source(u.pathname.slice(1))});
+  if(replyCheck&&u.origin===target&&u.pathname==='/api/reply-plan'&&route.request().method()==='POST'){
+   plans.push(route.request().postDataJSON());return route.fulfill({json:{stage:'queued',ids:['fixture-key']}});
+  }
   if(replyCheck&&u.origin===target&&u.pathname==='/api/facebook-draft'&&route.request().method()==='POST'){
    const data=route.request().postDataJSON();
    if(data.channel!=='google'||!data.consent||!data.ref||!data.attempt||JSON.stringify(data).includes('Très bon lunch'))bad.push('draft');
@@ -35,6 +38,8 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
    if(data.url)f.link=redirectOf(data.url);
    return {data};
   }
+  if(name==='stopflow-replies'&&body.action==='list')return {data:{stage:'queue',rows:[],stats:[],paused:false,ready:true}};
+  if(name==='stopflow-facebook'&&body.action==='resume_view')return {data:{stage:'resumed',state:'open'}};
   if(name!=='stopflow-facebook'||!['overview','status','preview'].includes(body.action)){
    bad.push(name);throw Error('Operation not allowed');
   }
@@ -51,7 +56,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   window.supabaseClient={
    auth:{getSession:async()=>({data:{session:{user:{id:profile.actor},access_token:"synthetic.bearer.only"}}}),onAuthStateChange:cb=>{window.disconnect=()=>cb('SIGNED_OUT')}},
    from:()=>({select:()=>({limit:async()=>({data:[{summary:{access:true}}]})})}),
-   rpc:async(name,{p_action})=>({data:p_action==='access'?profile:{cases:[],team:[]}}),
+   rpc:async(name,{p_action})=>({data:p_action==='access'?profile:p_action==='settings'?{rev:2,instructions:'Exemple historique'}:{cases:[],team:[]}}),
    functions:{invoke:(name,options)=>window.server(name,options.body)}
   };
   window.open=()=>null; // simulate pop-up blocking, never navigate to the provider
@@ -93,6 +98,40 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   await el('[data-act="fb-sync"]').first().waitFor();
   assert.ok(!calls.some(k=>k.startsWith('stopflow-google:')));
   if(replyCheck){
+   const changeTab=async hidden=>page.evaluate(hidden=>{
+    if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    else delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+   },hidden);
+   await check('accueil commun');await capture('hub');
+   await click('rc-settings');await el('form[data-form=writer]').waitFor();
+   await el('select[name=person]').selectOption('nous');
+   assert.equal(await el('select[name=person]').inputValue(),'nous');await check('consignes');
+   page.once('dialog',d=>d.accept());await click('page','desk');
+   f.reviews.reviews[1].starRating='TWO';
+   await click('rc-all');await el('.rc-entry').first().waitFor();
+   assert.equal(await el('[name=rcPick]').count(),3);
+   await check('retours');await capture('inbox');
+   await click('rc-pick');await click('rc-batch');await el('[name=rcText]').first().waitFor();
+   await el('[name=rcText]').first().fill('Mon texte à conserver.');
+   await el('[name=rcApprove]').first().check();
+   assert.ok(await el('[data-act=rc-approve]').isDisabled());
+   await el('[name=rcCare]').first().check();
+   assert.ok(await el('[data-act=rc-approve]').isEnabled());
+   await el('[name=rcText]').first().fill('Mon texte relu.');
+   assert.ok(await el('[data-act=rc-approve]').isDisabled());
+   await check('lot');await capture('drafts');await changeTab(true);
+   assert.equal(await el('[name=rcText]').count(),0);
+   await changeTab(false);await el('[name=rcText]').first().waitFor();
+   assert.equal(await el('[name=rcText]').first().inputValue(),'Mon texte relu.');
+   assert.equal(await el('[name=rcApprove]:checked').count(),0);
+   await el('[name=rcApprove]').first().check();await el('[name=rcCare]').first().check();
+   page.once('dialog',d=>d.accept());await click('rc-approve');
+   await el('.rc-totals').waitFor();await check('file');
+   assert.equal(f.writes.length,0);assert.equal(plans.length,1);
+   assert.deepEqual(plans[0].items.map(x=>[x.channel,x.text,x.approved,x.care]),[['google','Mon texte relu.',true,true]]);
+   assert.equal(plans[0].spacing,5);assert.equal(plans[0].confirmed,true);
+   await click('rc-feed');
    await click('g-open');await click('g-read');await click('g-mode','open');await click('g-select','1');
    await click('g-reply-start');
    const btn=key=>el('[data-act="g-reply-'+key+'"]');
@@ -104,6 +143,9 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
    await el('#gBody').waitFor();await checkWidth();
    assert.ok(await btn('prepare').isDisabled());
    await el('#gBody').fill('Merci pour votre visites.');
+   await changeTab(true);assert.equal(await el('#gBody').count(),0);
+   await changeTab(false);await el('#gBody').waitFor();
+   assert.equal(await el('#gBody').inputValue(),'Merci pour votre visites.');
    page.once('dialog',d=>d.accept());await click('g-reply-correct');
    await el('.g-proposal').waitFor();assert.match(await el('.g-proposal').innerText(),/Merci pour votre visite\./);
    await click('g-reply-reject');assert.equal(await el('#gBody').inputValue(),'Merci pour votre visites.');
@@ -202,7 +244,7 @@ async function scenario(browser,fixture,origin,project,width,enabled=true,admin=
   assert.ok(await el('.g-inbox .line').count()>0);
   assert.equal(await el('.g-inbox .line [aria-label="4 sur 5"]').count(),await el('.g-inbox .line').count());
   await click('g-select');await check('unanswered');await capture('noanswer');
-  assert.equal(await el('.g-wait').isVisible(),true);if(width<=760)await click('g-list');
+  assert.equal(await el('.g-wait,.g-cta').isVisible(),true);if(width<=760)await click('g-list');
   if(width<=760){
    await click('g-toggle');assert.match(await el('.g-toggle').innerText(),/3/);
    assert.equal(await el('[name="query"]').isVisible(),false);await click('g-toggle');

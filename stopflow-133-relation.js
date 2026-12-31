@@ -28,12 +28,22 @@
    finally{if(flight===token)flight=null}
   })();
  }
- const relationStyle='stopflow-133-relation.css?v=20261230-rc23';
+ const relationStyle='stopflow-133-relation.css?v=20261231-rc24';
+ let warmed=false;
+ function warmStyles(){
+  if(warmed||!document.head)return;
+  warmed=true;
+  const link=document.createElement('link');
+  link.rel='preload';link.as='style';link.href=relationStyle;
+  const light=document.createElement('style');
+  light.textContent='#sfRelation::backdrop{background:#f4f7fc!important;transition:none!important;animation:none!important}#sfRelation[open]{color-scheme:light;animation:none!important;transition:none!important;opacity:1!important;filter:none!important}';
+  document.head.append(light,link);
+ }
  function decorate(home){
   check();
   const grid=home.querySelector('.sf70-card-grid');if(!grid)return;
   let el=grid.querySelector('[data-sf70-card="relation"]');
-  const s=summary();if(!s){el?.remove();return}
+  const s=summary();if(!s){el?.remove();return}warmStyles();
   if(!el){
    el=document.createElement('button');el.type='button';el.className='sf70-action-card sf70-tone-blue';
    el.dataset.sf70Card='relation';
@@ -155,6 +165,9 @@ SOFTWARE.
   modal.id='sfRelation';modal.setAttribute('aria-label','Relation client');
   modal.style.cssText='position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden;background:#f4f7fc';
   const base=document.createElement('div'),style=document.createElement('link'),controller=new AbortController(),{signal}=controller;
+  warmStyles();
+  if(base.style)base.style.visibility='hidden';
+  style.onload=style.onerror=()=>{base.style.visibility=''};
   style.rel='stylesheet';style.href=relationStyle;
   root.append(style,base);modal.append(host);document.body.append(modal);
   let google,profile,screen=initial,items=[],team=[],selected=null,filters={},range='month',section='connections',data=null,choice=null;
@@ -175,11 +188,12 @@ SOFTWARE.
    if(event?.type!=='pagehide'&&actor()===user&&!document.hidden)check(true);
   }
   active={stop};
-  const discard=()=>!dirty&&!google?.changed()||confirm('Quitter sans enregistrer les changements en cours ?');
+  const discard=()=>!dirty&&!google?.changed()&&!(deskActive()&&hasDraft())||confirm('Quitter sans enregistrer les changements en cours ?');
   modal.addEventListener('cancel',e=>{e.preventDefault();if(!profile)return stop();const m=one('.menuwrap[open]');if(m){m.open=false;m.querySelector('summary').focus();return}if(!busy&&discard()){if(popup)closePopup();else stop()}});
   modal.addEventListener('close',stop,{once:true});window.addEventListener('pagehide',stop,{signal,once:true});
   // Un retour immédiat, sans montrer de données avant le contrôle des droits.
   const opening=document.createElement('div');opening.className='rc-opening';
+  if(opening.style)opening.style.cssText='color:#11274a;background:#f4f7fc;min-height:100vh;font-family:system-ui,sans-serif';
   opening.innerHTML=`<header><div class="navwrap"><button type="button" class="logo bare" aria-label="Retour à l’accueil">${logo}StopFlow</button></div></header>
    <div role="status"><h1>Relation client</h1><p>Vérification de tes accès…</p></div>`;
   opening.querySelector('button').onclick=stop;
@@ -188,7 +202,7 @@ SOFTWARE.
   document.addEventListener('visibilitychange',()=>{if(document.hidden){
     host.style.visibility='hidden';
     visibilityEpoch++;
-    google?.hide();
+    hideHub();google?.suspend();
     const hadReading=!!reading;
     if(hadReading)suspendReader();
     if(hadReading&&!popup)draw();
@@ -215,6 +229,10 @@ SOFTWARE.
       }
       try{await resumeReader(epoch)}finally{notice.remove()}
       if(!valid()||document.hidden||epoch!==visibilityEpoch||suspended)return;
+     }
+     if(resumed){
+      await google?.resume();await restoreHub(epoch);
+      if(!valid()||document.hidden||epoch!==visibilityEpoch)return;
      }
      host.style.visibility='visible';
      if(resumed||data?.checkAt<=Date.now())void refreshPendingFacebook();
@@ -640,7 +658,384 @@ SOFTWARE.
     ${pageResponse(x,review)}
     ${reading.edit?fbEditor():fbActions(x,key,review)}</article>`;
   }
+  // Réglages du responsable. Les notes historiques restent distinctes du profil IA.
+  const defaultVoice={version:2,identity:'Direction de L’Union',person:'je',address:'vous',tone:'Chaleureux, naturel et professionnel',words:100,lang:'auto',emoji:'jamais',sign:'Quentin – L’Union',avoid:'ressenti, désagrément, malentendu',favor:'merci pour votre fidélité, au plaisir',
+    prompt:'Parle comme un restaurateur de Nivelles. Réponds d’abord au point qui compte le plus pour le client. Si la visite a déçu, présente une seule excuse précise et sans justification. Si un plat a plu, cite-le quand il est identifié. Varie la première et la dernière phrase. N’invente aucun fait et ne promets jamais de geste commercial.'};
+  const rewrites={warm:'Plus chaleureux',short:'Plus court',personal:'Plus personnel',again:'Autre proposition'};
+  const rewriteTools=(a)=>'<div class="rc-intents">'+Object.entries(rewrites).map(([v,t])=>btn(a,t,'','bare',v)).join('')+'</div>';
+  function languageOf(body=''){
+   const t=' '+String(body).split(/\(Translated by Google\)/i)[0].toLowerCase().replace(/[^\p{L}]+/gu,' ')+' ';
+   let lang='fr',best=0;
+   for(const [k,words] of Object.entries({fr:'le une les et très bon nous pour repas merci mais accueil',nl:'de het een eten lekker lekkere heel zeer vriendelijke bediening bedankt en was niet geweldig goed',en:'the good great excellent food service and nice very for thanks we delicious our friendly wait disappointing',de:'die das sehr gutes essen und freundlich wunderbar vielen dank',es:'la los muy bueno gracias comida servicio excelente para',it:'il molto grazie ottimo cucina buona servizio cibo'})){
+    const count=words.split(' ').filter(w=>t.includes(' '+w+' ')).length;
+    if(count>best){lang=k;best=count}
+   }
+   return lang;
+  }
+  const writingOptions=(x,intent='normal',ordinal=0)=>({intent,ordinal,language:languageOf(x.body)});
+  function voiceSettings(){
+   const raw=String(data.instructions||'');
+   let v={...defaultVoice,internal:raw};
+   if(raw.startsWith('LUNION/2\n'))try{v={...defaultVoice,...JSON.parse(raw.slice(9))}}catch{}
+   const field=(k,l,n)=>n>80?area(k,l,v[k],2,n):`<label>${l}<input name="${k}" maxlength="${n}" value="${E(v[k])}"></label>`;
+   const pick=(k,l,options)=>`<label>${l}<select name="${k}">${Object.entries(options).map(([key,t])=>`<option value="${key}" ${String(v[k])===key?'selected':''}>${t}</option>`).join('')}</select></label>`;
+   return box(form('writer',`<div class="rc-voice">
+    <div>${title('Le ton de L’Union','Google et Facebook · version '+(data.rev||1))}</div>
+    <div class="rc-duo">${field('identity','Qui répond ?',80)}${field('tone','Ton souhaité',100)}
+    ${pick('person','Personne',{je:'Je · direction',nous:'Nous · équipe'})}${pick('address','Adresse au client',{vous:'Vouvoiement',tu:'Tutoiement'})}
+    ${pick('lang','Langue',{auto:'Langue détectée · français en cas de doute',fr:'Français',nl:'Néerlandais',en:'Anglais',de:'Allemand',es:'Espagnol',it:'Italien'})}
+    ${pick('words','Longueur maximale',{35:'35 mots',65:'65 mots',100:'100 mots',150:'150 mots'})}
+    ${pick('emoji','Émojis',{jamais:'Aucun',parfois:'Occasionnellement'})}${field('sign','Signature · vide pour ne pas signer',80)}</div>
+    ${area('prompt','Mes consignes de rédaction',v.prompt,6,1550,'required')}
+    <div class="rc-duo">${field('favor','Expressions à privilégier',180)}${field('avoid','Expressions à éviter · séparées par une virgule',180)}</div>
+    <small>Ces paramètres seront transmis à OpenAI lors des générations. N’inscris aucune donnée client. Les corrections gardent ton texte.</small>
+    <details><summary>Notes internes · hors IA</summary>${area('internal','Ces notes ne sont pas envoyées au modèle.',v.internal||'',4,3000)}</details>
+    <div class="rc-try"><h3>Tester mes consignes</h3>
+    <select name="example" aria-label="Avis fictif"><option value="slow">2 ★ · Longue attente, mais excellente tarte al djote</option><option value="happy">5 ★ · Très bon accueil et excellent lunch</option><option value="stars">5 ★ · Note sans commentaire</option></select>
+    ${btn('rc-sample','Tester sur cet exemple','sparkles','lite')}<small>0,01 $ US par essai. Aucun avis réel et aucune publication.</small><p class="rc-copy" id="rc-example" role="status"></p></div>
+    <div class="rc-line">${save('Enregistrer mes consignes')}${btn('page','Revenir à la réception','arrow-left','bare','desk')}</div>
+    </div>`));
+  }
+  function voiceInput(f){
+   const {internal,example,...values}=Object.fromEntries(new FormData(f).entries());
+   if(!values.prompt.trim()||Object.values(values).some(s=>/[<>@]|https?:|www\.|(?:\d[\s()+./-]*){7}/iu.test(s))){
+    feedback('Complète les consignes sans coordonnées, liens ni balises.',true);return;
+   }
+   return {...values,version:2,words:Number(values.words)};
+  }
+  async function serverJSON(path,input){
+   const s=(await supabaseClient.auth.getSession())?.data?.session;
+   if(!valid()||document.hidden||s?.user?.id!==user||!s?.access_token)throw Error('SESSION');
+   const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),path.includes('plan')?110000:47000);
+   const abort=()=>ctrl.abort();signal.addEventListener('abort',abort,{once:true});
+   try{
+    const r=await fetch(path,{method:'POST',redirect:'error',cache:'no-store',signal:ctrl.signal,
+     headers:{'content-type':'application/json',authorization:'Bearer '+s.access_token},body:JSON.stringify(input)});
+    await current(user);
+    if(!valid())throw Error('SESSION');
+    return r.ok?await r.json():{error:r.status===403?'denied':'check'};
+   }finally{clearTimeout(timeout);signal.removeEventListener('abort',abort)}
+  }
+  async function exampleVoice(){
+   const f=one('[data-form="writer"]');if(!f||!admin())return;
+   const voice=voiceInput(f);if(!voice||!confirm('Tester ces consignes sur un exemple fictif avec OpenAI pour 0,01 $ US ?'))return;
+   const out=one('#rc-example');out.textContent='Préparation de l’exemple…';
+   const answer=await serverJSON('/api/facebook-draft',{style:'direction',requestId:crypto.randomUUID(),consent:true,
+    writing:{sample:f.elements.example.value,language:'fr',intent:'normal',ordinal:0,voice}}).catch(()=>({}));
+   out.textContent=answer.draft||fbError[answer.error]||'Exemple indisponible. Tes consignes restent modifiables.';
+  }
+
+  // Multi-channel inbox. One in-memory window, cleared on timeout, profile change or close.
+  let deskMode='home',hub=emptyHub(),hubTimer,hubJob=0,hubHidden=false,hubPosition=0,hubCursor=null;
+  function emptyHub(){return {page:'feed',rows:[],channel:'all',mode:'open',size:15,spacing:5,notice:'',until:0}}
+  const deskActive=()=>!!google&&fbWorkspace()&&deskMode==='home'&&!reading;
+  function dropHub(){
+   clearTimeout(hubTimer);hubJob++;hub=emptyHub();hubHidden=false;hubCursor=null;
+  }
+  function markOff(){
+   for(const r of hub.rows){r.approved=false;r.care=false}
+  }
+  const picked=()=>hub.rows.filter(r=>r.pick&&!r.queued);
+  const hasDraft=()=>hub.rows.some(r=>r.text?.trim()&&!r.queued);
+  function freshHub(clear=false){
+   const scroll=one('#workspace')?.scrollTop||0;
+   if(deskActive()&&!document.hidden&&!hubHidden){
+    draw();const w=one('#workspace');if(w)w.scrollTop=clear?0:scroll;
+   }
+  }
+  function expireHub(){
+   dropHub();hub.notice='La lecture a expiré après dix minutes. Actualise les plateformes pour reprendre.';freshHub();
+  }
+  function hideHub(){
+   if(!deskActive()||hubHidden)return;
+   hubHidden=true;hubJob++;markOff();hubPosition=one('#workspace')?.scrollTop||0;
+   const field=root.activeElement;
+   hubCursor=field?.name==='rcText'?[field.dataset.idx,field.selectionStart,field.selectionEnd]:null;
+   if(hub.pending){
+    hub.notice=hub.pending==='send'?'Demande interrompue. Vérifie la file avant de poursuivre.':'Traitement interrompu. Les brouillons terminés sont conservés.';
+    if(hub.pending==='send')hub.uncertain=true;
+    hub.pending='';
+   }
+   draw();
+  }
+  async function restoreHub(epoch){
+   if(!hubHidden||!deskActive())return;
+   const snap=hub;
+   if(snap.until){
+    const ref=snap.rows.find(r=>r.channel==='facebook'&&r.x.ref)?.x.ref;
+    const [g,f]=await Promise.all([snap.g?google.same(snap.g.attempt):true,ref?facebook('resume_view',{ref}):null]);
+    if(document.hidden||epoch!==visibilityEpoch||hub!==snap)return;
+    if(!g||snap.f&&!ref&&snap.rows.some(r=>r.channel==='facebook')||ref&&f?.stage!=='resumed'||Date.now()>=snap.until)return expireHub();
+   }
+   hubHidden=false;freshHub();one('#workspace').scrollTop=hubPosition;
+   if(hubCursor){
+    const [id,a,b]=hubCursor,el=one('[name=rcText][data-idx="'+id+'"]');
+    el?.focus({preventScroll:true});el?.setSelectionRange(a,b);
+   }
+  }
+  const qState={waiting:'Programmée',sending:'En cours',published:'Publiée',pending:'Modération',rejected:'Refusée',changed:'Avis modifié',denied:'Accès à vérifier',quota:'Limite atteinte',uncertain:'À vérifier',expired:'Expirée',cancelled:'Annulée'};
+  const qErrors={unavailable:'La programmation n’est pas encore disponible. Tes textes sont conservés.',denied:'Vérifie les droits de ton profil.',changed:'Un avis a changé. Vérifie le fil avant de poursuivre.',stale:'Une référence a expiré. Actualise les avis.',duplicate:'Une réponse a déjà été programmée pour cet avis.',paused:'La file est en pause.',sensitive:'Confirme aussi la relecture des avis sensibles.',similar:'Deux réponses sont trop proches. Personnalise-les.',full:'File complète ou trop longue. Réduis le nombre de réponses ou le délai.',ai_limit:'Plafond IA atteint. Tu peux toujours écrire tes réponses.',busy_reply:'Une réponse existe déjà. Actualise le fil.'};
+  const rcButton=(a,t,kind='lite',v='',disabled=false,icon='')=>btn('rc-'+a,t,icon,kind,String(v),disabled);
+  const rcTime=s=>s?date(s):'';
+  function channelCard(k){
+   const g=k==='google',value=g?hub.g:hub.f,prior=g?null:fbSummary?.overview;
+   const rows=hub.rows.filter(r=>r.channel===k);
+   const count=value?rows.filter(r=>r.open&&!r.queued).length:prior?.open;
+   const last=value?rcTime(hub.when):rcTime(prior?.checked_at);
+   const scope=value?rows.length+(rows.length===1?' retour chargé':' retours chargés')+(g&&value.preview.total!=null?' sur '+value.preview.total:''):last?'Dernière lecture du '+last:'À actualiser';
+   const label=g?'Avis Google':'Facebook';
+   return `<section class="rc-source">
+    <div class="rc-line"><div class="rc-symbol">${brand(k,27)}<h2>${label}</h2></div>
+    ${g&&Number.isFinite(value?.preview.average)?'<span class="rc-rating">'+E(value.preview.average.toFixed(1).replace('.',','))+' / 5</span>':''}</div>
+    <div class="rc-figure"><strong>${Number.isInteger(count)?count:'—'}</strong> ${g?'sans réponse':'à traiter'}</div>
+    <div class="rc-line"><small>${E(hub[k+'Error']||scope)}</small>
+    ${btn(g?'g-open':'fb-sync',g?'Ouvrir Google':'Actualiser Facebook',g?'arrow-right':'refresh-cw','lite','',!!hub.pending)}</div></section>`;
+  }
+  function rowLabel(r){
+   const x=r.x;
+   const rating=x.rating?ico('star',15)+' '+Number(x.rating)+'/5':x.opinion==='negative'?'Ne recommande pas':x.opinion==='positive'?'Recommande':'Commentaire';
+   return `<div class="rc-by">${brand(r.channel,16)}<b>${channels[r.channel]}</b><span>${rating}</span><small>${rcTime(x.at)}</small></div>`;
+  }
+  const negative=r=>r.x.rating<=2&&!!r.x.rating||r.x.opinion==='negative'||r.x.brief?.tone==='déçu';
+  const positive=r=>r.x.rating>=4||r.x.opinion==='positive'||r.x.brief?.tone==='satisfait';
+  function visibleRows(){
+   return hub.rows.filter(r=>(hub.channel==='all'||r.channel===hub.channel)&&
+    ({open:r.open&&!r.queued,all:true,bad:negative(r),good:positive(r),draft:!!r.text&&!r.queued,check:r.check})[hub.mode]);
+  }
+  function hubFeed(){
+   const list=visibleRows(),n=picked().length;
+   const chooser=(name,options,v)=>`<select name="${name}" aria-label="${name==='rcChannel'?'Réseau':'Filtrer les avis'}">${Object.entries(options).map(([k,t])=>`<option value="${k}" ${v===k?'selected':''}>${t}</option>`).join('')}</select>`;
+   return `<div class="rc-sources">${channelCard('google')}${channelCard('facebook')}</div>
+    <section class="rc-sheet"><div class="rc-line rc-bar"><h2>Boîte commune</h2>
+    <div class="rc-fields">${chooser('rcChannel',{all:'Tous les réseaux',google:'Google',facebook:'Facebook'},hub.channel)}
+    ${chooser('rcMode',{open:'Sans réponse',bad:'Avis négatifs',good:'Avis positifs',draft:'Brouillons',check:'À vérifier',all:'Tous les retours'},hub.mode)}</div></div>
+    ${hub.when?`<div class="rc-line rc-selection"><small>${list.length} affichés · ${n} sélectionnés sur 10</small><div class="rc-fields">
+     ${rcButton('pick',n?'Désélectionner':'Sélectionner jusqu’à 10','bare','',!!hub.pending||!n&&!list.some(r=>r.can&&!r.queued))}
+     ${rcButton('batch','Préparer les réponses'+(n?' ('+n+')':''),'primary','',!n||!!hub.pending)}</div></div>`:''}
+    ${!list.length?`<div class="rc-zero">${ico('inbox',30)}<h3>${hub.pending?'Chargement des avis…':hub.when?'Aucun retour dans cette sélection':'Retrouve tes avis au même endroit'}</h3>
+     <p>${hub.when?'Les filtres portent sur les avis chargés.':'« Tout actualiser » réunit les derniers avis Google et les commentaires et recommandations Facebook.'}</p></div>`:
+     list.slice(0,hub.size).map(r=>`<div class="rc-entry ${negative(r)?'rc-low':''}">
+       ${r.can&&!r.queued?`<input type="checkbox" aria-label="Sélectionner le retour ${r.i+1}" name="rcPick" data-idx="${r.i}" ${r.pick?'checked':''}>`:'<span></span>'}
+       <div>${rowLabel(r)}<p class="rc-excerpt" dir="auto">${E(r.x.body||'Note sans commentaire')}</p>
+       <small>${r.queued?'Programmée':r.text?'Brouillon':r.check?'À vérifier':r.open?r.can?'Sans réponse':'Réponse à traiter séparément':'Déjà traité'}</small></div>
+       ${rcButton('open','Ouvrir','bare',r.i,!!hub.pending,'arrow-right')}</div>`).join('')}
+     ${list.length>hub.size?rcButton('more','Afficher la suite'):''}</section>
+     <small>${hub.when?'Lecture du '+rcTime(hub.when)+' · Les avis et brouillons restent dix minutes dans cet onglet. ':''}Pour les avis plus anciens, ouvre la plateforme concernée.</small>`;
+  }
+  function hubDraft(){
+   const rows=picked(),approved=rows.filter(r=>r.approved&&(!negative(r)||r.care));
+   const canSend=approved.length>0&&hub.queue?.ready&&!hub.queue?.paused&&!hub.uncertain&&!hub.pending;
+   return `<div class="rc-line"><h2>${rows.length} réponse${rows.length>1?'s':''} à préparer</h2>
+     ${rcButton('generate','Générer les textes manquants','primary','',!rows.some(r=>!r.text.trim())||!!hub.pending,'sparkles')}</div>
+    <small>Vérifie chaque texte. Modifier une réponse annule sa validation. Les avis sensibles demandent une seconde lecture.</small>
+    ${rows.map((r,j)=>`<section class="rc-sheet rc-review" id="rcdraft${r.i}">
+     <div class="rc-line">${rowLabel(r)}${rcButton('remove','Retirer','bare',r.i,!!hub.pending)}</div>
+     <p class="rc-copy" dir="auto">${E(r.x.body||'Note sans commentaire')}</p>
+     <label>Réponse ${j+1} · ${E(r.source||'Texte libre')}<textarea name="rcText" rows="5" data-idx="${r.i}" maxlength="1200" autocomplete="off" dir="auto" ${hub.pending?'readonly':''}>${E(r.text)}</textarea></label>
+     <div class="rc-fields">${Object.entries(rewrites).map(([k,t])=>rcButton('variant',t,'lite',r.i+'-'+k,!!hub.pending)).join('')}${r.prior?rcButton('undo','Rétablir mon texte','bare',r.i,!!hub.pending):''}</div>
+     ${r.warning?tip(r.warning,'orange'):''}
+     <label class="rc-check"><input type="checkbox" name="rcApprove" data-idx="${r.i}" ${r.approved?'checked':''} ${hub.pending?'disabled':''}>Je valide cette réponse pour ${channels[r.channel]}.</label>
+     ${negative(r)?`<label class="rc-check rc-attention"><input type="checkbox" name="rcCare" data-idx="${r.i}" ${r.care?'checked':''} ${hub.pending?'disabled':''}>J’ai relu cette critique et vérifié les faits.</label>`:''}
+    </section>`).join('')}
+    <section class="rc-sheet rc-review"><div class="rc-line"><h2 id="rc-count">${approved.length} sur ${rows.length} validées</h2>
+     <select name="rcDelay" aria-label="Intervalle de publication">${[5,10,15,30,60].map(n=>`<option value="${n}" ${hub.spacing===n?'selected':''}>Toutes les ${n} min</option>`).join('')}</select></div>
+    <small>Première réponse dans environ deux minutes si la file est vide. Envois successifs même après fermeture de Safari. Expiration après douze heures.</small>
+    ${!hub.queue?.ready?tip('Vérifie la programmation avant le premier envoi. Un contrôle à vide ne publie rien.')+rcButton('probe','Vérifier la programmation','lite','',!!hub.pending):hub.queue.paused?tip('La file est en pause.'):''}
+    ${rcButton('approve','Programmer les réponses validées','primary','',!canSend,'clock')}</section>`;
+  }
+  function outboxView(){
+   const q=hub.queue;if(!q)return `<div class="rc-zero">${hub.pending?'Vérification en cours…':'Lecture indisponible. Réessaie dans un instant.'}</div>`;
+   const waiting=q.rows.filter(r=>['waiting','sending'].includes(r.state)),done=q.rows.filter(r=>r.finished);
+   const sum=(states,k)=>q.stats.filter(r=>states.includes(r.state)&&(!k||k===r.channel)).reduce((n,r)=>n+r.n,0);
+   const line=r=>`<div class="rc-line rc-order"><div>${brand(r.channel,18)} <b>${channels[r.channel]} · ${qState[r.state]||'À vérifier'}</b>
+    <small>${r.spacing?'Lot · référence '+E(r.id.slice(0,6)):'Réponse directe'} · ${r.finished?rcTime(r.finished):q.paused?'Horaire suspendu':'Prévue vers '+rcTime(r.due)}</small></div>
+    ${r.state==='waiting'?rcButton('cancel','Annuler','lite',r.id,!!hub.pending):''}</div>`;
+   return `<section class="rc-sheet rc-review">
+   <div class="rc-line"><h2>${q.paused?'File en pause':'File de publication'} · ${waiting.length}</h2><div class="rc-fields">
+   ${rcButton('queue','Actualiser','bare','',!!hub.pending,'refresh-cw')}
+   ${q.paused?rcButton('resume','Reprendre','primary','',!!hub.pending):rcButton('pause','Mettre en pause','lite','',!!hub.pending||!waiting.length)}</div></div>
+   <small>Heure de Bruxelles · La pause concerne les deux réseaux et les envois qui n’ont pas encore commencé.</small>
+   ${q.paused?tip('Contrôle les derniers résultats avant la reprise. Un envoi incertain ne sera pas rejoué.','orange'):''}
+   ${waiting.map(line).join('')||'<p>Aucune réponse en attente.</p>'}
+   ${!q.ready?rcButton('probe','Tester la programmation à vide','lite','',!!hub.pending):''}</section>
+   <section class="rc-sheet rc-review"><h2>Publications · 30 derniers jours</h2>
+    <div class="rc-totals">${[['Google',sum(['published'],'google')],['Facebook',sum(['published'],'facebook')],['En modération',sum(['pending'])],['À vérifier',sum(['changed','rejected','denied','quota','uncertain'])]].map(([k,n])=>`<div><strong>${n}</strong>${k}</div>`).join('')}</div>
+    <small>Résultats au moment de l’envoi depuis cette mise à jour · 100 derniers événements, sans texte des clients.</small>
+    ${done.slice(0,100).map(line).join('')||'<p>Aucun envoi enregistré.</p>'}</section>`;
+  }
+  function hubView(){
+   if(hubHidden||document.hidden)return '<p class="rc-note">Vérification de tes accès…</p>';
+   return `<section class="rc-hub">
+    <div class="rc-line rc-top"><div><small>L’Union · Nivelles</small><h1>Relation client</h1></div>
+    <div class="rc-fields">${rcButton('settings','Consignes IA','lite','',!!hub.pending,'settings-2')}
+    ${hub.page==='feed'?rcButton('all','Tout actualiser','primary','',!!hub.pending,'refresh-cw'):rcButton('feed','Retour aux avis','lite','',!!hub.pending,'arrow-left')}</div></div>
+    <div class="rc-switch">${[['feed','Vue d’ensemble'],['batch','Brouillons'+(picked().length?' · '+picked().length:'')],['queue','Programmation et historique']].map(([k,t])=>rcButton(k,t,k===hub.page?'primary':'bare','',!!hub.pending||k!=='feed'&&!allow('publish')||k==='batch'&&!picked().length)).join('')}</div>
+    ${hub.notice?tip(hub.notice,'orange'):''}
+    ${hub.pending?`<div class="rc-line rc-running" role="status"><span>${E(hub.status||'Vérification en cours…')}</span>${hub.pending==='ai'?rcButton('stop','Arrêter après ce texte','lite'):''}</div>`:''}
+    ${hub.page==='feed'?hubFeed():hub.page==='batch'?hubDraft():outboxView()}
+   </section>`;
+  }
+
+  function hubInput(el,input){
+   const r=hub.rows[Number(el.dataset?.idx)];
+   if(el.name==='rcText'&&r&&!hub.pending){
+    if(input){
+     r.text=el.value;r.approved=false;r.care=false;r.warning='';r.source='Modifiée';
+     for(const c of el.closest('.rc-review').querySelectorAll('input[type=checkbox]'))c.checked=false;
+     const b=one('[data-act=rc-approve]');if(b)b.disabled=true;
+     const counter=one('#rc-count');
+     if(counter)counter.textContent=picked().filter(y=>y.approved&&(!negative(y)||y.care)).length+' sur '+picked().length+' validées';
+    }
+    return;
+   }
+   if(input||hub.pending)return;
+   if(el.name==='rcChannel'){hub.channel=el.value;hub.size=15}
+   else if(el.name==='rcMode'){hub.mode=el.value;hub.size=15}
+   else if(el.name==='rcDelay')hub.spacing=Number(el.value);
+   else if(!r)return;
+   else if(el.name==='rcPick'){
+    if(el.checked&&picked().length>=10){el.checked=false;return feedback('Sélectionne dix avis à la fois.',true)}
+    r.pick=el.checked;r.approved=false;r.care=false;
+   }else if(el.name==='rcCare')r.care=el.checked;
+   else if(el.name==='rcApprove'){
+    if(el.checked&&(!r.text.trim()||new TextEncoder().encode(r.text.trim()).length>4096)){
+     el.checked=false;return feedback('Écris un texte de moins de 4 096 octets.',true)
+    }
+    r.approved=el.checked;
+   }
+   freshHub();
+  }
+  async function queueCall(action,id){
+   if(['probe','schedule','resume'].includes(action))return serverJSON('/api/reply-plan',action==='schedule'?id:{action,confirmed:true});
+   const {data:result,error}=await supabaseClient.functions.invoke('stopflow-replies',{body:{action,id,confirmed:action!=='list'},signal});
+   if(error||!result)throw Error('check');
+   return result;
+  }
+  function duplicateText(r){
+   const words=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\d]+/gu,' ').trim().split(' ');
+   const pairs=x=>new Set(x.slice(1).map((w,i)=>x[i]+' '+w));
+   const a=words(r.text),l=pairs(a);
+   return picked().some(y=>{
+    if(y===r||!y.text.trim())return false;
+    const b=words(y.text),m=pairs(b);
+    return a.join(' ')===b.join(' ')||Math.min(a.length,b.length)>=6&&2*[...l].filter(k=>m.has(k)).length/(l.size+m.size)>=0.8;
+   });
+  }
+  async function hubTask(a,v){
+   if(!deskActive()||hubHidden||document.hidden||!allow('publish')&&!['all','feed','open','more','settings'].includes(a))return;
+   if(a==='stop'){hub.cancel=true;hub.status='Arrêt demandé. Le texte en cours sera conservé.';return freshHub()}
+   if(hub.pending)return;
+   const [id,intent]=v.split('-'),r=hub.rows[Number(id)];
+   const snap=hub;
+   if(hub.until&&Date.now()>=hub.until)return expireHub();
+   if(a==='settings'){if(!discard())return;section='instructions';return go('settings')}
+   if(a==='feed'){hub.page='feed';return freshHub(true)}
+   if(a==='more'){hub.size+=25;return freshHub()}
+   if(a==='pick'){
+    const clear=picked().length;
+    if(clear){for(const x of hub.rows)x.pick=false;markOff()}
+    else for(const x of visibleRows().filter(x=>x.can&&!x.queued).slice(0,10))x.pick=true;
+    return freshHub();
+   }
+   if(a==='open'&&r){
+    if(hub.rows.some(y=>y!==r&&y.text.trim()&&!y.queued)&&!confirm('Quitter la sélection et effacer les autres brouillons ?'))return;
+    const p=hub.g,f=hub.f,when=hub.when;
+    if(r.channel==='google'){google.adopt(p,r.key,when,r.text);deskMode='detail'}
+    else{
+     lastRead=when;deskMode='detail';
+     reading={type:'all',mode:fbBucket(r.x),page:f.page,id:f.id,preview:f.preview,replies:f.replies,selectedKey:r.key,detail:true};
+     if(r.text&&r.can)reading.edit={item:r.x,body:r.text,review:r.review,warning:'',ticket:''};
+    }
+    dropHub();draw();return;
+   }
+   if(a==='remove'&&r){
+    r.pick=false;r.approved=false;r.care=false;r.text='';r.prior='';
+    if(!picked().length)hub.page='feed';return freshHub();
+   }
+   if(a==='undo'&&r){r.text=r.prior;r.prior='';r.approved=false;r.care=false;r.source='Restauré';r.warning='';return freshHub()}
+   const seq=++hubJob,live=()=>valid()&&!document.hidden&&deskActive()&&snap===hub&&hubJob===seq&&!hubHidden;
+   const busyHub=(kind,s)=>{hub.pending=kind;hub.status=s;hub.notice='';freshHub()};
+   const ensure=x=>{if(x?.error)throw Error(x.error);return x};
+   const queue=async()=>{const q=ensure(await queueCall('list'));if(live()&&q.stage==='queue')hub.queue=q};
+   try{
+    if(a==='all'){
+     if(hasDraft()&&!confirm('Actualiser et effacer les brouillons de cette lecture ?'))return;
+     cancelSummary();busyHub('read','Lecture de Google et Facebook…');
+     const when=Date.now();
+     const [g,f]=await Promise.all([google.collect().catch(()=>null),facebook('preview').catch(()=>null)]);
+     if(!live())return;
+     if(!g?.preview&&!f?.preview){
+      hub.notice='Échec de l’actualisation. '+(hub.when?'La dernière lecture est conservée. ':'')+'Vérifie les connexions dans Intégrations.';return;
+     }
+     clearTimeout(hubTimer);
+     Object.assign(hub,emptyHub(),{when,g:g?.preview?g:null,f:f?.preview?f:null,until:when+600000,googleError:'',facebookError:''});
+     const add=(channel,x,key,review,open,check,can)=>hub.rows.push({channel,x,key,review,open,check,can:!!(allow('publish')&&can&&open&&x.ref&&x.canDraft!==false),text:'',pick:false});
+     if(hub.g)hub.g.preview.items.forEach((x,i)=>add('google',x,i,true,x.state==='none',!['none','published'].includes(x.state),hub.g.renewable&&!x.incomplete));
+     else hub.googleError='Google indisponible · vérifier la connexion';
+     if(hub.f){
+      lastRead=when;
+      rememberSummary({stage:'connected',overview:f.overview,page:f.page,replies:f.replies});
+      fbRows(f.preview).forEach(({item:x,key,review})=>add('facebook',x,key,review,fbBucket(x)==='open',fbBucket(x)==='uncertain',f.replies&&x.canReply));
+      if(f.preview.problems?.some(Boolean))hub.facebookError='Lecture partielle · ouvrir Facebook';
+     }else hub.facebookError=f?.error==='slow'?'Patiente quelques secondes':'Facebook indisponible · vérifier la connexion';
+     hub.rows.sort((a,b)=>(negative(b)&&b.open?1:0)-(negative(a)&&a.open?1:0)||fbStamp(b.x.at)-fbStamp(a.x.at));
+     hub.rows.forEach((x,i)=>x.i=i);
+     if(!hub.rows.some(x=>x.open))hub.mode='all';
+     hubTimer=setTimeout(expireHub,Math.max(1,hub.until-Date.now()));
+    }else if(a==='batch'||a==='queue'){
+     if(a==='batch'&&!picked().length)return;
+     hub.page=a;busyHub('list','Vérification de la file…');freshHub(true);await queue();
+    }else if(['probe','pause','resume','cancel'].includes(a)){
+     if(a!=='probe'&&!confirm(({pause:'Suspendre tous les prochains envois ?',resume:'Reprendre les envois déjà approuvés ?',cancel:'Annuler cet envoi programmé ?'})[a]))return;
+     busyHub('queue',a==='probe'?'Test à vide, aucune publication…':'Mise à jour de la file…');
+     const result=ensure(await queueCall(a,v));if(!live())return;
+     if(a==='probe'){
+      for(let i=0;i<8&&live();i++){
+       await new Promise(resolve=>setTimeout(resolve,1500));if(!live())return;
+       await queue();if(hub.queue?.ready)break;
+      }
+      if(live())hub.notice=hub.queue?.ready?'Programmation vérifiée. Aucune réponse envoyée.':'Contrôle en cours. Actualise la file dans un instant.';
+     }else hub.queue=result;
+    }else if(a==='generate'||a==='variant'){
+     const list=a==='variant'&&r?[r]:picked().filter(x=>!x.text.trim());
+     if(!list.length||!confirm('Créer '+list.length+' proposition(s) à partir des thèmes et des consignes avec OpenAI ? Réservation maximale de '+(list.length/100).toFixed(2).replace('.',',')+' $ US. Rien ne sera publié.'))return;
+     hub.cancel=false;
+     for(const [j,x] of list.entries()){
+      if(!live()||hub.cancel)break;
+      busyHub('ai','Rédaction de la réponse '+(j+1)+' sur '+list.length+'…');
+      const arg={ref:x.x.ref,style:'direction',variant:((x.variant||0)+j)%3,requestId:crypto.randomUUID(),consent:true,
+       writing:writingOptions(x.x,intent||'normal',picked().indexOf(x)),...(x.channel==='google'?{channel:'google',attempt:hub.g.attempt}:{})};
+      const ans=await serverJSON('/api/facebook-draft',arg);if(!live())return;
+      if(!ans?.draft){x.warning=qErrors[ans?.error]||'Aucune proposition retenue. Ton texte est conservé.';if(ans?.error==='ai_limit')break;continue}
+      x.prior=x.text;x.text=ans.draft;x.source=ans.source==='maison'?'Proposition maison':'Proposition IA';
+      x.variant=(x.variant||0)+1;x.approved=false;x.care=false;
+      x.warning=duplicateText(x)?'Formulation proche d’une autre réponse. Personnalise ce texte.':'';
+     }
+    }else if(a==='approve'){
+     const rows=picked().filter(r=>r.approved&&(!negative(r)||r.care));
+     if(!rows.length||hub.uncertain||!hub.queue?.ready||hub.queue.paused)return;
+     if(rows.some(duplicateText))throw Error('similar');
+     if(!confirm('Programmer ces '+rows.length+' réponses publiques relues, à '+hub.spacing+' min d’intervalle, même si tu fermes Safari ? Les autres brouillons ne seront pas envoyés.'))return;
+     busyHub('send','Vérification des avis et des autorisations…');
+     const response=ensure(await queueCall('schedule',{action:'schedule',confirmed:true,spacing:hub.spacing,items:rows.map(x=>({
+       channel:x.channel,text:x.text.trim(),ref:x.x.ref,approved:true,care:!!x.care,...(x.channel==='google'?{attempt:hub.g.attempt}:{})
+     }))}));
+     if(!live())return;
+     if(response.stage!=='queued'||response.ids?.length!==rows.length)throw Error('check');
+     rows.forEach((x,j)=>{x.queued=response.ids[j];x.pick=false;x.text='';x.prior=''});
+     hub.page='queue';hub.notice=rows.length+' réponse(s) programmée(s). Vérifie les résultats dans l’historique.';
+     await queue();
+    }
+   }catch(e){
+    if(!live())return;
+    if(hub.pending==='send'&&!qErrors[e.message])hub.uncertain=true;
+    hub.notice=qErrors[e.message]||(hub.uncertain?'Résultat à vérifier dans la file. Aucun renvoi automatique.':'Action indisponible. Tes textes sont conservés.');
+   }finally{if(live()){hub.pending='';freshHub()}}
+  }
+
+  signal.addEventListener('abort',dropHub,{once:true});
   function reception(){
+   if(deskActive())return hubView();
    if(google?.active())return google.inbox(fbReadable(fbSummary));
    const p=reading?.preview,s=fbSummary?.overview,linked=fbSummary?.stage==='connected'||!!p;
    const waiting=!!reading?.pending,rows=p?fbRows(p):[];
@@ -705,6 +1100,13 @@ SOFTWARE.
    const request=loadFbSummary();
    draw();
    if(!request)return;
+   if(deskActive()){
+    const initial=hub;
+    void request.then(()=>{
+     if(valid()&&initial===hub&&deskActive()&&!hub.when&&!hub.pending&&hub.page==='feed')freshHub();
+    }).catch(()=>{if(valid()&&initial===hub)stop()});
+    return;
+   }
    const job=summaryJob,target=one('.rc-reception');
    // Ne pas reconstruire la navigation ou le bouton sous le doigt pendant un clic.
    void request.then(()=>{
@@ -722,6 +1124,7 @@ SOFTWARE.
    }).catch(()=>{if(valid()&&!job.cancelled)stop()});
   }
   async function syncFbSummary(){
+   dropHub();deskMode='detail';
    google?.leave();
    if(!fbAllowed()||document.hidden||!(screen==='desk'||(screen==='settings'&&section==='connections')))return;
    if(screen!=='desk'){
@@ -792,7 +1195,7 @@ SOFTWARE.
     btn('fb-item-copy','Copier la réponse','copy','lite')+fbPublicPage(id,d.review);
    return `<div class="write fb-editor">
     <div class="topwrite"><label for="fbText">Ta réponse</label>${ai}</div>
-    ${warning}${field}${revision}${fbAssistant(d)}
+    ${warning}${field}${revision}${fbAssistant(d)}${d.item.ref&&d.item.canDraft!==false?rewriteTools('fb-item-polish'):''}
     ${can?'':tip(help)+(allowGrant?btn('fb-enable','Gérer les droits Facebook','settings-2','lite'):'')}
     ${row(actions+btn('fb-item-back','Fermer','','bare text'),'buttons')}
     <small>${can?'Réponse publique au nom de '+E(as)+'. ':''}Brouillon temporaire. Copie-le avant de quitter la réception ou de recharger la page.${can?btn('fb-item-copy','Copier','copy','bare'):''}</small>
@@ -815,7 +1218,7 @@ SOFTWARE.
    const {body,generated,house,alternatives,draftStyle,original,corrected}=d;
    d.history=[...(d.history||[]),{body,generated,house,alternatives,draftStyle,original,corrected,style:draftStyle||d.style}].slice(-4);
   }
-  async function fbDraft(d,live,proofread=false){
+  async function fbDraft(d,live,proofread=false,intent='normal'){
    if(d.ticket||d.proposal||!d.item.ref||d.item.canDraft===false||!live())return;
    const style=one('[name="fbStyle"]')?.value||'direction';
    const text=d.body.trim();
@@ -839,7 +1242,7 @@ SOFTWARE.
    try{
     const r=await fetch('/api/facebook-draft',{method:'POST',redirect:'error',cache:'no-store',signal:ctrl.signal,
      headers:{'content-type':'application/json',authorization:'Bearer '+session.access_token},
-     body:JSON.stringify({ref:d.item.ref,...(proofread?{operation:'proofread',text}:{style,variant}),requestId:crypto.randomUUID(),consent:true})});
+     body:JSON.stringify({ref:d.item.ref,...(proofread?{operation:'proofread',text}:{style,variant,writing:writingOptions(d.item,intent)}),requestId:crypto.randomUUID(),consent:true})});
     if(r.status===401||r.status===403)answer={error:'denied'};
     else if(r.ok)answer=await r.json();
     else if(proofread&&r.status===400)answer={error:'correction_unsafe'};
@@ -930,6 +1333,7 @@ SOFTWARE.
     }else if(act!=='keep')return;
     delete d.proposal;return fbRedraw();
    }
+   if(act==='polish'&&Object.hasOwn(rewrites,v))return fbDraft(d,validView,false,v);
    if(act==='ai'||act==='proof')return fbDraft(d,validView,act==='proof');
    if(act==='local'&&!d.ticket&&d.house&&d.alternatives?.length){
     if(d.body!==d.original&&!confirm('Remplacer tes modifications par une variante maison du même style ? Tu pourras rétablir ton texte.'))return;
@@ -1147,7 +1551,7 @@ SOFTWARE.
    }
    if(section==='cost')return nav+`<div class="pair">${box(title('Budget IA mensuel',google?'Réponses Google et Facebook · mois en cours à Bruxelles':'Réponses Facebook · mois en cours à Bruxelles')+'<h1>'+(data.reserved==null?'—':(data.reserved/100).toFixed(2).replace('.',',')+' $')+' / '+(data.cap_cents/100).toFixed(2).replace('.',',')+' $</h1><progress value="'+(data.reserved||0)+'" max="'+Math.max(1,data.cap_cents)+'"></progress>'+tip('Chaque génération ou correction demandée réserve 0,01 $ US, même si la réponse du service se perd. Ce compteur est une estimation prudente. Zéro désactive la génération.'))}
     ${box(form('config',title('Seuils de dépenses')+input('cap','Plafond mensuel en $ US',data.cap_cents/100,'number','min="0" max="5" step="0.01" required')+input('warn','Alerte à partir de (%)',data.warn,'number','min="1" max="100" required')+tip('Aucun achat ni activation à l’enregistrement. Le plafond mensuel ne peut pas dépasser 5 $.')+save()))}</div>`;
-   if(section==='instructions')return nav+box(form('config',title('Le ton de L’Union','Document de consignes · version '+data.rev)+area('instructions','Style, limites et signature',data.instructions,11,4000,'required')+tip('Le style Direction écrit en « je » et signe au nom de la direction. Les autres styles parlent pour l’équipe. Le vouvoiement est proposé par défaut. Les indications « tutoyer » ou « sans signature » modifient ces choix. Les autres consignes restent internes.')+save('Enregistrer les consignes')));
+   if(section==='instructions')return nav+voiceSettings();
    if(section==='journal')return nav+box(title('Journal des interventions','300 dernières actions · Heure de Bruxelles')+data.map(l=>row(title(labels[l.action]||l.action,[l.seq?'RC-'+String(l.seq).padStart(3,'0'):'',l.affected,l.rev?'v'+l.rev:''].filter(Boolean).join(' · '))+`<span>${E(l.author)}</span><small>${date(l.at)}</small>`,'block')).join(''));
    const fixed=choice.role==='admin',enabled=choice.rights.includes('access'),rcap=choice.cap.filter(k=>k!=='access'),all=rcap.every(k=>choice.rights.includes(k));
    const editor=select('person','Collaborateur',Object.fromEntries(data.map(x=>[x.id,x.name+' · '+({admin:'Administrateur',responsable:'Responsable',employe:'Employé'})[x.role]])),choice.id)+
@@ -1246,7 +1650,7 @@ SOFTWARE.
    const integrations=screen==='settings'&&section==='connections';
    const preferences=screen==='settings'&&!integrations;
    const current=folders?'messages':preferences?'':screen;
-   const count=google?.active()?google.count('open'):fbAllowed()&&(reading?.preview&&!reading.preview.history?fbTotals(fbRows(reading.preview)).open:fbSummary?.overview?.open);
+   const count=deskActive()?(hub.when?hub.rows.filter(r=>r.open&&!r.queued).length:0):google?.active()?google.count('open'):fbAllowed()&&(reading?.preview&&!reading.preview.history?fbTotals(fbRows(reading.preview)).open:fbSummary?.overview?.open);
    const iconsNav={desk:fbAllowed()?'inbox':'layout-dashboard',messages:'clipboard-list',stats:'chart',settings:'integrate'};
    const short={desk:fbAllowed()?'Réception':'Vue',messages:'Suivi',stats:'Stats',settings:'Intégrations'};
    const nav=Object.keys(iconsNav).filter(k=>opts[k]&&(k!=='settings'||allow('connections'))).map(k=>
@@ -1282,6 +1686,7 @@ SOFTWARE.
    if(section==='team')choice=data.find(p=>p.id===choice?.id)||data.find(p=>p.role!=='admin')||data[0];
   }
   async function go(k,f={}){
+   dropHub();deskMode='home';
    if(google?.active()){google.leave();draw()}
    if(reading){forgetFacebook();draw()}
    if(!Object.hasOwn(pages(),k))k='desk';
@@ -1352,11 +1757,15 @@ SOFTWARE.
    }
    cancelSummary();forgetFacebook();
    screen='desk';selected=null;data=null;filters={};
-   await google.enter(key==='read');
+   dropHub();deskMode='detail';await google.enter(key==='read');
    draw();
   }
   async function action(act,v){
-   if(act==='page'&&v==='desk'&&(fbWorkspace()||google?.active()))return;
+   if(act==='rc-sample')return exampleVoice();
+   if(act==='rc-generate'||act==='rc-variant'){void hubTask(act.slice(3),v||'');return}
+   if(act.startsWith('rc-'))return hubTask(act.slice(3),v||'');
+   if(act==='page'&&v==='desk'&&(deskActive()&&hub.page==='feed'||!google&&fbWorkspace()))return;
+   if(act==='page'&&v==='desk'&&deskActive())return hubTask('feed','');
    if(act==='fb-select'&&reading?.detail&&reading?.selectedKey===v)return;
    if(act==='fb-mode'&&(reading?.mode||'open')===v)return;
    if(act.startsWith('g-reply-')){
@@ -1459,6 +1868,13 @@ SOFTWARE.
   let matches=[];
   async function submit(f){
    const k=f.dataset.form,p=Object.fromEntries(new FormData(f).entries());
+   if(k==='writer'){
+    const voice=voiceInput(f);if(!voice||!admin())return;
+    const instructions='LUNION/2\n'+JSON.stringify({...voice,internal:p.internal});
+    if(instructions.length>4000)return feedback('Raccourcis les consignes ou les notes internes. La limite est de 4 000 caractères au total.',true);
+    await rpc('config',{...data,instructions});
+    message='Consignes enregistrées pour Google et Facebook.';return go('settings');
+   }
    if(k==='filters')return go(screen,p);
    if(k==='grant'||k==='config'){
     if(k==='grant'){
@@ -1497,6 +1913,7 @@ SOFTWARE.
    if(counter)counter.textContent=n?'('+n+')':'';
   }
   root.addEventListener('input',e=>{
+   if(e.target.name==='rcText')return hubInput(e.target,true);
    if(e.target.name==='gBody'&&e.target.closest('.g-editor'))return google?.input(e.target);
    if(e.target.name==='query'&&e.target.closest('.g-filters'))return googleFilter(e.target);
    if(e.target.name==='fbText'&&reading?.edit&&!reading.edit.ticket&&!reading.edit.proposal){
@@ -1507,6 +1924,7 @@ SOFTWARE.
   });
   root.addEventListener('change',e=>{
    const el=e.target,f=el.form;
+   if(el.name?.startsWith('rc'))return hubInput(el,false);
    if(el.closest('.g-editor'))return google?.input(el);
    if(el.closest('.g-filters')){if(el.name!=='query')googleFilter(el);return}
    if(el.name==='fbStyle'&&reading?.edit){reading.edit.style=el.value;return}
@@ -1518,7 +1936,7 @@ SOFTWARE.
     else el.value=reading.type||'all';
     return;
    }
-   if(el.name==='person'){
+   if(el.name==='person'&&section==='team'){
     if(!discard()){el.value=choice.id;return}
     choice=data.find(x=>x.id===el.value);draw();return;
    }
@@ -1544,7 +1962,7 @@ SOFTWARE.
    profile=await rpc('access');
    if(fbAllowed()&&typeof window.stopflowGoogle==='function'){
     google=window.stopflowGoogle({E,brand,btn,badge,tip,empty,date,time,signal,valid,draw,ico,menu,fbDate,connectedCard,
-     publish:allow('publish'),find:one,
+     publish:allow('publish'),find:one,writeHints:writingOptions,refreshTools:rewriteTools,
      async assist(task,abort){
       const {data}=await supabaseClient.auth.getSession(),session=data?.session;
       if(!valid()||session?.user?.id!==user||!session?.access_token)throw Error('SESSION');

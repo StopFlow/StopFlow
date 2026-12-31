@@ -40,6 +40,7 @@ type Ref = {
   reviewed?: number;
   history?: number;
   check?: Check;
+  important?: boolean;
 };
 const owner = ({ who, link }: Context) =>
   [who.actor, who.session, link.link_id, link.page_id].join(":");
@@ -136,6 +137,7 @@ export async function prepareWindow(
       : "unverified";
     const value: Ref = {
       check,
+      important: (!!row.rating && row.rating <= 2) || row.opinion === "negative" || (usable && brief(row).tone === "déçu"),
       history: feed.history,
       kind,
       brief: usable ? brief(row) : undefined,
@@ -416,5 +418,11 @@ export async function replyAction(
   const state = await postReply(fetcher, secret, token, live, message);
   await sql`update private.rc_fb_replies set state=${state},changed_at=clock_timestamp()
     where target=${target} and state='sending' and actor=${who.actor}`;
+  if(!d.scheduled){
+    try {
+      await sql`insert into private.rc_outbox(actor,channel,state,finished)
+        values(${who.actor}::uuid,'facebook',${state==="published"?"published":state==="refused"?"rejected":"uncertain"},clock_timestamp())`;
+    } catch { /* Logging must never cause another attempt. */ }
+  }
   return { state };
 }

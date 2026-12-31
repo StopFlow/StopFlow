@@ -1,6 +1,6 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 30 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 31 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
@@ -19,6 +19,12 @@
 **En cas de panne**, identifier l’écran, l’appareil, le mode d’ouverture (navigateur ou icône installée) et la dernière action. Comparer `pilot_commit` dans [pilot-release.json](https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app/pilot-release.json) au déploiement Vercel et à GitHub. Examiner les changements survenus depuis la dernière version fonctionnelle. La branche de sauvegarde conserve le code seul. Les données Supabase, les originaux privés et les réglages Vercel ont leur propre cycle de vie. Vérifier la compatibilité avec la base avant tout retour de version.
 
 ## Parcours à préserver
+
+### Relation client · Réception commune et programmation · 31 décembre 2026
+
+Pilote rc24. La direction peut charger Google et Facebook dans une seule vue. Les onglets masqués conservent les textes temporaires en mémoire dans la limite de la lecture de dix minutes. Le retour vérifie les accès et réinitialise les confirmations. Les consignes de rédaction restent à personnaliser et enregistrer. Le budget existant est inchangé.
+
+Voir le [guide des réponses](docs/pilot/reponses.md). Les réponses programmées sont relues et approuvées individuellement avant la confirmation du lot. Contrôle à vide requis quand le service ne s’est pas manifesté depuis sept heures. Le consommateur Vercel Queues réveille le serveur. Fonctions du pilote Google v5, Facebook v13, replies et replies-clock v2. La production, les autorisations OAuth et les dossiers existants restent inchangés. Les anciennes indications sur l’effacement au changement d’onglet ou l’absence de lot sont remplacées par ce guide.
 
 ### Relation client · Répondre aux avis Google · 30 décembre 2026
 

@@ -10,6 +10,7 @@
     "pdf-lib": "1.17.1",
     "sharp": "0.35.5",
     "tesseract.js": "6.0.1",
-    "@tesseract.js-data/fra": "1.0.0"
+    "@tesseract.js-data/fra": "1.0.0",
+    "@vercel/queue": "0.12.0"
   }
 }

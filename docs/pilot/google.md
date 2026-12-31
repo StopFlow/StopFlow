@@ -1,6 +1,10 @@
 # Avis Google dans StopFlow
 
-**30 décembre 2026 · Pilote uniquement.** Chaque membre de la direction autorise lui-même la connexion sur son profil StopFlow. Il la retrouve à sa prochaine session. L’ouverture du module ne lit aucun avis. Utiliser uniquement un profil personnel de direction.
+**31 décembre 2026 · Pilote uniquement.** Chaque membre de la direction autorise lui-même la connexion sur son profil StopFlow. Il la retrouve à sa prochaine session. L’ouverture du module ne lit aucun avis. Utiliser uniquement un profil personnel de direction.
+
+## Accueil partagé
+
+Dans **Réception**, choisir **Tout actualiser** pour consulter les deux réseaux. **Ouvrir Google** donne accès aux filtres et à l’historique complet. [Consignes, validations, programmation et reprise dans Safari](reponses.md).
 
 ## Durée de la connexion
 
@@ -27,7 +31,7 @@ Lancer les tests Node `tests/google-{trial,interface,relation,connection,replies
 
 Relire le nom et l’adresse puis choisir **Confirmer cette fiche**. Les deux cartes connectées présentent la dernière actualisation, les autorisations et un accès à Réception. Le menu **…** de Google rappelle l’adresse complète et donne accès à la vérification de la connexion.
 
-1. Dans **Réception**, choisir **Actualiser Google**. Cette action ouvre une nouvelle lecture des 50 avis les plus récemment mis à jour au maximum. La moyenne et le total de la fiche proviennent de Google quand ils sont disponibles.
+1. Dans **Réception**, choisir **Ouvrir Google → Actualiser Google**. Cette action ouvre une nouvelle lecture des 50 avis les plus récemment mis à jour au maximum. La moyenne et le total de la fiche proviennent de Google quand ils sont disponibles.
 2. Choisir **Charger tout l’historique** pour parcourir les pages suivantes jusqu’à la dernière. Le compteur indique la progression. **Suspendre** arrête le chargement. Un nouveau clic reprend à la dernière page obtenue. En cas de quota, patienter avant de reprendre. Si les pages se chevauchent ou si le total change, l’interface le signale et ne confirme pas un historique complet.
 3. Choisir **Sans réponse** puis **Avec commentaire** pour isoler les textes sans réponse. **Note seule** conserve les évaluations sans texte. Les autres filtres portent sur les étoiles et les mots des avis ou des réponses, avec ou sans accents. Sur téléphone, ouvrir **Filtrer et trier**. Les compteurs des onglets tiennent compte de la sélection parmi les avis chargés. **Effacer** rétablit les critères par défaut.
 4. Parcourir les résultats par groupes de 25. Le tri initial suit la date de publication décroissante. Les autres tris portent sur les avis les plus anciens, la note ou la dernière modification. Le détail affiche les dates en heure de Bruxelles, le texte disponible et la réponse de L’Union avec son état.
@@ -54,7 +58,7 @@ La demande `link` utilise PKCE, l’accès hors connexion et un consentement exp
 
 La fonction `stopflow-google` exige une association renouvelable personnelle, une session de direction active et les droits `connections`, `reviews` et `publish`. Une référence chiffrée lie l’avis à sa version, à la session et à la connexion pendant dix minutes maximum. L’action `prepare_reply` relit l’avis et délivre une confirmation liée au texte exact pendant deux minutes au plus. Seule `publish_reply` avec confirmation explicite peut appeler `PUT /reply` après une nouvelle lecture. Une modification détectée interrompt le remplacement. Une autre modification chez Google entre la dernière vérification et l’écriture reste possible. Une relecture confirme le résultat.
 
-La migration `20261230230930_stopflow_google_reply_guard.sql` ajoute une empreinte unique de la version et une échéance dans le schéma privé. Le verrou est partagé entre responsables pendant onze minutes. Les empreintes expirées sont purgées lors de la prochaine tentative. Aucun texte ni identifiant Google en clair dans cette table. Les réponses automatiques, les envois en série et la suppression sont absents du pilote.
+La migration `20261230230930_stopflow_google_reply_guard.sql` ajoute une empreinte unique de la version et une échéance dans le schéma privé. Le verrou est partagé entre responsables pendant onze minutes. Les empreintes expirées sont purgées lors de la prochaine tentative. Aucun texte ni identifiant Google en clair dans cette table. Les réponses programmées passent par une autorisation distincte, attachée à la révision relue et au texte validé. La suppression reste indisponible.
 
 ### Aide à la rédaction
 

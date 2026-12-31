@@ -42,7 +42,7 @@
      [...q.keys()].some(k=>q.getAll(k).length!==1))throw Error('URL');
   return u.href;
  }
- window.stopflowGoogle=({E,brand,btn,badge,tip,empty,date,time,signal,valid,current,draw,invoke,ico=()=>"",menu,connectedCard,fbDate,progress,publish=false,assist,find=()=>null})=>{
+ window.stopflowGoogle=({E,brand,btn,badge,tip,empty,date,time,signal,valid,current,draw,invoke,ico=()=>"",menu,connectedCard,fbDate,progress,publish=false,assist,find=()=>null,writeHints=()=>({}),refreshTools=()=>''})=>{
   let link={stage:'idle'},url='',issue='',preview=null,view=false,mode='all',index=0,detail=false,timer,epoch=0,loading=false;
   let filters=defaults(),filtersOpen=false,pageNo=0,lastRead=null,following=false,pending=null;
   const connected=()=>link.stage==='connected'&&((link.renewable&&link.until===null)||link.until>Date.now());
@@ -106,10 +106,10 @@
      <select name="gStyle" aria-label="Ton de la réponse">${Object.entries(styles).map(([k,t])=>`<option value="${k}" ${k===d.style?'selected':''}>${t}</option>`).join('')}</select>
      ${button('generate','Générer avec l’IA','sparkles')}${button('correct','Corriger avec l’IA','check','lite',!d.body.trim()||d.body.trim().length>1200)}
     </div>`}
-    ${proposal}${warning}${progress}
+    ${proposal}${!d.progress&&!d.locked?refreshTools('g-reply-polish'):''}${warning}${progress}
     ${!d.progress&&!proposal?`<div class="g-tools">${button('cancel',d.locked?'Fermer le brouillon':'Annuler','','bare')}
       ${d.locked?'':button('prepare','Vérifier ma réponse','arrow-right','primary',blocked(d))}</div>`:''}
-    <small>Un dernier écran te permet de confirmer. Le brouillon s’efface si tu quittes la vue, masques l’onglet ou si les avis expirent.</small>
+    <small>Un dernier écran te permet de confirmer. Tu peux changer d’onglet. Ton brouillon reste disponible jusqu’à la fin de cette lecture de dix minutes, sauf fermeture ou rechargement.</small>
    </section>`;
   }
   function input(el){
@@ -157,7 +157,9 @@
    }
    if(d.locked)return;
    if(action==='back'){d.ticket='';d.approved=false;redraw('#gBody');return}
-   if(d.proposal){
+   const polish=action==='polish'&&['warm','short','personal','again'].includes(v);
+   if(polish)action='generate';
+   if(d.proposal&&!polish){
     if(!['accept','reject'].includes(action))return;
     if(action==='accept')d.body=d.proposal;
     d.proposal='';redraw('#gBody');return;
@@ -190,7 +192,7 @@
     if(!live())return;
     if(ai){
      const result=await assist({channel:'google',ref:d.item.ref,attempt,requestId:crypto.randomUUID(),consent:true,
-      ...(proof?{operation:'proofread',text}:{style:d.style,variant:d.variant})},ctrl.signal);
+      ...(proof?{operation:'proofread',text}:{style:d.style,variant:d.variant,writing:writeHints(d.item,polish?v:'normal')})},ctrl.signal);
      await current();if(!live())return;
      if(ctrl.signal.aborted||typeof result?.draft!=='string'||!result.draft.trim()||result.draft.length>1200){
       d.warning=warnings[result?.error]||messages[result?.error]||warnings.ai_unavailable;return;
@@ -242,7 +244,67 @@
     if(view&&valid()&&epoch===version&&!document.hidden)redraw(focus);
    }
   }
+  let saved=null,expiry=0;
+  function arm(start=Date.now()){
+   clearTimeout(timer);
+   expiry=Math.min(start+600000,link.until??Infinity);
+   timer=setTimeout(hide,Math.max(1,expiry-Date.now()));
+  }
+  function suspend(){
+   if(saved)return;
+   if(!view||loading||!preview||editor?.ticket&&flight||Date.now()>=expiry)return hide();
+   const field=find('#gBody');
+   const snap={preview,mode,index,detail,filters,filtersOpen,pageNo,notice,issue,expiry,attempt:link.attempt,
+    editor:editor?{...editor,ticket:'',progress:'',approved:false,expires:0}:null,
+    position:find('#workspace')?.scrollTop||0,list:find('.fb-list')?.scrollTop||0,
+    cursor:field?[field.selectionStart,field.selectionEnd,field.scrollTop]:null};
+   if(snap.editor&&(editor.ticket||flight))snap.editor.warning='Brouillon conservé. Vérifie ton texte avant de publier.';
+   clear();saved=snap;issue='';
+   timer=setTimeout(()=>{if(saved===snap){clear();issue='cleared';if(valid()&&!document.hidden)draw()}},Math.max(1,snap.expiry-Date.now()));
+   draw();
+  }
+  async function same(attempt){
+   const data=await request('status');
+   if(data.error||data.stage!=='connected'||data.attempt!==attempt)return false;
+   update(data);return connected();
+  }
+  async function resume(){
+   const snap=saved;
+   if(!snap||!view||document.hidden)return;
+   const good=Date.now()<snap.expiry&&await same(snap.attempt);
+   if(saved!==snap||!view||document.hidden||!valid())return;
+   if(!good||Date.now()>=snap.expiry){clear();issue='cleared';draw();return}
+   saved=null;
+   ({preview,mode,index,detail,filters,filtersOpen,pageNo,notice,issue,editor}=snap);
+   arm(snap.expiry-600000);draw();
+   const w=find('#workspace'),list=find('.fb-list'),field=find('#gBody');
+   if(w)w.scrollTop=snap.position;if(list)list.scrollTop=snap.list;
+   if(field&&snap.cursor){
+    const [a,b,top]=snap.cursor;
+    field.setSelectionRange(a,b);field.scrollTop=top;
+    if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{
+     if(!document.hidden&&valid()&&field.isConnected)field.focus({preventScroll:true});
+    });
+   }
+  }
+  async function collect(){
+   if(!connected())await status();
+   if(!connected()||document.hidden||view)return null;
+   const attempt=link.attempt,version=epoch;
+   const data=await request('history',null,true);
+   if(version!==epoch||view||document.hidden||data.error||data.stage!=='connected'||data.attempt!==attempt||
+       !Array.isArray(data.preview?.items)||data.preview.items.length>50)return null;
+   update(data);lastRead=data.preview.readAt;return data;
+  }
+  function adopt(data,n,when,text){
+   clear();view=true;update(data);
+   if(!remember(data.preview)||!preview.items[n]||Date.now()>=when+600000){clear();issue='cleared';return}
+   const item=preview.items[n];
+   index=n;mode=group(item);detail=true;arm(when);
+   if(text&&canWrite(item))editor={item,base:item.answer||'',body:text,style:'direction',variant:0};
+  }
   function clear(){
+   saved=null;expiry=0;
    closeDraft();displayIndex=-1;flight?.abort();flight=null;
    clearTimeout(timer);preview=null;mode='all';index=-1;detail=false;epoch++;
    filters=defaults();filtersOpen=false;pageNo=0;following=false;loading=false;pending?.abort();pending=null;
@@ -255,11 +317,11 @@
    clear();loading=false;issue=sending?'interrupted':'cleared';draw();
   }
   const alert=()=>issue?tip(messages[issue]||messages.offline,issue==='cleared'?'':'orange'):'';
-  async function request(action,choice){
+  async function request(action,choice,combined=false){
    if(location.origin!==origin)return {error:'origin'};
    const version=epoch;
    await current();
-   if(action==='history'&&(version!==epoch||document.hidden||!view))return {error:'cleared'};
+   if(action==='history'&&(version!==epoch||document.hidden||!view&&!combined))return {error:'cleared'};
    if(!valid())throw Error('SESSION');
    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),action==='finish'||action==='history'?36000:18000);
    if(action==='history')pending=ctrl;
@@ -359,7 +421,7 @@
    update(data);
    if(issue)return;
    if(!remember(data.preview)){preview=null;issue='incomplete';return}
-   timer=setTimeout(hide,link.until===null?600000:Math.min(600000,Math.max(1,link.until-Date.now())));
+   arm();
   }
   function pause(){
    if(!following)return;
@@ -548,6 +610,6 @@
     <section class="surface mailbox">${content}</section>
     <p class="rc-note">${following?'Les compteurs seront mis à jour à la fin du chargement. ':data?.cursor?'Les filtres portent sur les avis chargés. ':''}Avis visibles pendant 10 minutes maximum, sans archivage.</p></div>`;
   }
-  return {input,edit,changed,status,panel,shortcut,manage,enter,more,pause,leave,hide,active:()=>view,inbox,results,select,count,filterCount};
+  return {suspend,resume,same,collect,adopt,input,edit,changed,status,panel,shortcut,manage,enter,more,pause,leave,hide,active:()=>view,inbox,results,select,count,filterCount};
  };
 })();

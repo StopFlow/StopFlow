@@ -94,7 +94,8 @@ export async function reply(d,db,row,task,value,open,seal) {
   if (Date.now()>=until) fail("stale");
   if (!send) {
     const expires = Math.min(until, Date.now()+120000);
-    return { result:"prepared", expires, ticket:await seal(d.secret,row,"google-publication",
+    if(task.forQueue && before.state!=="none")fail("stale");
+    return { result:"prepared", ...(task.forQueue?{important:before.rating<=2}:{}), expires, ticket:await seal(d.secret,row,"google-publication",
       {id,rev,until:expires,body:await hash(task.text)}) };
   }
   // Serialize across manager profiles. Never retry anything past this boundary.
@@ -104,9 +105,12 @@ export async function reply(d,db,row,task,value,open,seal) {
     const after = await read();
     if (after.answer !== task.text || after.incomplete ||
         (state && state !== "APPROVED" && after.state === "published")) fail("uncertain");
-    return await output(after.state==="published" ? "published" :
+    const outcome=await output(after.state==="published" ? "published" :
       after.state==="pending" ? "pending" : after.state==="rejected" ? "rejected" : "unknown",after);
+    if(!task.scheduled&&db.history)await db.history(row.actor,outcome.result).catch(()=>{});
+    return outcome;
   } catch (e) {
+    if(!task.scheduled&&db.history)await db.history(row.actor,"uncertain").catch(()=>{});
     if (e instanceof GoogleIssue && ["reply_denied","reply_quota","reply_refused"].includes(e.message)) throw e;
     fail("uncertain");
   }

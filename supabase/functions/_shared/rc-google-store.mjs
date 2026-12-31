@@ -35,6 +35,10 @@ export function store(sql) {
     },
     // The slot belongs to a revision across all direction accounts and devices.
     // Commit before talking to Google. A dropped response must never undo a claim.
+    async history(actor,state) {
+      await sql`insert into private.rc_outbox(actor,channel,state,finished)
+        values(${actor}::uuid,'google',${['published','pending','rejected'].includes(state)?state:'uncertain'},clock_timestamp())`;
+    },
     async claimReply(who, attempt, fingerprint, until) {
       return sql.begin(async t => {
         await t`delete from private.rc_google_reply_guard where expires_at <= clock_timestamp()`;
@@ -69,6 +73,7 @@ export function store(sql) {
         const rules = String(cfg.instructions).toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/[^a-z]+/g," ");
         return {
           stage: "reserved", warning: (used.n + 1) * 100 >= cfg.warn * cfg.cap_cents,
+          writing: String(cfg.instructions).startsWith("LUNION/2\n") ? JSON.stringify(JSON.parse(String(cfg.instructions).slice(9)),["version","identity","person","address","tone","words","lang","emoji","sign","avoid","favor","prompt"]) : undefined,
           formal: !/\b(tutoyer|tutoiement)\b/.test(rules) || /\b(vouvoyer|vouvoiement|ne pas tutoyer)\b/.test(rules),
           sign: !/\b(sans signature|ne pas signer)\b/.test(rules),
         };

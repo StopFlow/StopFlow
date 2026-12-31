@@ -303,6 +303,7 @@ export async function reserve(
     return {
       stage: "reserved",
       context,
+      writing: String(cfg.instructions).startsWith("LUNION/2\n") ? JSON.stringify(JSON.parse(String(cfg.instructions).slice(9)),["version","identity","person","address","tone","words","lang","emoji","sign","avoid","favor","prompt"]) : undefined,
       formal: !/\b(tutoyer|tutoiement)\b/.test(rules) ||
         /\b(vouvoyer|vouvoiement|ne pas tutoyer)\b/.test(rules),
       sign: !/\b(sans signature|ne pas signer)\b/.test(rules),

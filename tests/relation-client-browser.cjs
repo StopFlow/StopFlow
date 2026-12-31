@@ -674,7 +674,7 @@ const rcTest=async(page,ctx,fixture,errors,failed,engine,fb)=>{
  await nav('messages');assert.equal(await doAct('fb-sync').count(),0);assert.equal(fb.actions.length,readCount);
  fb.restricted=false;await tap('refresh');await view(1440,940);await tap('preferences');
  stage='rights';await tap('settings','team');await field('person').selectOption(db.actors[2]);await field('access').check();await field('all').check();await submit();assert((await db.rpc('team')).find(e=>e.id===db.actors[2]).rights.includes('reply'));
- await tap('settings','instructions');await field('instructions').fill('Rester courtois.');await submit();assert.equal((await db.rpc('settings')).instructions,'Rester courtois.');
+ await tap('settings','instructions');await field('prompt').fill('Rester courtois.');await submit();assert.equal(JSON.parse((await db.rpc('settings')).instructions.slice(9)).prompt,'Rester courtois.');
  await tap('settings','cost');await field('cap').fill('4');await submit();assert.equal((await db.rpc('settings')).cap_cents,400);
  stage='new';await nav('messages');await tap('popup','create');await field('customer').fill('Visiteur test');await field('subject').fill('Réservation à préparer');await field('body').fill('Exemple <b>réservation</b>');await submit();await root.locator('.bubble').waitFor();
  await tap('popup','request');await field('day').fill('2026-11-28');await field('time').selectOption('19:30');await field('covers').fill('6');await field('name').fill('Test Un');await submit();

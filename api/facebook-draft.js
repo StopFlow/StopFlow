@@ -6,6 +6,7 @@ const BRANCH = 'pilot/stopflow-v1-20261117';
 const ORIGIN = 'https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.vercel.app';
 const {request,render,styles}=require('../lib/facebook-voice.cjs');
 const correct=require('../lib/facebook-proofread.cjs');
+const writer=require('../lib/rc-voice.cjs');
 const fail = (error,http=200) => ({http,data:{error}});
 function readDraft(response,proofread){
  if(response?.status!=='completed'||!Array.isArray(response.output))return null;
@@ -28,6 +29,17 @@ async function run(input,auth,origin,env,fetcher=fetch){
  if(env.VERCEL_ENV!=='preview'||env.VERCEL_GIT_COMMIT_REF!==BRANCH||env.STOPFLOW_SUPABASE_URL!==TARGET||origin!==ORIGIN||
     !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(auth||'')||auth.length>10000)return fail('denied',403);
  // The shared pilot endpoint routes only two explicit, independent kinds of grants.
+ let intent='normal',language='fr',ordinal=0,sample=null,voice=null;
+ if(input&&Object.hasOwn(input,'writing')){
+  const {writing:w,...rest}=input;
+  if(!w||!Object.hasOwn(writer.intents,w.intent)||!Object.hasOwn(writer.languages,w.language)||!Number.isInteger(w.ordinal)||w.ordinal<0||w.ordinal>9||rest.operation)return fail('invalid',400);
+  intent=w.intent;language=w.language;ordinal=w.ordinal;
+  if(w.sample){
+   if(!Object.hasOwn(writer.fixtures,w.sample)||!(voice=writer.profile(w.voice))||rest.ref||rest.channel)return fail('invalid',400);
+   sample=w.sample;rest.ref='A'.repeat(48);
+  }
+  input=rest;
+ }
  const google=input?.channel==='google';
  let attempt;
  if(google){
@@ -44,28 +56,34 @@ async function run(input,auth,origin,env,fetcher=fetch){
     typeof input.ref!=='string'||!/^[A-Za-z0-9+/=]{40,1600}$/.test(input.ref)||typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))return fail('invalid',400);
  if(!env.OPENAI_API_KEY||!env.STOPFLOW_AI_LEDGER_TOKEN||!env.STOPFLOW_SUPABASE_PUBLIC_KEY||(!google&&env.STOPFLOW_FACEBOOK_AI==='disabled'))return fail('ai_disabled');
  try{
-  const permission=await fetcher(TARGET+(google?'/functions/v1/stopflow-google':'/functions/v1/stopflow-facebook'),{
+  const permission=await fetcher(TARGET+(sample?'/functions/v1/stopflow-replies':google?'/functions/v1/stopflow-google':'/functions/v1/stopflow-facebook'),{
    method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
    headers:{authorization:auth,apikey:env.STOPFLOW_SUPABASE_PUBLIC_KEY,'content-type':'application/json',origin:ORIGIN,'x-stopflow-ledger':env.STOPFLOW_AI_LEDGER_TOKEN},
-   body:JSON.stringify({action:'draft_claim',...(google?{attempt}:{}),ref:input.ref,requestId:input.requestId,consent:true}),
+   body:JSON.stringify(sample?{action:'sample',requestId:input.requestId,consent:true}:{action:'draft_claim',...(google?{attempt}:{}),ref:input.ref,requestId:input.requestId,consent:true}),
   });
   if([401,403].includes(permission.status))return fail('denied',403);
-  const grant=await bounded(permission,4096);
+  const grant=await bounded(permission,18000);
   if(grant.stage!=='reserved')return fail(['ai_limit','ai_used','stale','denied','engagement'].includes(grant.error)?grant.error:'ai_disabled');
+  if(sample)Object.assign(grant,{context:writer.fixtures[sample],rating:sample==='slow'?2:5,noComment:sample==='stars'});
+  if(!sample&&grant.writing&&!proofread){
+    try{voice=writer.profile(JSON.parse(grant.writing))}catch{}
+    if(!voice)return fail('ai_unavailable');
+  }
   const variant=input.variant??0;
   const body=proofread?correct.request(input.text):request(grant,input.style,variant);
-  if(google&&!proofread){
+  if((google||sample)&&!proofread){
     body.instructions=body.instructions.replace('réponse Facebook','réponse à un avis Google');
     if(Number.isInteger(grant.rating)&&grant.rating>=1&&grant.rating<=5)body.input+=' Note sur cinq : '+grant.rating+'.';
     if(grant.noComment===true)body.input+=' Note seule. Ne cite aucun détail du repas. Une à deux phrases suffisent.';
   }
+  if(!proofread)writer.tune(body,voice,intent,language,ordinal);
   const r=await fetcher('https://api.openai.com/v1/responses',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(28000),
     headers:{authorization:'Bearer '+env.OPENAI_API_KEY,'content-type':'application/json'},
     body:JSON.stringify(body),
   });
   const text=readDraft(await bounded(r,50000),proofread);
-  const draft=text&&(proofread?correct.proposal(input.text,text):render(text,grant,input.style,variant));
+  const draft=text&&(proofread?correct.proposal(input.text,text):voice?writer.finish(text,voice,language):render(text,grant,input.style,variant));
   if(proofread&&!draft)return fail('correction_unsafe');
   if(!draft)return fail('ai_unavailable');
   return {http:200,data:{...draft,warning:grant.warning===true}};

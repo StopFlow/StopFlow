@@ -316,3 +316,6 @@ export async function handle(request, d) {
     return json({ error: error instanceof GoogleIssue ? error.message : "offline" });
   }
 }
+
+// Server-only helpers for the separately authenticated outbox.
+export { identify, open, seal, useLink };

@@ -106,6 +106,18 @@
     },
     "api/menu-titles.js": {
       "maxDuration": 60
+    },
+    "api/reply-plan.js": {
+      "maxDuration": 120
+    },
+    "api/reply-clock.js": {
+      "maxDuration": 100,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "stopflow-pilot-replies"
+        }
+      ]
     }
   }
 }
