@@ -35,7 +35,7 @@
   }
   return {records:changed?[...next.values()]:null,visible,reload};
  }
- function connect({S,rootNode,rpc,current,layout,redraw,env=host}){
+ function connect({S,rootNode,rpc,current,layout,redraw,onBlocks,env=host}){
   const doc=env.document,pointers=new Set();
   let timer=null,run=null,events=null,retry=false,failures=0,quietUntil=0;
   function eligible(){
@@ -72,9 +72,15 @@
     const {records,visible,reload}=changes(S,reply);
     failures=0;
     layout.notice(reload?'Le plan de salle a changé. Actualisez le service.':'');
-    if(!records)return;
-    serviceState.service_positions=records;
-    if(visible){
+    if(records)serviceState.service_positions=records;
+    // Keep an active layout draft and any form intact. Recheck on the next poll.
+    if(onBlocks&&!layout.active()&&!reload&&Array.isArray(reply.table_blocks)&&Array.isArray(reply.block_services)&&
+       (JSON.stringify(reply.table_blocks)!==JSON.stringify(serviceState.table_blocks)||
+        JSON.stringify(reply.block_services)!==JSON.stringify(serviceState.block_services))){
+     serviceState.table_blocks=reply.table_blocks;
+     serviceState.block_services=reply.block_services;
+     onBlocks();
+    }else if(visible){
      if(layout.active())layout.remote(visible);
      else redraw();
     }

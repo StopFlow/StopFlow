@@ -23,8 +23,12 @@ try {
   const index=fs.readFileSync(path.join(output,'index.html'),'utf8');
   assert(index.includes('stopflow-122-feedback.js?v=20261227-team1'));
   assert(release.source_assets['stopflow-122-feedback.js']);
-  for(const name of ['stopflow-135-booking-followup.js','stopflow-135-booking-followup.css','stopflow-093-service.js','stopflow-097-dialogs.js']){
+  for(const name of ['stopflow-135-booking-followup.css','stopflow-097-dialogs.js']){
     assert(index.includes(name+'?v=20261229-suivi1'));
+    assert(release.source_assets[name]);
+  }
+  for(const name of ["stopflow-093-service.js","stopflow-128-service-sync.js","stopflow-135-booking-followup.js","stopflow-096-service-pilot.css"]){
+    assert(index.includes(name+'?v=20261231-plan1'));
     assert(release.source_assets[name]);
   }
   assert(index.indexOf('stopflow-135-booking-followup.js?')<index.indexOf('stopflow-093-service.js?'));

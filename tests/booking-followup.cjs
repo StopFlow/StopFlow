@@ -8,7 +8,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const people=[{id:'one',name:'Alix'},{id:'two',name:'Noa'}];
 const access=(mode='tablet',list=people)=>({can_view:true,can_manage:true,timezone:'Europe/Brussels',attribution:{mode,people:mode==='tablet'?list:[]}});
 const data={rooms:[{id:'r',active:true,name:'Salle'},{id:'q',active:true,name:'Terrasse'}],
- tables:[{id:'table',room_id:'r',active:true,label:'10'},{id:'other',room_id:'q',active:true,label:'20'}],layouts:[],elements:[]};
+ tables:[{id:'table',room_id:'r',active:true,capacity:4,label:'10'},{id:'other',room_id:'q',active:true,label:'20'}],layouts:[],elements:[]};
 const initial={id:'b',establishment_id:'e',room_id:'r',member_table_ids:[],contact_name:'Client fictif',phone:'+32000000000',contact_phone:'+32000000000',starts_at:'2026-12-29T18:00:00Z',ends_at:null,covers:4,status:'confirmed',presence_state:'expected',departure_explicit:false,version:1,invoice_payment:false,restomax_client_ready:false,note:''};
 const created={author:'Alix',via:'tablet',declared:true,created:true,at:'2026-12-02T15:40:00Z',after:initial};
 const edited={author:'Noa',via:'personal',created:false,at:'2026-12-04T15:10:00Z',before:initial,after:{...initial,covers:6,note:'secret'},note_changed:true,contact_changed:true};
@@ -108,7 +108,7 @@ test('Le vrai dialogue respecte le choix obligatoire et garde les autres confirm
 });
 
 async function service(mode='tablet',start=initial,options={}){
- let row=start;
+ let row=start,block=null;
  const storage=new Map(),writes=[],questions=[],calls=[];
  const log={innerHTML:'',querySelector:()=>null};
  const node={innerHTML:'',querySelector(q){return q==='.sf135-history'&&this.innerHTML.includes('sf135-history')?log:null},querySelectorAll:()=>[]};
@@ -121,12 +121,25 @@ async function service(mode='tablet',start=initial,options={}){
   if(name==='reservations_context')return {data:{establishments:[{id:'e'}]}};
   if(name==='reservations_booking_context'){
    if(options.alreadyOpen&&calls.filter(n=>n===name).length===1)return {data:{can_view:true,can_manage:true,timezone:'Europe/Brussels'}};
-   return {data:access(mode)};
+   return {data:{...access(mode),can_manage:!options.denied}};
   }
   if(name==='reservations_read')return {data};
   if(name==='reservations_service_day')return {data:row?[row]:[]};
   if(name==='reservations_service_groups')return {data:[]};
-  if(name==='reservations_service_state')return {data:{closures:[],hidden_plans:[]}};
+  if(name==='reservations_service_state')return {data:{
+   position_day:args.p_day,hidden_plans:[],table_blocks:block?[block]:[],
+   block_services:args.p_day==='2026-12-29'?(options.over?['soir']:['midi','soir']):[],
+   closures:options.closed?[{first_day:args.p_day,last_day:args.p_day,service:'midi',active:true}]:[]
+  }};
+  if(name==='reservations_service_block'){
+   if(args.p_check)return {data:block};
+   writes.push({name,args});
+   if(options.conflict)return {error:{message:'SERVICE_BLOCK_CHANGED',code:'40001'}};
+   block={day:args.p_day,period:args.p_period,establishment_id:args.p_est,room_id:args.p_room,
+    table_id:args.p_table,blocked:args.p_blocked,revision:args.p_revision+1};
+   if(options.loseAck)throw Error('Network');
+   return {data:block};
+  }
   if(name==='reservations_service_history')return {data:[created]};
   if(name==='reservations_booking_one')return {data:row};
   if(name==='reservations_service_preview')return {data:{reservations:[],capacity:10,covers:4,token:'ok'}};
@@ -136,7 +149,8 @@ async function service(mode='tablet',start=initial,options={}){
   if(options.alreadyOpen&&name!=='reservations_tablet_action')return {error:{code:'22023',message:'BOOKING_OPERATOR_REQUIRED'}};
   const a=args.p_args||args,p=a.p_payload;
   if(action==='operation')row={...initial,id:p.id,contact_phone:M.phone(p.phone),contact_name:p.name,version:(p.version||0)+1,covers:p.covers,note:p.note,member_table_ids:p.ids||[]};
-  if(action==='presence')row={...row,version:row.version+1,presence_state:a.p_state,[a.p_state+'_at']:'2026-12-29T18:05Z'};
+  if(action==='presence'&&a.p_state==='expected')row={...row,version:row.version+1,presence_state:'expected',arrived_at:null,departed_at:null};
+  else if(action==='presence')row={...row,version:row.version+1,presence_state:a.p_state,[a.p_state+'_at']:'2026-12-29T18:05Z'};
   if(action==='cancel')row={...row,version:row.version+1,status:'cancelled'};
   return {data:row};
  };
@@ -215,4 +229,78 @@ for(const mode of ['tablet','personal'])test('Service '+mode+', arrivée, dépar
   assert.deepEqual([...s.writes,...t.writes].map(w=>w.name),['reservations_service_presence','reservations_service_presence','reservations_cancel_booking']);
   assert.ok([...s.questions,...t.questions].every(q=>!q.bookingPeople));
  }
+});
+
+for(const mode of ['tablet','personal'])test('Service '+mode+' · table libre, blocage et libération sans fiche',async()=>{
+ const s=await service(mode,null);
+ await s.click('period','midi');await s.click('table','table');
+ assert.match(s.node.innerHTML,/Table 10 · 4 places/);
+ assert.match(s.node.innerHTML,/Bloquer sans réservation/);
+ await s.click('block-table','midi');
+ assert.match(s.node.innerHTML,/Libérer la table/);
+ assert.doesNotMatch(s.node.innerHTML,/id="sf93BookingForm"|name="phone"|data-service-action="reserve-table"/);
+ await s.click('reserve-table','midi');assert.doesNotMatch(s.node.innerHTML,/id="sf93BookingForm"/);
+ await s.click('period','soir');await s.click('table','table');
+ assert.match(s.node.innerHTML,/Réserver cette table/);assert.doesNotMatch(s.node.innerHTML,/Libérer la table/);
+ await s.click('period','midi');await s.click('table','table');await s.click('release-table','midi');
+ assert.match(s.node.innerHTML,/Bloquer sans réservation/);
+ assert.equal(s.writes.length,2);
+ for(const [index,w] of s.writes.entries()){
+  assert.equal(w.name,'reservations_service_block');
+  assert.equal(w.args.p_operator,mode==='tablet'?'two':null);
+  assert.equal(w.args.p_revision,index);assert.equal(w.args.p_blocked,index===0);
+  assert.equal(w.args.p_period,'midi');assert.equal(w.args.p_day,'2026-12-29');
+  assert.equal(w.args.p_table,'table');assert.equal(w.args.p_room,'r');assert(!w.args.p_payload);
+ }
+ assert.equal(s.storage.size,0);
+ assert.equal(s.calls.filter(n=>n==='reservations_service_block').length,4);
+});
+test('Demain · formulaire prérempli, aucun blocage, même par action forcée',async()=>{
+ const s=await service('personal',null);
+ await s.click('next-day');await s.click('table','table');
+ assert.equal((s.node.innerHTML.match(/Réserver cette table/g)||[]).length,2);
+ assert.doesNotMatch(s.node.innerHTML,/Bloquer sans réservation|Libérer la table/);
+ await s.click('block-table','soir');assert.equal(s.writes.length,0);
+ await s.click('reserve-table','soir');
+ assert.match(s.node.innerHTML,/name="date"[^>]+value="2026-12-30"/);
+ assert.match(s.node.innerHTML,/Table 10 · Salle/);
+ assert.match(s.node.innerHTML,/✓ Table 10/);
+ assert.match(s.node.innerHTML,/name="phone"[^>]+required/);
+ const hours=s.node.innerHTML.split('name="arrival"')[1].split('</select>')[0];
+ assert.doesNotMatch(hours,/value="12:00"/);assert.match(hours,/value="19:00"/);
+ assert.equal(s.writes.length,0);
+});
+test('Sélection par table ou nom · arrivée, correction et départ sans formulaire',async()=>{
+ const s=await service('tablet',{...initial,member_table_ids:['table'],phone:null,contact_phone:null});
+ await s.click('table','table');
+ for(const name of ['Marquer arrivé','Déplacer','Modifier','Annuler la réservation'])assert(s.node.innerHTML.includes(name));
+ assert.match(s.node.innerHTML,/class="sf93-list"/);assert.match(s.node.innerHTML,/class="sf93-floor"/);
+ assert.doesNotMatch(s.node.innerHTML,/name="phone"|Bloquer sans réservation/);
+ await s.click('presence');assert.match(s.node.innerHTML,/Annuler le pointage/);
+ await s.click('undo-arrival');assert.match(s.node.innerHTML,/Marquer arrivé/);
+ await s.click('presence');await s.click('presence');
+ assert.deepEqual(s.writes.map(w=>w.args.p_args.p_state),['arrived','expected','arrived','departed']);
+ assert(s.writes.every(w=>w.args.p_action==='presence'&&w.args.p_operator==='two'&&!w.args.p_args.p_phone));
+ await s.click('table','table');assert.match(s.node.innerHTML,/Réserver cette table/);
+});
+test('Service fermé, tablette sans droits, service terminé et conflit entre appareils',async()=>{
+ for(const option of ['closed','denied','over']){
+  const s=await service('tablet',null,{[option]:true});
+  await s.click('period','midi');await s.click('table','table');
+  assert.doesNotMatch(s.node.innerHTML,/Bloquer sans réservation/);
+  if(option!=='over')assert.doesNotMatch(s.node.innerHTML,/Réserver cette table/);
+  await s.click('block-table','midi');assert.equal(s.writes.length,0);
+ }
+ const conflict=await service('personal',null,{conflict:true});
+ await conflict.click('period','soir');await conflict.click('table','table');await conflict.click('block-table','soir');
+ assert.match(conflict.node.innerHTML,/statut de cette table a changé/);
+ assert.equal(conflict.storage.size,0);assert.equal(conflict.writes.length,1);
+});
+test('Relecture après perte réseau · la même intention est conservée',async()=>{
+ const s=await service('tablet',null,{loseAck:true});
+ await s.click('table','table');await s.click('block-table','soir');
+ assert.equal(s.storage.size,1);assert.equal(s.writes.length,1);
+ await s.click('reconcile');
+ assert.equal(s.storage.size,0);assert.equal(s.writes.length,1);
+ assert.match(s.node.innerHTML,/Libérer la table/);
 });

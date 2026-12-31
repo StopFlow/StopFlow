@@ -241,6 +241,14 @@ L’icône de bug fige le contexte au moment de l’appui. Le collaborateur expl
 | Lecture de marchandises | Le bon METRO signalé a pu être clôturé. Garder comme cas de régression les remises, la demi-glace, les pages de totaux et les bons du légumier sans références. |
 | Nom du pilote | Le script de construction inscrit encore « Données fictives » dans le manifeste. Aligner le libellé lors d’une prochaine évolution et vérifier l’installation existante. |
 
+## Arrivées et tables de passage · 31 décembre 2026
+
+- Dans Réservations → Service, toucher la réservation ou sa table pour pointer l’arrivée sans passer par le formulaire de création. Le jour même, « Annuler le pointage » conserve le placement. Le départ conserve l’historique. La fiche complète et le suivi restent accessibles.
+- Sur une table libre, « Réserver cette table » prépare une vraie réservation, avec téléphone, à la date et au service choisis. « Tous » propose chaque service séparément.
+- « Bloquer sans réservation » réserve l’usage de la table au service du jour, sans créer de client, de réservation ni de couvert. La libération peut être manuelle. L’occupation expire à 16 h 30 pour le midi et à minuit pour le soir, heure de Bruxelles. Ce blocage est indépendant du cadenas de disposition.
+- Le serveur vérifie la date, la fermeture, les droits, la version et les conflits de placement. Le compte partagé demande le prénom. Un échec de transport impose de relire le reçu ou de reprendre le même envoi. Les anciennes lignes de blocage ne rendent aucune table indisponible un autre jour.
+- Le test `tests/service-table-blocks-sql.cjs` produit un script transactionnel isolé pour le schéma de développement. Les scénarios dans `tests/booking-followup.cjs`, `tests/service-sync.cjs` et les tests du carnet utilisent des données fictives. Ne jamais tester avec une réservation réelle.
+
 ## Disposition des tables par service · 21 décembre 2026
 
 - Depuis Réservations, choisir la salle, la date et Midi ou Soir. Le cadenas, fermé par défaut, est disponible avec le droit de gestion du plan. La vue Tous conserve un seul cadenas fermé. Un clic indique que l’utilisateur doit sélectionner Midi ou Soir en haut de l’écran puis cliquer à nouveau sur le cadenas. Le message laisse le service et le cadrage inchangés. Le cadre orange et le bouton « Verrouiller » indiquent le mode de déplacement des tables.

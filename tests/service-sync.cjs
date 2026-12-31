@@ -26,7 +26,7 @@ function device(){
   assert.deepEqual(a,{p_est:S.est,p_day:S.day});reads++;return read(signal);
  };
  const layout=P.connect({S,M,rootNode,rpc,current,render(){},refresh:async()=>{refreshes++},ask:async()=>confirm});
- const sync=Sync.connect({env,S,rootNode,rpc,current,layout,redraw(){painted++}});
+ const sync=Sync.connect({env,S,rootNode,rpc,current,layout,redraw(){painted++},onBlocks(){painted++}});
  async function tick(ms=4000){
   now+=ms;
   for(const [key,t] of [...tasks])if(t.at<=now&&tasks.has(key)){tasks.delete(key);await t.fn()}
@@ -42,6 +42,14 @@ function device(){
   x(){return layout.decorate(z).elements.find(t=>t.table_id===tid).x}};
 }
 async function run(){
+ const peer=device(),blocks=[{table_id:tid,period:'midi',revision:1,blocked:true}];
+ peer.reader(async()=>({...reply(),block_services:['midi','soir'],table_blocks:blocks}));
+ await peer.tick();await peer.tick();
+ assert.deepEqual(peer.stats,[2,1,0,0]);assert.deepEqual(peer.S.serviceState.table_blocks,blocks);
+ peer.S.form={};peer.reader(async()=>({...reply(),block_services:['soir'],table_blocks:[]}));
+ await peer.tick();assert.deepEqual(peer.stats,[2,1,0,0]);
+ peer.S.form=null;await peer.tick();assert.deepEqual(peer.stats,[3,2,0,0]);
+ assert.deepEqual(peer.S.serviceState.table_blocks,[]);peer.sync.stop();
  const d=device(),{S,sync,layout,doc,env,tick}=d;
  const initial=d.x();
  assert.equal(d.tasks.size,1);

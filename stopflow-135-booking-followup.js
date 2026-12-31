@@ -50,7 +50,8 @@
    if(!e.created&&!cancelled&&!diff.length)continue;
    const kind=e.created?'create':cancelled?'cancel':'edit';
    const action=e.created?'a pris cette réservation':cancelled?'a annulé la réservation':
-    diff.length===1&&diff[0].title==='Présence'?'a enregistré '+(b.presence_state==='arrived'?'l’arrivée':'le départ'):'a modifié la réservation';
+    diff.length===1&&diff[0].title==='Présence'?
+     (b.presence_state==='expected'?'a annulé le pointage':b.presence_state==='arrived'?'a enregistré l’arrivée':'a enregistré le départ'):'a modifié la réservation';
    const title=e.author?'<strong>'+esc(e.author)+'</strong> '+action:
      (e.created?'Réservation créée':cancelled?'Réservation annulée':'Réservation modifiée');
    const local=M.local(b.starts_at);
