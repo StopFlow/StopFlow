@@ -137,6 +137,10 @@ async function exercise(browser,profile){
       await page.waitForSelector('.sf93-layout.sf94-expanded');
       await back();
       await go('midi');await go(manager?'pending':'arrival');
+      const selected=page.locator('.sf93-booking.selected .sf-quick-actions');
+      await selected.waitFor({state:'visible'});
+      assert(await page.locator('.sf93-floor .sf93-plan').isVisible());
+      await selected.locator('[data-service-action=booking-detail]').tap();
       await page.waitForSelector('.sf93-detail-actions');
       await back();
       allowBooking=false;
