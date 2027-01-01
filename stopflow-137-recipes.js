@@ -133,7 +133,7 @@
  function edit(isNew){
    seq++;
    const s=S;
-   s.r=isNew?{id:crypto.randomUUID(),revision:0,title:'',servings:1,unit:s.source==='chacroque'?'piece':'portion',items:[],notes:'',extra:0,sale:null}:structuredClone(s.r);
+   s.r=isNew?{id:crypto.randomUUID(),revision:0,title:'',servings:1,unit:s.source==='chacroque'?'piece':'portion',items:[],notes:'',workMinutes:0,...(s.book.rights.cost?{extra:0,hourlyRate:30}:{}),sale:null}:structuredClone(s.r);
    s.view='edit';s.dirty=false;s.target=s.r.servings;s.original=JSON.stringify(s.r);
    showRecipe();top();if(isNew)node().querySelector('[data-rfield=title]')?.focus({preventScroll:true});
  }
@@ -234,12 +234,29 @@
      message(e.message==='RELOAD'?'La recette a changé. Actualisez la fiche avant de télécharger le PDF.':'PDF indisponible. Réessayez dans un instant.',true);
    }finally{if(alive(s))busy(false);}
  }
+ function duration(minutes){
+   if(minutes==null)return '—';
+   if(minutes>0&&minutes<1)return 'moins de 1 min';
+   const n=Math.round(minutes),h=Math.floor(n/60),m=n%60;
+   return (n!==minutes?'≈ ':'')+(h?h+' h ':'')+(m||!h?m+' min':'');
+ }
+ function workPanel(r,canCost){
+   return `<section class="r-panel r-work"><h3>${canCost?'Main-d’œuvre et autres frais':'Temps de travail'}</h3>
+   <div class="r-work-fields">
+     ${num('workMinutes',r.workMinutes??0,'Travail du lot (min)')}
+     ${canCost?num('hourlyRate',r.hourlyRate,'Forfait horaire (€/h)')+num('extra',r.extra,'Autres frais du lot (€)'):''}
+   </div>
+   <div class="r-work-result" data-time aria-live="polite"></div>
+   <small>Additionnez le temps de chaque personne. Pour deux personnes qui travaillent 45 minutes, indiquez 90. Laissez 0 pour ne compter aucun temps.</small>
+   ${canCost?'<small>Le forfait est une estimation modifiable pour cette recette. Réservez les autres frais à l’énergie, aux emballages et aux dépenses hors main-d’œuvre.</small>':''}
+   </section>`;
+ }
  function showRecipe(){
    const r=S.r, rights=S.book.rights,editing=S.view==='edit',write=editing&&rights.edit;
    const heading=editing?(r.revision?'Modifier la fiche':'Nouvelle recette'):esc(r.title);
    const technical=write?`<div class="r-identity"><label>Nom de la recette<input maxlength="120" data-rfield="title" value="${esc(r.title)}" placeholder="Ex. Mousse au chocolat"></label>
      ${num('servings',r.servings,'Rendement réel')}${select('unit',r.unit,'Unité produite',Object.keys(names))}</div>`:
-     `<div class="r-row"><div><small>Rendement de la recette</small><b>${countLabel(r)}</b></div>${num('target',S.target,'Quantité à préparer')}</div>`;
+     `<div class="r-row"><div><small>Rendement de la recette</small><b>${countLabel(r)}</b>${r.workMinutes?'<small data-time></small>':''}</div>${num('target',S.target,'Quantité à préparer')}</div>`;
    const editableNotes=preparation(r,write);
    const controls=editing?btn('cancel','Annuler')+btn('save','Enregistrer','primary'):btn('refresh','Actualiser')+btn('pdf','Fiche PDF · '+countLabel(r))+
       (rights.edit||rights.sale?btn('edit',rights.edit?'Modifier':'Modifier le prix','primary'):'');
@@ -248,8 +265,8 @@
    <div class="r-main"><section class="r-panel">${technical}<small class="r-alert" data-count-error></small></section>
    <section class="r-panel"><div class="r-row"><h3>Ingrédients</h3>${write?btn('pick','+ Ajouter un article'):''}</div>
      <div data-picker></div><div data-lines>${r.items.map(itemRow).join('')||'<p class="r-empty">Choisissez les ingrédients dans Articles.</p>'}</div>
-   </section>${editableNotes?`<section class="r-panel">${editableNotes}</section>`:''}</div>
-   ${rights.cost||rights.sale?`<aside class="r-panel"><h3>Montants HTVA</h3>${write&&rights.cost?num('extra',r.extra,'Autres frais du lot (€)')+'<small>Emballage, énergie et main-d’œuvre du lot entier.</small>':''}
+   </section>${write?workPanel(r,rights.cost):''}${editableNotes?`<section class="r-panel">${editableNotes}</section>`:''}</div>
+   ${rights.cost||rights.sale?`<aside class="r-panel"><h3>Montants HTVA</h3>
    ${editing&&rights.sale?num('sale',r.sale,'Prix de vente unitaire (€)'):''}
    <div data-totals aria-live="polite"></div></aside>`:''}</div>
    ${editing?`<footer class="r-tools">${controls}</footer>`:''}`);
@@ -259,6 +276,13 @@
  function totals(){
    const r=S.r, rights=S.book.rights,edit=S.view==='edit';
    const x=M.summary(r,S.offers,edit?r.servings:S.target);
+   const t=node().querySelector('[data-time]');
+   if(t){
+     const editing=edit&&rights.edit;
+     const detail=editing&&rights.cost&&x.time>0&&x.hourly!==null?' × '+money(x.hourly)+'/h = '+money(x.labour):'';
+     t.textContent=x.time===null?'Vérifiez la durée et les quantités.':
+       (editing?'Travail du lot · ':'Travail estimé pour la quantité à préparer · ')+duration(x.time)+detail;
+   }
    node().querySelector('[data-count-error]').textContent=x.scale===null?'Saisissez un nombre entier de 1 à 100 000.':'';
    node().querySelectorAll('[data-line]').forEach((el,k)=>{
      const i=r.items[k],v=x.lines[k],a=el.querySelector('[data-amount]'),price=el.querySelector('[data-value]');
@@ -269,14 +293,17 @@
    const box=node().querySelector('[data-totals]');if(!box)return;
    const kv=(k,v,cls='')=>`<div class="r-stat ${cls}"><span>${k}</span><b>${v}</b></div>`;
    box.innerHTML=(rights.cost?
-    kv('Matières premières',money(x.material))+kv('Autres frais',money(x.extra))+
+    kv('Matières premières',money(x.material))+
+    kv('Main-d’œuvre',money(x.labour))+
+    (x.time>0&&x.hourly!==null?`<small>${duration(x.time)} à ${money(x.hourly)}/h</small>`:'')+
+    kv('Autres frais',money(x.extra))+
     kv('Coût total',money(x.total),'r-total')+kv('Par '+unit(r.unit),money(x.per),'r-unit')+
-    (x.total===null?'<p class="r-alert">Coût incomplet. Vérifiez le rendement, les ingrédients et les frais.</p>':''):'')+
+    (x.total===null?'<p class="r-alert">Coût incomplet. Vérifiez les ingrédients, le rendement, le temps, le tarif et les frais.</p>':''):'')+
     ((rights.margin||rights.sale)&&!(edit&&rights.sale)?kv('Vente par '+unit(r.unit),money(x.sale)):'')+
     (rights.margin?kv('Ratio matière',x.ratio==null?'—':quantity(Number(x.ratio.toFixed(2)))+' %')+
     kv('Marge par '+unit(r.unit),money(x.margin),x.margin<0?'r-alert':'')+
     '<small>Marge sur les coûts renseignés. Le ratio compare les matières premières au prix de vente.</small>':'')+
-    (rights.cost?'<small>Derniers achats validés, remises incluses. Les frais du lot varient avec la quantité à préparer.</small>':'');
+    (rights.cost?'<small>Derniers achats validés, remises incluses. Le temps et les frais varient proportionnellement à la quantité à préparer.</small>':'');
  }
  function closeResults(){const p=node().querySelector('[data-picker]');if(p)p.replaceChildren();}
  function results(q){

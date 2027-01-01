@@ -36,7 +36,12 @@ async function render(r){
    rule(54); y=71;
    const size=section?16:25;
    for(const s of wrap(r.title,bold,size,R-L)){draw(s,L,y,size,bold);y+=size+5;}
-   y+=6;draw(clean(quantity(r.servings,r.unit)),L,y,13,bold,blue);y+=34;
+   y+=6;draw(clean(quantity(r.servings,r.unit)),L,y,13,bold,blue);
+   if(r.workMinutes>0){
+     const h=Math.floor(r.workMinutes/60),m=r.workMinutes%60;
+     right('Travail cumulé du lot    '+[h?h+' h':'',m?m+' min':''].filter(Boolean).join(' '),y+1,11,bold);
+   }
+   y+=34;
    if(section)heading(section+'  (suite)');
  }
  function heading(t){draw(t,L,y,15,bold);y+=26;rule(y);y+=9;}

@@ -34,6 +34,9 @@
 #sf137Recipes .r-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,30%);align-items:start;gap:16px}
 #sf137Recipes .r-layout.no-money{grid-template-columns:1fr}
 #sf137Recipes .r-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#sf137Recipes .r-work-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:10px;margin-top:12px;align-items:end}
+#sf137Recipes .r-work-result{padding:10px 12px;color:#1547ba;background:#eef4ff;border-radius:10px;font-weight:650;margin:12px 0;overflow-wrap:anywhere}
+#sf137Recipes .r-work small+small{margin-top:7px}
 #sf137Recipes .r-identity{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
 #sf137Recipes h3 label{display:block;color:inherit;font:inherit;margin-bottom:10px}
 #sf137Recipes [data-assist]{scroll-margin-top:100px}

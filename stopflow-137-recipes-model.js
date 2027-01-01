@@ -40,18 +40,23 @@
    if(o.issue||!valid(o.cost)||!o.day)return bad(o.issue||'missing');
    return {amount,cost:amount*units[i.unit][1]*number(o.cost)/(number(size)*units[u][1]),key:null};
  }
+ const work=x=>/^\d{1,6}$/.test(String(x??0).trim())?Number(x??0):null;
+ const rate=x=>/^\d+(?:[.,]\d{1,2})?$/.test(String(x).trim())&&number(x)>=.01&&number(x)<=1e6?number(x):null;
  function summary(r,offers,target=r.servings){
    const count=number(target), scale=portions(target)&&portions(r.servings)?count/number(r.servings):null;
    const lines=r.items.map(i=>line(i,offers.get(i.offer),scale??1));
    const complete=scale!==null&&lines.length>0&&lines.every(it=>it.cost!==null);
    const material=complete?lines.reduce((n,it)=>n+it.cost,0):null;
    const extra=scale!==null&&number(r.extra)>=0?number(r.extra)*scale:null;
-   const total=complete&&extra!==null?Number((material+extra).toPrecision(14)):null;
+   const minutes=work(r.workMinutes),hourly=rate(r.hourlyRate);
+   const time=scale===null||minutes===null?null:minutes*scale;
+   const labour=time===0?0:time===null||hourly===null?null:time*hourly/60;
+   const total=complete&&extra!==null&&labour!==null?Number((material+labour+extra).toPrecision(14)):null;
    const per=total===null?null:total/count;
    const sale=valid(r.sale)?number(r.sale):null;
    const ratio=sale&&complete?100*material/(sale*count):null;
    const margin=sale&&per!==null?sale-per:null;
-   return {lines,material,total,per,ratio,margin,extra,sale,scale};
+   return {lines,material,total,per,ratio,margin,extra,sale,scale,time,hourly,labour};
  }
  function payload(r,offers,rights){
    const changes={};
@@ -66,7 +71,15 @@
       ...(!automatic(o)?{content:number(i.content),contentUnit:i.contentUnit,sourceUnit:o.unit,sourcePack:number(o.pack)}:{})};
     });
     Object.assign(changes,{title:r.title.trim(),servings:number(r.servings),unit:r.unit,notes:r.notes.trim(),items});
+    if(Object.hasOwn(r,'workMinutes')){
+     changes.workMinutes=work(r.workMinutes);
+     if(changes.workMinutes===null)throw Error('Indiquez le temps de travail du lot en minutes entières, ou 0 pour ne pas le compter.');
+    }
     if(rights.cost){
+     if(Object.hasOwn(r,'hourlyRate')||changes.workMinutes>0){
+      changes.hourlyRate=rate(r.hourlyRate);
+      if(changes.hourlyRate===null)throw Error('Indiquez un forfait horaire positif, avec deux décimales au maximum.');
+     }
      if(!money(r.extra,true))throw Error('Vérifiez les frais de fabrication.');
      changes.extra=number(r.extra);
     }

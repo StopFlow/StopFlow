@@ -117,10 +117,14 @@ async function scenario(browser,db,width,role){
     if(size){await field('content').last().fill(size);await field('contentUnit').last().selectOption(unit);if(unit==='kg')await field('unit').last().selectOption('g');}
     await field('qty').last().fill(qty);
    }
+   await field('workMinutes').fill('90');await field('hourlyRate').fill('30');
+   assert.match(await box.locator('[data-time]').innerText(),/1 h 30 min.*45,00/);
+   assert.match(await box.locator('.r-total').innerText(),/65,00/);
+   await box.locator('.r-work').scrollIntoViewIfNeeded();await check('work');
    await check('edit');await review();await tap('save');
   }else await tap('detail');
   await field('target').waitFor();await field('target').fill('80');
-  await check('detail');
+  await check('detail');assert.match(await box.locator('[data-time]').innerText(),/3 h/);
   assert.equal(await box.locator('.r-steps li').count(),2);
   if(width===1366)assert.equal(mock.snapshots.length,1);
   // Chromium sans visionneuse PDF télécharge la fiche ouverte dans un onglet.
@@ -136,13 +140,16 @@ async function scenario(browser,db,width,role){
     assert.equal(await box.locator('[data-totals],[data-rec=edit],[data-value],[data-rec=correct],textarea').count(),0);
     assert(!/€|marge|prix|HTVA/i.test(await box.innerText()));
   }else{
-    assert.match(await box.locator('.r-total').innerText(),/40,00/);
+    assert.match(await box.locator('.r-total').innerText(),/130,00/);
     await tap('edit');await check('edit');
+    assert.equal(await field('workMinutes').inputValue(),'90');
+    assert.equal(await field('hourlyRate').inputValue(),'30');
+    await box.locator('.r-work').scrollIntoViewIfNeeded();await check('work');
     if(width===390){await review();await field('notes').fill('Faire fondre le chocolat.\n\nAjouter la crème délicatement.');await tap('save');}
     else await tap('cancel');
     await field('target').waitFor();
     await home();await tapCard('zone:cuisine');await tapCard('recipes.view');await tap('detail');await field('target').waitFor();
-    assert.match(await box.locator('.r-total').innerText(),/20,00/);
+    assert.match(await box.locator('.r-total').innerText(),/65,00/);
     await home();await p.evaluate(()=>window.stopflowPilotTeam.open());
     const all=p.locator('[aria-label="Tout le module Recettes"]'),perm=k=>p.locator('[data-pilot-permission="recipes.'+k+'"]');
     await all.check();assert(await perm('sales').isChecked());await all.uncheck();

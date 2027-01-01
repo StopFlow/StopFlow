@@ -29,6 +29,21 @@ test('PostgreSQL isolé • droits, fiches, pièces datées et calcul',async t=>
   assert.equal(M.summary({...r,sale:''},offers).ratio,null);
   assert.equal(M.summary({...r,sale:0.25},offers).margin,-0.25);
  });
+ await t.test('travail du lot • minutes cumulées, tarif décimal, marge et rendement simulé',()=>{
+   const p={...r,workMinutes:'90',hourlyRate:'30,00'};
+   const x=M.summary(p,offers),base=M.summary(r,offers),scaled=M.summary(p,offers,80);
+   assert.equal(x.time,90);assert.equal(x.labour,45);assert.equal(x.total,65);assert.equal(x.per,1.625);
+   assert.equal(x.ratio,base.ratio);assert.equal(x.margin,3.375);
+   assert.equal(scaled.time,180);assert.equal(scaled.total,130);assert.equal(scaled.per,1.625);
+   assert.equal(M.summary({...p,hourlyRate:'27,50'},offers).labour,41.25);
+   assert.equal(M.summary({...p,workMinutes:0},offers).total,base.total);
+   assert.equal(M.summary({...p,hourlyRate:''},offers).total,null);
+   assert.equal(M.summary({...p,workMinutes:1},offers).labour,.5);
+   for(const workMinutes of ['','-1','1,5','1h30',1000000])assert.throws(()=>M.payload({...p,workMinutes},offers,all));
+   for(const hourlyRate of ['',0,-3,'30,888',1000001,'1e4'])assert.throws(()=>M.payload({...p,hourlyRate},offers,all));
+   const tech=M.payload(p,offers,{edit:true});
+   assert.equal(tech.workMinutes,90);assert(!('hourlyRate'in tech||'extra'in tech));
+ });
  await t.test('valeurs invalides et conditionnement incertain',()=>{
   for(const qty of ['',0,-3,'2e3','1.4.2',Infinity])assert.throws(()=>M.payload({...r,items:[{...r.items[0],qty}]},offers,all));
   assert.throws(()=>M.payload({...r,sale:'-1'},offers,all));
@@ -102,6 +117,30 @@ test('PostgreSQL isolé • droits, fiches, pièces datées et calcul',async t=>
    await use(1);assert.equal((await read()).get(actor(11)).cost,35);
    assert.equal((await stage(36,'2026-12-14','invoice','applied','complete',45,'TTC')).issue,'basis');
    assert.equal(M.summary(r,await read()).total,null);
+ });
+ await t.test('travail en base • durée accessible, tarif protégé et montants préservés',async()=>{
+   await use(1);
+   const id=actor(73),rec=async()=>(await book()).recipes.find(v=>v.id===id);
+   await save(id,0,body);assert.equal((await rec()).workMinutes,0);assert.equal((await rec()).hourlyRate,30);
+   for(const bad of [{workMinutes:-1},{workMinutes:null},{workMinutes:1.5},{workMinutes:1000000},
+     {hourlyRate:0},{hourlyRate:9.999},{hourlyRate:-5},{hourlyRate:null},{labour:10}]){
+     await assert.rejects(save(id,1,bad),{code:'22023'});
+   }
+   await save(id,1,{workMinutes:90,hourlyRate:29.25});
+   for(const grants of [[],['recipes.sales'],['recipes.costs']]){
+     await use(2,['recipes.view',...grants]);
+     await assert.rejects(save(id,2,{workMinutes:20}),denied);
+     await assert.rejects(save(id,2,{hourlyRate:1}),denied);
+     assert.equal('hourlyRate' in (await rec()),grants.includes('recipes.costs'));
+   }
+   await use(2,['recipes.view','recipes.manage']);
+   assert.equal((await rec()).workMinutes,90);assert(!('hourlyRate' in (await rec())));
+   await assert.rejects(save(id,2,{hourlyRate:12}),denied);
+   await save(id,2,{workMinutes:120});
+   await use(1);assert.equal((await rec()).hourlyRate,29.25);assert.equal((await rec()).workMinutes,120);
+   await save(id,3,{sale:6});await save(id,4,body);
+   assert.equal((await rec()).hourlyRate,29.25);assert.equal((await rec()).workMinutes,120);
+   assert.equal((await rec()).extra,4.8);
  });
  await t.test('les anciens droits restent valides et les nouvelles portées sont strictes',async()=>{
    await db.exec('reset role');

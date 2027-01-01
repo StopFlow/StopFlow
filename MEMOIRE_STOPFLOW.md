@@ -4,6 +4,10 @@
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
+## Travail dans les fiches recettes · 1er janvier 2027
+
+[Durée et coûts de fabrication](docs/pilot/RECETTES-CHACROQUE.md). Indiquer les minutes de travail cumulées du lot. Le forfait horaire est une estimation par recette. L’édition technique permet de renseigner la durée. L’accès aux coûts est nécessaire pour voir le tarif et l’ajuster avec le droit d’édition. Le PDF ne reprend que la durée. La simulation des quantités ajuste aussi le temps. Vérifier la migration stopflow_recipe_labour après stopflow_recipe_sheets. Aucun changement de profil.
+
 ## Préparation et PDF des recettes · 1er janvier 2027
 
 [Utiliser la correction et les fiches PDF](docs/pilot/RECETTES-CHACROQUE.md). La consultation autorise la lecture du PDF. La création, la modification technique et la correction facultative par IA nécessitent le droit supérieur. Les coûts, les marges et les tarifs restent séparés. Une proposition doit être relue et acceptée avant de figurer dans le brouillon. L’enregistrement génère le PDF de référence sans données de prix. Vérifier la migration stopflow_recipe_sheets après stopflow_recettes_chacroque. Aucun changement de compte. Les tests isolés simulent les réponses IA.

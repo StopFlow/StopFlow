@@ -35,7 +35,7 @@ test('Serveur avec PostgreSQL isolé • sessions, fiches, corrections et autori
  const id=actor(55),get={id,action:'pdf',revision:1};
  const ai={id:actor(65),action:'correct',text:'faire fondre le chocolat incorporer delicatement la creme',consent:true};
  const code=async(...args)=>(await s.run(...args)).http;
- await save(id,0,{...r,sale:5,extra:3});
+ await save(id,0,{...r,sale:5,extra:3,workMinutes:90,hourlyRate:28.5});
  let pdf;
  await t.test('refus sans authentification, preuve ou consentement',async()=>{
    assert.equal(await code(ai,''),403);
@@ -60,9 +60,9 @@ test('Serveur avec PostgreSQL isolé • sessions, fiches, corrections et autori
    pdf=(await s.run(get)).file;
    assert.equal(pdf.toString('ascii',0,5),'%PDF-');
    assert.equal((await PDFDocument.load(pdf)).getPageCount(),1);
-   const item=s.snapshots[0];
+   const item=s.snapshots[0];assert.equal(item.workMinutes,90);assert(!('hourlyRate' in item));
    assert.deepEqual(item.items,[{label:'Crème 35 %',qty:50,unit:'cl'},{label:'Sucre',qty:200,unit:'g'}]);
-   assert.deepEqual(Object.keys(item).sort(),['items','notes','revision','servings','title','unit','updated']);
+   assert.deepEqual(Object.keys(item).sort(),['items','notes','revision','servings','title','unit','updated','workMinutes']);
    assert.deepEqual((await s.run(get)).file,pdf);assert.equal(s.snapshots.length,1);
    await use(2,['recipes.view','recipes.sales']);
    assert.equal(await code(ai),403);
