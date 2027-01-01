@@ -1,8 +1,14 @@
 # Mémoire StopFlow · L’Union, Nivelles
 
-**Mise à jour du 31 décembre 2026 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
+**Mise à jour du 1er janvier 2027 · V1 en service sur le pilote.** L’équipe utilise StopFlow au restaurant. La priorité est de pouvoir terminer une tâche en plein service, sur téléphone ou tablette, sans ressaisie ni formation longue.
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
+
+## Recettes et Cha-Croque · 1er janvier 2027
+
+[Guide des fiches, des droits et du calcul](docs/pilot/RECETTES-CHACROQUE.md). La direction a demandé une mise à disposition sur le pilote après vérification, sans réaffectation des droits des comptes existants. La carte Cha-Croque porte la mention « En travaux ». Cuisine et Cha-Croque ouvrent les mêmes fiches. Les prix proviennent des achats HTVA validés. Toute conversion de colis non explicite doit être fournie. Le tarif reste manuel.
+
+Contrôles en environnement isolé sur données fictives, PostgreSQL en mémoire, calcul d’un lot de 40 portions, changement de rendement, pièces réceptionnées, accès et formulaires, parcours Chromium sur ordinateur, tablette et téléphone simulés. Vérifier le registre des migrations et le déploiement servi pour confirmer l’installation. Aucun test sur un appareil physique. Commandes, livraisons, facturation et réseaux sociaux restent à construire.
 
 ## Reprendre dans un autre chat ou dans Codex
 

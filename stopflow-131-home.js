@@ -35,7 +35,7 @@
   const logo = '<svg aria-hidden="true" width="36" height="36" viewBox="0 0 40 40"><path fill="#184FDB" d="M37 5H14a10.5 10.5 0 0 0 0 21h7.5l4.8-7.5H14a3 3 0 0 1 0-6h18.2Z"/><path fill="#2087EC" d="M3 35h23a10.5 10.5 0 0 0 0-21h-7.5l-4.8 7.5H26a3 3 0 0 1 0 6H7.8Z"/></svg>';
   const modules = {
     'relation':['relation','blue'],'zone:cuisine':['chef','blue'], 'zone:salle':['room','green'], 'zone:nettoyage':['star','grey'],
-    'zone:reservations':['calendar','orange'], 'assistant-telephone':['phone','purple'], 'zone:general':['gear','slate']
+    'zone:chacroque':['store','orange'], 'zone:reservations':['calendar','orange'], 'assistant-telephone':['phone','purple'], 'zone:general':['gear','slate']
   };
   const quickIcons = {relation:'relation',lunch:'book',reservations:'note',teo:'phone','salle-tasks':'tasks',temperatures:'temp',
     'receipt:cuisine':'box','receipt:salle':'box','inventory:cuisine':'modules','inventory:salle':'modules',idea:'message',suggestions:'book'};

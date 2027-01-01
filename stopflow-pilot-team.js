@@ -6,6 +6,8 @@
   const TARGET = 'https://mmrdpyhoawwoplbzqwag.supabase.co';
   const GROUPS = [
     ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.readings.use','Relever les températures'],['temperatures.equipment.manage','Gérer les appareils de froid'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
+    ['Recettes', 'global', [['recipes.view','Consulter et adapter les quantités'],['recipes.manage','Créer et modifier les recettes'],['recipes.costs','Consulter les coûts de fabrication'],['recipes.margin','Voir les ratios et les marges'],['recipes.sales','Modifier les prix de vente HTVA']]],
+    ['Cha-Croque', 'global', [['chacroque.view','Ouvrir Cha-Croque (en travaux)']]],
     ['Salle', 'salle', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Entretien & hygiène', 'nettoyage', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Général', 'global', [['ideas.share','Proposer des idées'],['banners.manage','Messages d’équipe'],['settings.manage','Paramètres']]],
@@ -22,8 +24,9 @@
   const approved = () => state.context?.status === 'approved';
   const who = () => typeof session !== 'undefined' ? session?.id || '' : '';
   const validEnvironment = () => window.stopflowEnvironment?.environment === 'development' && window.stopflowEnvironment?.supabaseUrl === TARGET;
-  const hasDraft = () => state.dirty || !!document.getElementById('sfTeamReset') || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
+  const hasDraft = () => window.stopflowRecipes?.hasDraft() || state.dirty || !!document.getElementById('sfTeamReset') || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
   async function leave() {
+    if (window.stopflowRecipes && !await window.stopflowRecipes.leave()) return false;
     if (state.dirty && !await window.stopflowDialogs.confirm('Abandonner les modifications de droits non enregistrées ?')) return false;
     if (window.stopflowReservations?.confirmLeave && !await window.stopflowReservations.confirmLeave()) return false;
     state.dirty = false; return true;
@@ -120,6 +123,7 @@
     return `<h3>${esc(label)}</h3><label class="sfPilotCheck sf132-all"><input type="checkbox" data-pilot-all aria-label="Tout le module ${esc(label)}">Tout le module <span data-pilot-count></span></label>`;
   }
   const prerequisites = {
+    'recipes.manage':'recipes.view','recipes.costs':'recipes.view','recipes.margin':'recipes.costs','recipes.sales':'recipes.view',
     'lunchs.manage':'lunchs.view', 'monthly_suggestions.manage':'monthly_suggestions.view',
     can_manage_bookings:'can_view_bookings', can_view_bookings:'can_view',
     can_manage_rooms:'can_view', can_manage_tables:'can_view', can_manage_layouts:'can_view'

@@ -6,7 +6,7 @@ function harness(status='approved',hash='') {
   const listeners={},nodes=new Map(),calls=[];let original=0,bootstrap=0;
   function node(id='') {
     const n={id,innerHTML:'',dataset:{},classList:{add(){},remove(){}},setAttribute(){},
-      prepend(x){nodes.set(x.id,x);},appendChild(x){nodes.set(x.id,x);},querySelector(selector){return selector==='button'?{}:null;},
+      prepend(x){nodes.set(x.id,x);},appendChild(x){nodes.set(x.id,x);},querySelector(selector){return selector==='button'?{focus(){}}:null;},
       remove(){},showModal(){calls.push('dialog');},close(){}};
     nodes.set(id,n);return n;
   }

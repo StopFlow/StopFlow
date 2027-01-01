@@ -14,6 +14,7 @@
 
   const DEPARTMENT_CARDS={
     cuisine:[
+      {key:"recipes.view",scope:"global",title:"Recettes",description:"Fiches techniques, ingrédients et quantités",icon:"♨",tone:"blue",action:"recipes"},
       {id:"receipts",key:"inventory.use",title:"Réception marchandises",description:"Contrôler les livraisons et retrouver les documents",icon:"▣",tone:"blue",action:"receipts"},
       {key:"inventory.use",title:"Inventaires",description:"Compter les produits puis préparer les commandes",icon:"▦",tone:"blue",action:"inventory"},
       {key:"checklists.run",title:"Checklists",description:"Ouverture, fermeture et procédures",icon:"✓",tone:"green",action:"checklists"},
@@ -69,7 +70,7 @@
     return runtime.signatures.has(signature(key,scope));
   };
   const scopesFor=key=>isAdminUser()?OPERATIONAL.slice():OPERATIONAL.filter(scope=>has(key,scope));
-  const zoneCards=zone=>(DEPARTMENT_CARDS[zone]||[]).filter(card=>has(card.key,zone));
+  const zoneCards=zone=>(DEPARTMENT_CARDS[zone]||[]).filter(card=>has(card.key,card.scope||zone));
   const zoneVisible=zone=>isAdminUser()||zoneCards(zone).length>0;
 
   const api=window.stopflow070CardNavigation={
@@ -180,7 +181,7 @@
       id:`zone:${zone}`,title:ZONES[zone].label,description:({cuisine:"Préparations, relevés et commandes",salle:"Service, comptage et suivi",nettoyage:"Nettoyage, contrôles et produits"})[zone],icon:ZONES[zone].icon,tone:ZONES[zone].tone
     })),...(window.stopflowReservations?.canOpen()?[{id:'zone:reservations',title:'Réservations',description:'Salles, tables et plan de salle',icon:'▦',tone:'green'}]:[]),...(window.stopflowTeo?.canOpen() ? [{
       id:'assistant-telephone',title:'Assistant téléphonique',description:'Téo · Ouvrir mon espace',icon:'☎',tone:'blue'
-    }] : []),{id:"zone:general",title:"Général",description:"Équipe, suivi et gestion",icon:ZONES.general.icon,tone:ZONES.general.tone}];
+    }] : []),{id:"zone:general",title:"Général",description:"Équipe, suivi et gestion",icon:ZONES.general.icon,tone:ZONES.general.tone},...(has('chacroque.view','global')?[{id:'zone:chacroque',title:'Cha-Croque',description:'En travaux',icon:'◒',tone:'amber'}]:[])];
     const banner=activeBanner();
     pageNode.innerHTML=`
       ${banner?`<div class="sf70-home-banner ${esc(banner.level||"")}"><strong>${esc(banner.title||"Message d’équipe")}</strong>${banner.message?`<div style="margin-top:4px">${esc(banner.message)}</div>`:""}</div>`:""}
@@ -240,6 +241,7 @@
   function runDepartmentCard(zone,card){
     runtime.currentZone=zone;
     clearInventoryFocus();
+    if(card.action==="recipes")return window.stopflowRecipes?.open("cuisine");
     if(card.action==="receipts")return window.stopflowReceipts?.open(zone);
     if(card.action==="inventory")return openInventory(zone);
     if(card.action==="checklists")return S.action("checklists",zone);
@@ -327,6 +329,7 @@
   }
 
   function openZone(zone){
+    if(zone==='chacroque')return window.stopflowRecipes?.open('chacroque');
     if(zone==='assistant-telephone')return window.stopflowTeo?.open();
     if(zone==='nettoyage')return;
     if(zone==='reservations')return window.stopflowReservations?.open();

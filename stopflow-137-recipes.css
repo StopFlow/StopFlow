@@ -1,0 +1,80 @@
+/* StopFlow • Recettes partagées */
+#sf137Recipes{--ink:#172e51;--sub:#506480;--line137:#d9e3f0;--brand:#194fc8;color:var(--ink);font-size:15px;line-height:1.45;min-width:0}
+#sf137Recipes *{min-width:0;box-sizing:border-box}
+#sf137Recipes .r-shell{max-width:1190px;margin:0 auto;padding:10px 0 100px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#sf137Recipes :is(h2,h3,b,span,p,small){overflow-wrap:anywhere;white-space:normal}
+#sf137Recipes h2{margin:2px 0 0;font-size:clamp(23px,3vw,32px);line-height:1.17;color:var(--ink);letter-spacing:-.03em}
+#sf137Recipes h3{margin:0;color:var(--ink);font-size:18px}
+#sf137Recipes p{margin:5px 0 0;color:var(--sub)}
+#sf137Recipes small{display:block;color:var(--sub);font-size:13px;font-weight:450;margin-top:3px;line-height:1.4}
+#sf137Recipes .r-hero small{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+#sf137Recipes :is(.r-hero,.r-row,.r-tools,.r-format){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+#sf137Recipes .r-tools{justify-content:flex-end;gap:8px}
+#sf137Recipes .r-hero>div:first-child,#sf137Recipes .r-row>div:first-child{flex:1 1 173px}
+#sf137Recipes .r-badge{border-radius:8px;padding:8px 14px;background:#fff0d4;color:#87500a}
+#sf137Recipes .r-panel{background:white;border:1px solid var(--line137);border-radius:18px;padding:20px;box-shadow:0 3px 8px #13284505}
+#sf137Recipes .r-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:22px;margin-top:20px}
+#sf137Recipes .r-plans>div{border-left:3px solid #e6ecf5;padding:4px 12px}
+#sf137Recipes :is(button,input,select,textarea){font:inherit;line-height:1.3;padding:10px 12px;border:1px solid #c8d6ea;border-radius:10px;box-shadow:none;background:white;color:var(--ink);min-height:44px;max-width:100%;margin:0}
+#sf137Recipes :is(input,select,textarea){width:100%;font-size:16px;font-weight:450}
+#sf137Recipes input[type=search]{width:min(380px,100%)}
+#sf137Recipes textarea{resize:vertical;min-height:115px;line-height:1.5}
+#sf137Recipes button{font-weight:680;cursor:pointer;color:var(--brand);white-space:normal;width:auto;touch-action:manipulation}
+#sf137Recipes button:disabled{opacity:.55;cursor:progress}
+#sf137Recipes button.primary{background:var(--brand);color:white;border-color:var(--brand)}
+#sf137Recipes button:not(.primary):hover{background:#f1f6ff}
+#sf137Recipes :is(input,button,select,textarea):focus-visible{outline:3px solid #689dfe;outline-offset:1px}
+#sf137Recipes label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;font-weight:650;font-size:13px;letter-spacing:0;text-transform:none;color:var(--sub);text-align:left;margin:0}
+#sf137Recipes [data-list]{margin-top:16px}
+#sf137Recipes button.r-record{display:flex;width:100%;align-items:center;justify-content:space-between;gap:15px;padding:16px 8px;text-align:left;border:none;border-top:1px solid #e2ebf5;border-radius:0;color:var(--ink)}
+#sf137Recipes .r-record>span:first-child{flex:1}
+#sf137Recipes .r-record strong{color:var(--brand);font-size:20px}
+#sf137Recipes .r-record em{font-size:13px;font-style:normal;color:#96530b}
+#sf137Recipes .r-empty{padding:30px 0;text-align:center}
+#sf137Recipes .r-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,30%);align-items:start;gap:16px}
+#sf137Recipes .r-layout.no-money{grid-template-columns:1fr}
+#sf137Recipes .r-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#sf137Recipes .r-identity{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
+#sf137Recipes .r-notes{white-space:pre-wrap;line-height:1.65}
+#sf137Recipes .r-item{border-top:1px solid #e0e9f4;margin-top:16px;padding-top:16px}
+#sf137Recipes .r-item .r-row{gap:10px}
+#sf137Recipes .r-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:0 1 208px;align-items:end}
+#sf137Recipes .r-pair :is(input,select){padding-inline:7px}
+#sf137Recipes .r-right{font-variant-numeric:tabular-nums;text-align:right}
+#sf137Recipes .r-name{flex:1 1 160px}
+#sf137Recipes .r-format{margin-top:12px;background:#f2f6fc;padding:12px;border-radius:12px;font-size:14px}
+#sf137Recipes .r-format span{flex:1 1 150px}
+#sf137Recipes .r-format small{font-size:12px}
+#sf137Recipes button.r-remove{border:0;color:#9e3030;padding:6px;min-height:40px;font-size:13px}
+#sf137Recipes .r-pick{background:#f5f8ff;padding:12px;margin:12px 0;border-radius:12px}
+#sf137Recipes .r-pick input{flex:1 1 130px}
+#sf137Recipes [data-results]{max-height:min(350px,48vh);overflow-y:auto;overscroll-behavior:contain;margin-top:10px}
+#sf137Recipes [data-results] button{padding:12px}
+#sf137Recipes aside{position:sticky;top:88px;display:grid;gap:12px;font-variant-numeric:tabular-nums}
+#sf137Recipes aside small{margin:4px 0 7px;font-size:12px}
+#sf137Recipes .r-stat{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:7px;padding:11px 0;border-bottom:1px solid #e5ecf4;font-size:14px}
+#sf137Recipes .r-total{border:0;font-size:16px}
+#sf137Recipes .r-unit{background:#e8f1ff;color:#1547ba;padding:14px 12px;border:0;border-radius:12px;font-weight:650}
+#sf137Recipes .r-unit b{font-size:24px;line-height:1.25}
+#sf137Recipes [data-message]:not([hidden]){padding:12px 16px;background:#e4f6ed;color:#146149;border-radius:12px}
+#sf137Recipes [data-message].warn:not([hidden]){background:#fff1df;color:#8a420b}
+#sf137Recipes .r-alert{color:#a2450d;font-weight:600}
+#sf137Recipes .r-alert:empty{display:none}
+#sf137Recipes .sf137-back{display:none}
+@media(max-width:980px){
+ #sf137Recipes .r-layout{grid-template-columns:1fr}
+ #sf137Recipes aside{position:static}
+}
+@media(max-width:620px){
+ #sf137Recipes .r-panel{padding:14px;border-radius:14px}
+ #sf137Recipes .r-identity{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #sf137Recipes .r-identity label:first-child{grid-column:1/-1}
+ #sf137Recipes .r-hero .r-tools{justify-content:flex-start}
+ #sf137Recipes .r-tools{width:100%}
+ #sf137Recipes .r-tools button{flex:auto}
+ #sf137Recipes .r-item .r-row>.r-name,#sf137Recipes .r-format span{flex-basis:100%}
+ #sf137Recipes .r-pair{flex-basis:100%}
+ #sf137Recipes .r-record{gap:8px}
+ #sf137Recipes .r-row>label{width:100%}
+ #sf137Recipes :is(.r-panel,.r-tools) button{font-size:14px}
+}

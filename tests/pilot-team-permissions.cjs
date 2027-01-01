@@ -65,11 +65,11 @@ async function run(browser) {
     assert.equal(await box(read).isChecked(),expected.includes(read));
     assert.equal(await box(manage).isChecked(),expected.includes(manage));
   }
-  // Les huit commandes sont locales au formulaire et ne changent jamais le rôle.
+  // Les dix commandes sont locales au formulaire et ne changent jamais le rôle.
   await load([inventory,alias]);
   const groups=form.locator('.sfPilotPermissionGrid section');
-  assert.equal(await groups.count(),8);
-  const cuisine=groups.nth(0),booking=groups.nth(7);
+  assert.equal(await groups.count(),10);
+  const cuisine=groups.nth(0),booking=groups.nth(9);
   const master=section=>section.locator('[data-pilot-all]');
   const checkState=async(section,n,total)=>{
     const actual=await master(section).evaluate(el=>[el.checked,el.indeterminate]);
@@ -78,7 +78,7 @@ async function run(browser) {
   };
   await checkState(cuisine,1,9);
   await checkState(booking,2,6);
-  for(let i=1;i<7;i++){
+  for(let i=1;i<9;i++){
     const section=groups.nth(i),n=await section.locator('[data-pilot-permission]').count();
     await master(section).tap();
     await checkState(section,n,n);
@@ -139,6 +139,17 @@ async function run(browser) {
   await box(read).uncheck();
   await save([inventory]);
   await save([],true);
+  await load([inventory]);
+  const global=k=>form.locator('[data-pilot-permission="'+k+'"][data-scope=global]');
+  await global('recipes.margin').check();
+  await global('chacroque.view').check();
+  await form.locator('button[type="submit"]').tap();
+  await page.locator('#sfPilotReview[data-version="2"]').waitFor();
+  assert.deepEqual(await page.evaluate(()=>row.permissions.map(x=>x.scope+'.'+x.permission_key).sort()),
+    ['cuisine.inventory.use','global.chacroque.view','global.recipes.costs','global.recipes.margin','global.recipes.view']);
+  await global('recipes.view').uncheck();
+  assert(!await global('recipes.margin').isChecked());
+  assert(await global('chacroque.view').isChecked());
   await load([alias,read]);
   await page.evaluate(()=>{window.dropReading=true;});
   await form.locator('button[type="submit"]').tap();
@@ -149,9 +160,9 @@ async function run(browser) {
   assert.equal(await master(cuisine).isDisabled(),true);
   assert.deepEqual(errors,[]);
   const calls=await page.evaluate(()=>window.calls);
-  assert.equal(calls,14);
+  assert.equal(calls,15);
   return {resultat:'PASS',donnees:'FICTIVES',navigateur:'Chromium',decisions_simulees:calls,
-    controles:['huit modules indépendants','sélection partielle','dépendances','relecture des exceptions','historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
+    controles:['dix modules indépendants','sélection partielle','dépendances','relecture des exceptions','historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chromium',headless:true});
