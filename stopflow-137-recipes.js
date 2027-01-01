@@ -133,7 +133,7 @@
  function edit(isNew){
    seq++;
    const s=S;
-   s.r=isNew?{id:crypto.randomUUID(),revision:0,title:'',servings:1,unit:s.source==='chacroque'?'piece':'portion',items:[],notes:'',workMinutes:0,...(s.book.rights.cost?{extra:0,hourlyRate:30}:{}),sale:null}:structuredClone(s.r);
+   s.r=isNew?{id:crypto.randomUUID(),revision:0,title:'',servings:1,unit:s.source==='chacroque'?'piece':'portion',items:[],notes:'',workMinutes:0,...(s.book.rights.cost?{extra:0,hourlyRate:null}:{}),sale:null}:structuredClone(s.r);
    s.view='edit';s.dirty=false;s.target=s.r.servings;s.original=JSON.stringify(s.r);
    showRecipe();top();if(isNew)node().querySelector('[data-rfield=title]')?.focus({preventScroll:true});
  }
@@ -244,11 +244,11 @@
    return `<section class="r-panel r-work"><h3>${canCost?'Main-d’œuvre et autres frais':'Temps de travail'}</h3>
    <div class="r-work-fields">
      ${num('workMinutes',r.workMinutes??0,'Travail du lot (min)')}
-     ${canCost?num('hourlyRate',r.hourlyRate,'Forfait horaire (€/h)')+num('extra',r.extra,'Autres frais du lot (€)'):''}
+     ${canCost?num('hourlyRate',r.hourlyRate,'Forfait horaire (€/h)','placeholder="À renseigner"')+num('extra',r.extra,'Autres frais du lot (€)'):''}
    </div>
    <div class="r-work-result" data-time aria-live="polite"></div>
    <small>Additionnez le temps de chaque personne. Pour deux personnes qui travaillent 45 minutes, indiquez 90. Laissez 0 pour ne compter aucun temps.</small>
-   ${canCost?'<small>Le forfait est une estimation modifiable pour cette recette. Réservez les autres frais à l’énergie, aux emballages et aux dépenses hors main-d’œuvre.</small>':''}
+   ${canCost?'<small>Saisissez le forfait estimé pour cette recette, ou laissez-le vide en attendant de le connaître. Réservez les autres frais à l’énergie, aux emballages et aux dépenses hors main-d’œuvre.</small>':''}
    </section>`;
  }
  function showRecipe(){
@@ -280,7 +280,8 @@
    if(t){
      const editing=edit&&rights.edit;
      const detail=editing&&rights.cost&&x.time>0&&x.hourly!==null?' × '+money(x.hourly)+'/h = '+money(x.labour):'';
-     t.textContent=x.time===null?'Vérifiez la durée et les quantités.':
+     t.textContent=editing&&rights.cost&&x.time>0&&x.hourly===null?'Travail du lot · '+duration(x.time)+' · Tarif à renseigner pour calculer le coût.':
+       x.time===null?'Vérifiez la durée et les quantités.':
        (editing?'Travail du lot · ':'Travail estimé pour la quantité à préparer · ')+duration(x.time)+detail;
    }
    node().querySelector('[data-count-error]').textContent=x.scale===null?'Saisissez un nombre entier de 1 à 100 000.':'';
@@ -298,7 +299,8 @@
     (x.time>0&&x.hourly!==null?`<small>${duration(x.time)} à ${money(x.hourly)}/h</small>`:'')+
     kv('Autres frais',money(x.extra))+
     kv('Coût total',money(x.total),'r-total')+kv('Par '+unit(r.unit),money(x.per),'r-unit')+
-    (x.total===null?'<p class="r-alert">Coût incomplet. Vérifiez les ingrédients, le rendement, le temps, le tarif et les frais.</p>':''):'')+
+    (x.time>0&&x.hourly===null?'<p class="r-alert">Coût incomplet. Le temps est renseigné, mais il manque un forfait horaire valide.</p>':
+     x.total===null?'<p class="r-alert">Coût incomplet. Vérifiez les ingrédients, le rendement, le temps et les frais.</p>':''):'')+
     ((rights.margin||rights.sale)&&!(edit&&rights.sale)?kv('Vente par '+unit(r.unit),money(x.sale)):'')+
     (rights.margin?kv('Ratio matière',x.ratio==null?'—':quantity(Number(x.ratio.toFixed(2)))+' %')+
     kv('Marge par '+unit(r.unit),money(x.margin),x.margin<0?'r-alert':'')+

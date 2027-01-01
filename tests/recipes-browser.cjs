@@ -117,7 +117,10 @@ async function scenario(browser,db,width,role){
     if(size){await field('content').last().fill(size);await field('contentUnit').last().selectOption(unit);if(unit==='kg')await field('unit').last().selectOption('g');}
     await field('qty').last().fill(qty);
    }
-   await field('workMinutes').fill('90');await field('hourlyRate').fill('30');
+   assert.equal(await field('hourlyRate').inputValue(),'');
+   await field('workMinutes').fill('90');assert.match(await box.locator('[data-time]').innerText(),/Tarif à renseigner/);
+   assert.match(await box.locator('.r-total').innerText(),/—/);
+   await field('hourlyRate').fill('30');
    assert.match(await box.locator('[data-time]').innerText(),/1 h 30 min.*45,00/);
    assert.match(await box.locator('.r-total').innerText(),/65,00/);
    await box.locator('.r-work').scrollIntoViewIfNeeded();await check('work');

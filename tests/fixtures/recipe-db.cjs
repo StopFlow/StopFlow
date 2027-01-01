@@ -9,6 +9,7 @@ async function setup(){
  await exec('../../supabase/migrations/20270101084707_stopflow_recettes_chacroque.sql');
  await exec('../../supabase/migrations/20270101093527_stopflow_recipe_sheets.sql');
  await exec('../../supabase/migrations/20270101103042_stopflow_recipe_labour.sql');
+ await exec('../../supabase/migrations/20270101104050_stopflow_recipe_rate_optional.sql');
  async function use(n,grants=[]){
    await db.exec("reset role");
    if(n===2||n===3){

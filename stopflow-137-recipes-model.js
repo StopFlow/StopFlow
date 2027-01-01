@@ -76,9 +76,10 @@
      if(changes.workMinutes===null)throw Error('Indiquez le temps de travail du lot en minutes entières, ou 0 pour ne pas le compter.');
     }
     if(rights.cost){
-     if(Object.hasOwn(r,'hourlyRate')||changes.workMinutes>0){
-      changes.hourlyRate=rate(r.hourlyRate);
-      if(changes.hourlyRate===null)throw Error('Indiquez un forfait horaire positif, avec deux décimales au maximum.');
+     if(Object.hasOwn(r,'hourlyRate')){
+      const blank=String(r.hourlyRate??'').trim()==='';
+      changes.hourlyRate=blank?null:rate(r.hourlyRate);
+      if(!blank&&changes.hourlyRate===null)throw Error('Indiquez un forfait horaire positif à deux décimales au maximum, ou laissez le champ vide.');
      }
      if(!money(r.extra,true))throw Error('Vérifiez les frais de fabrication.');
      changes.extra=number(r.extra);

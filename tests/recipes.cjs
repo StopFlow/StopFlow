@@ -40,7 +40,10 @@ test('PostgreSQL isolé • droits, fiches, pièces datées et calcul',async t=>
    assert.equal(M.summary({...p,hourlyRate:''},offers).total,null);
    assert.equal(M.summary({...p,workMinutes:1},offers).labour,.5);
    for(const workMinutes of ['','-1','1,5','1h30',1000000])assert.throws(()=>M.payload({...p,workMinutes},offers,all));
-   for(const hourlyRate of ['',0,-3,'30,888',1000001,'1e4'])assert.throws(()=>M.payload({...p,hourlyRate},offers,all));
+   assert.equal(M.payload({...p,hourlyRate:''},offers,all).hourlyRate,null);
+   assert.equal(M.summary({...p,hourlyRate:null},offers).margin,null);
+   assert.equal(M.summary({...p,hourlyRate:null,workMinutes:0},offers).total,base.total);
+   for(const hourlyRate of [0,-3,'30,888',1000001,'1e4'])assert.throws(()=>M.payload({...p,hourlyRate},offers,all));
    const tech=M.payload(p,offers,{edit:true});
    assert.equal(tech.workMinutes,90);assert(!('hourlyRate'in tech||'extra'in tech));
  });
@@ -121,9 +124,9 @@ test('PostgreSQL isolé • droits, fiches, pièces datées et calcul',async t=>
  await t.test('travail en base • durée accessible, tarif protégé et montants préservés',async()=>{
    await use(1);
    const id=actor(73),rec=async()=>(await book()).recipes.find(v=>v.id===id);
-   await save(id,0,body);assert.equal((await rec()).workMinutes,0);assert.equal((await rec()).hourlyRate,30);
+   await save(id,0,body);assert.equal((await rec()).workMinutes,0);assert.equal((await rec()).hourlyRate,null);
    for(const bad of [{workMinutes:-1},{workMinutes:null},{workMinutes:1.5},{workMinutes:1000000},
-     {hourlyRate:0},{hourlyRate:9.999},{hourlyRate:-5},{hourlyRate:null},{labour:10}]){
+     {hourlyRate:0},{hourlyRate:9.999},{hourlyRate:-5},{hourlyRate:'30'},{labour:10}]){
      await assert.rejects(save(id,1,bad),{code:'22023'});
    }
    await save(id,1,{workMinutes:90,hourlyRate:29.25});
@@ -141,6 +144,9 @@ test('PostgreSQL isolé • droits, fiches, pièces datées et calcul',async t=>
    await save(id,3,{sale:6});await save(id,4,body);
    assert.equal((await rec()).hourlyRate,29.25);assert.equal((await rec()).workMinutes,120);
    assert.equal((await rec()).extra,4.8);
+   await save(id,5,{hourlyRate:null});
+   assert.equal((await rec()).hourlyRate,null);
+   assert.equal((await rec()).workMinutes,120);
  });
  await t.test('les anciens droits restent valides et les nouvelles portées sont strictes',async()=>{
    await db.exec('reset role');

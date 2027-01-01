@@ -6,7 +6,7 @@
 
 ## Travail dans les fiches recettes · 1er janvier 2027
 
-[Durée et coûts de fabrication](docs/pilot/RECETTES-CHACROQUE.md). Indiquer les minutes de travail cumulées du lot. Le forfait horaire est une estimation par recette. L’édition technique permet de renseigner la durée. L’accès aux coûts est nécessaire pour voir le tarif et l’ajuster avec le droit d’édition. Le PDF ne reprend que la durée. La simulation des quantités ajuste aussi le temps. Vérifier la migration stopflow_recipe_labour après stopflow_recipe_sheets. Aucun changement de profil.
+[Durée et coûts de fabrication](docs/pilot/RECETTES-CHACROQUE.md). Indiquer les minutes de travail cumulées du lot. Le forfait horaire reste vide jusqu’à la saisie. Avec une durée sans tarif, le coût et la marge restent incomplets. L’édition technique permet de renseigner la durée. L’accès aux coûts est nécessaire pour voir le tarif et l’ajuster avec le droit d’édition. Le PDF ne reprend que la durée. La simulation des quantités ajuste aussi le temps. Vérifier les migrations stopflow_recipe_labour puis stopflow_recipe_rate_optional après stopflow_recipe_sheets. Aucun changement de profil.
 
 ## Préparation et PDF des recettes · 1er janvier 2027
 
