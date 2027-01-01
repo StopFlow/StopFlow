@@ -1,7 +1,7 @@
 'use strict';
 // Application assemblée avec SDK réel. Les seuls appels Recettes vont dans PGlite.
 // Les autres parcours sont simulés par la même fixture que le service.
-const {setup}=require('./fixtures/recipe-db.cjs');
+const {setup,actor}=require('./fixtures/recipe-db.cjs');
 const {fixture}=require('./pilot-service-shell-browser.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const pw=require(process.env.STOPFLOW_PLAYWRIGHT_MODULE||'playwright-core');
@@ -42,6 +42,7 @@ async function scenario(browser,db,width,role){
    if(p==='/auth/v1/user')return json(user);
    if(p.startsWith('/rest/v1/rpc/')){
     const a=req.postDataJSON()||{};
+    if(name==='pilot_atelier'||name==='pilot_price_moves'||name==='pilot_purchase_snapshot')return json(await require('./atelier-browser.cjs').rpc(db.db,name,a));
     if(name==='pilot_recipe_book'){nRead++;return json(await db.book());}
     if(name==='pilot_recipe_save')return json(await db.save(a.p_id,a.p_revision,a.p_changes));
     if(name==='pilot_team_context'&&manager)return json({is_owner:true,status:'approved',profile:{first:'Fictif',role:'admin'},pending_count:0,requests:[
@@ -86,6 +87,10 @@ async function scenario(browser,db,width,role){
   if(role==='none'){assert.equal(await card('zone:cuisine').count(),0);assert.equal(nRead,0);return;}
   if(manager){
    await tapCard('zone:chacroque');await box.getByText('En travaux',{exact:true}).waitFor();await check('brand');
+   if(process.env.STOPFLOW_ATELIER_ONLY==='1'){
+     await require('./atelier-browser.cjs').exercise({p,box,check,width,tap,home,tapCard});
+     return;
+   }
    await tap('list');
   }else{
    await tapCard('zone:cuisine');await tapCard('recipes.view');
@@ -114,7 +119,12 @@ async function scenario(browser,db,width,role){
    await field('notes').fill('Faire fondre le chocolat. Incorporer délicatement la crème.');
    for(const [label,qty,size,unit] of [['Chocolat','800','2,5','kg'],['oeufs','20','30','piece'],['Sucre','200'],['Crème','500']]){
     await tap('pick');await box.locator('[data-query]').fill(label);await tap('add');
-    if(size){await field('content').last().fill(size);await field('contentUnit').last().selectOption(unit);if(unit==='kg')await field('unit').last().selectOption('g');}
+    if(unit==='kg'){
+      await tap('use-format');
+      assert.equal(await field('content').last().inputValue(),'2.5');
+      assert.equal(await field('contentUnit').last().inputValue(),'kg');
+      await field('unit').last().selectOption('g');
+    }else if(size){await field('content').last().fill(size);await field('contentUnit').last().selectOption(unit);}
     await field('qty').last().fill(qty);
    }
    assert.equal(await field('hourlyRate').inputValue(),'');
@@ -170,9 +180,16 @@ async function scenario(browser,db,width,role){
 }
 (async()=>{
  const db=await setup();
+ const atelier=process.env.STOPFLOW_ATELIER_ONLY==='1';
+ if(atelier){
+   await require('./atelier-browser.cjs').prepare(db.db);
+   await db.use(1);
+   await db.save(actor(776),0,{title:'Base sucrée',servings:10,unit:'portion',notes:'Mélanger.',items:[{offer:actor(13),qty:1,unit:'kg'}],extra:2});
+ }
  const browser=await pw.chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--disable-dev-shm-usage']});
  try{
  for(const [width,role] of [[1366,'owner'],[390,'owner'],[1024,'owner'],[320,'owner'],[390,'kitchen'],[390,'none']]){
+   if(atelier&&role!=='owner')continue;
    await scenario(browser,db,width,role);console.log('PASS',width,role);
  }
  }finally{await browser.close();await db.db.close();}

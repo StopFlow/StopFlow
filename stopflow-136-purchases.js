@@ -1,5 +1,5 @@
 /* StopFlow • Purchases. Never infer a price date from scan time.
- * Data stays in memory and is scoped to the logged-in user. No writes in this module.
+ * Data stays in memory and is scoped to the logged-in user. Only explicit comparison groups can be saved, never a catalogue change.
  */
 (function(root){
 'use strict'
@@ -178,7 +178,7 @@ const next=ico('next',18),empty=t=>`<div class="empty"><h3>${t}</h3><p>Essaie un
 const stat=(k,v,s,extra='',c='')=>`<section class="card stat ${c}"><span class="small">${k}</span><div class="money">${v}</div><small>${s}</small>${extra}</section>`
 // Keep only the last authorised result in memory. Never render it before a
 // new server read has confirmed the exact data, including the caller's scopes.
-const sheetURL='stopflow-136-purchases.css?v=20261230-achats1'
+const sheetURL='stopflow-136-purchases.css?v=20270101-atelier1'
 function preloadSheet(){
  if(!root.document?.head||document.querySelector('link[data-purchase-preload]'))return
  const link=document.createElement('link')
@@ -434,7 +434,7 @@ function item(){
  if(!x.b&&x.p!=null)warn.push('Base HTVA ou TVAC à vérifier.')
  if(x.dup&&!x.amb)warn.push('Plusieurs lignes au même prix sur un document. Vérifier les quantités avant de les additionner.')
  if(x.shared)warn.push('Cette référence est utilisée pour des produits distincts. Vérifier le fournisseur et le format.')
- const backname={analysis:'Analyse',vendors:'Fournisseurs',review:'À vérifier',list:'Articles'}[S.from]||'Articles'
+ const backname={compare:'Comparer',analysis:'Analyse',vendors:'Fournisseurs',review:'À vérifier',list:'Articles'}[S.from]||'Articles'
  const peers=x.peers.filter(p=>p.oid!==x.oid)
  const more=peers.map(p=>`<button class="choice" data-a="peer:${p.i}"><span class="catgroup"><b>${esc(p.supplier)}</b><small>${esc(p.r)} · ${dt(p.d)}${p.draft?' · Provisoire':''}</small></span><span class="num"><b>${tagPrice(p)}</b><small>${basis(p)}</small></span>${next}</button>`).join('')
  const tip=rows.length&&val(rows[0])!==val(end(rows))?rows.find(y=>val(y)===val(end(rows))):null
@@ -540,8 +540,122 @@ function popup(title,body){
  dialog.innerHTML=`<div class="line"><h2>${title}</h2><button class="close" aria-label="Fermer" data-a="close">${ico('close')}</button></div>${body}`
  dialog.showModal()
 }
-const pages={list:catalogue,item,analysis,review,vendors:directory}
-const navs=[['list','Articles','box'],...(canVendor?[['vendors','Fournisseurs','building']]:[]),['analysis','Analyse','chart'],['review','À vérifier','check']]
+// Une comparaison ne modifie aucun article, fournisseur, bon ni prix.
+const F=root.stopflowFormats
+const owner=()=>typeof isAdmin==='function'&&isAdmin()
+const C={rows:[],name:'',approved:false,groups:null,notice:'',pending:false,id:null,rev:0}
+const rowFor=r=>articles.find(x=>x.oid===r.offer&&x.live)
+const euroUnit=n=>n.toLocaleString('fr-BE',{maximumFractionDigits:4,minimumFractionDigits:2})+' €'
+const nameFor=x=>x?.name||''
+const ageInDays=p=>p&&valid(p.day)?ms(asof)-ms(p.day):Infinity
+const rateMessage=p=>ageInDays(p)>365?' · Historique uniquement, plus d’un an':ageInDays(p)>90?' · Tarif à reconfirmer':''
+const difference=()=>F.distinction(C.rows.map(r=>nameFor(rowFor(r))))
+function comparisons(){
+ if(!F)return note('Actualisez StopFlow pour charger les conversions.')
+ const term=(S.cq||'').trim(),match=matcher(term),available=live.filter(x=>x.oid&&match(F.chocolate(x.name)?.brand?x.key+' chocolat':x.key))
+ const checked=C.rows.map(r=>{
+   const x=rowFor(r),price=x&&F.latest(x,asof)
+   const size=String(r.size).replace(',','.')
+   const ok=!!price&&ageInDays(price)<=365&&F.stamp(x)===r.stamp&&/^\d{1,8}(\.\d{1,6})?$/.test(size)&&+size>0&&(r.unit!=='piece'||Number.isInteger(+size))
+   return {x,r,price,ok,total:ok?price.cost/+size:null}
+ })
+ const same=checked.length>=2&&new Set(checked.map(a=>a.r.unit)).size===1&&checked.every(a=>a.ok)
+ const conflict=difference()
+ const ready=same&&!conflict&&C.approved
+ const best=ready?Math.min(...checked.map(a=>a.total)):null
+ if(ready)checked.sort((a,b)=>a.total-b.total)
+ const current=C.groups?.find(a=>a.id===C.id)
+ const picked=checked.map(({x,r,price,ok,total})=>{
+   const priceText=price?euroUnit(price.cost)+' le colis · '+dt(price.day)+rateMessage(price):'Dernier prix HTVA à vérifier'
+   return `<article class="compare-offer ${ready&&total===best?'winning':''}">
+     <div><b>${esc(x?.name||'Référence indisponible')}</b><small>${esc(x?[x.supplier,x.r,x.fmt].filter(Boolean).join(' · '):'Retirez cette ligne.')}</small>
+     <small>${priceText}</small>${x&&F.stamp(x)!==r.stamp?'<small>Format ou libellé modifié. Retirez puis sélectionnez à nouveau la fiche.</small>':''}</div>
+     <div class="compare-pack"><label>Contenu du colis<input type="text" inputmode="decimal" data-size="${r.offer}" maxlength="16" value="${esc(r.size)}" ${r.fixed?'readonly':''}></label>
+     <label>Unité<select data-u="${r.offer}" ${r.fixed?'disabled':''}>${['kg','l','piece'].map(k=>`<option value="${k}" ${k===r.unit?'selected':''}>${F.format(k)}</option>`).join('')}</select></label></div>
+     <div><b>${ready?euroUnit(total)+' / '+F.format(r.unit):ok?'À valider':'À vérifier'}</b>
+      <small>${ready?(total===best?'Plus bas prix relevé':'+'+((total/best-1)*100).toFixed(1).replace('.',',')+' %'):r.fixed?'Unité facturée':'Contenu à confirmer'}</small></div>
+     ${btn('cmpRemove:'+r.offer,'Retirer')}</article>`
+ }).join('')
+ const groupControls=owner()?`<div class="flow">
+  ${btn('cmpFetch','Mes groupes','box')}
+  ${C.groups?C.groups.map(g=>btn('cmpOpen:'+g.id,esc(g.data.name))).join(''):''}</div>`:''
+ const action=`<div class="flow"><button class="btn primary" data-a="cmpConfirm">Vérifier et comparer</button>
+    ${btn('cmpClear','Effacer la sélection')}</div>`
+ const title=head('Comparer les offres','Sélectionnez les produits interchangeables. Leurs références et leurs historiques restent séparés.',groupControls)
+ const save=ready&&owner()?`<div class="flow cmp-save"><input aria-label="Nom du groupe" data-group maxlength="140" placeholder="Nom du groupe" value="${esc(C.name)}">${btn('cmpSave',current?'Mettre à jour le groupe':'Enregistrer le groupe','check','primary')}</div>`:''
+ const anchor=C.rows.map(r=>nameFor(rowFor(r))).find(label=>F.chocolate(label)?.code)
+ const anchorCode=anchor&&F.chocolate(anchor).code
+ const results=available.slice(0,S.limit).map(x=>{
+   const price=F.latest(x,asof),choc=F.chocolate(x.name)
+   const reason=anchor&&choc&&choc.brand&&!C.rows.some(r=>r.offer===x.oid)?
+    F.distinction([anchor,x.name])||
+     (choc.code===anchorCode?'Même code '+choc.code+' à vérifier':'Code fabricant à vérifier'):''
+   return `<div class="cmp-option"><button class="cmp-info" data-a="item:${x.i}"><b>${esc(x.name)}</b><small>${esc([x.supplier,x.r,x.du].filter(Boolean).join(' · '))}</small>${reason?'<small>'+esc(reason)+'</small>':''}</button>
+     <span>${price?euroUnit(price.cost)+'<small>'+dt(price.day)+rateMessage(price)+'</small>':'À vérifier'}</span>
+     ${C.rows.some(r=>r.offer===x.oid)?btn('cmpRemove:'+x.oid,'Retirer'):btn('cmpAdd:'+x.i,'+ Choisir')}</div>`
+ }).join('')
+ return title+`<div class="card pad cmp-panel"><h2>${current?esc(current.data.name):'Sélection'} · ${checked.length}</h2>
+   <p class="muted">Confirmez la même variété, la qualité et le contenu total pour chaque prix. Les formats lus dans les libellés sont des propositions. Les prix proviennent des dernières pièces validées accessibles, à leurs dates respectives.</p>
+   ${conflict?note(esc(conflict),'warn'):''}${picked||emptyCompare()}${checked.length?action:''}${save}
+   <div role="status" data-cmp-note>${esc(C.notice)}</div></div>
+   <div class="filters">${search('cq',term,'Chercher un article, un fournisseur ou une référence')}</div>
+   <div class="card">${results||note('Aucun article trouvé.')}${available.length>S.limit?btn('more','Afficher la suite'):''}</div>`
+}
+function emptyCompare(){return '<p>Choisissez au moins deux offres dans le catalogue ci-dessous.</p>'}
+async function comparisonAction(k,v){
+ if(C.pending)return
+ C.notice=''
+ const clear=()=>Object.assign(C,{rows:[],id:null,rev:0,approved:false,name:''})
+ if(k==='cmpClear')clear()
+ if(k==='cmpAdd'){
+   const x=articles[+v]
+   if(C.rows.length>=30)C.notice='Limite de 30 offres par groupe.'
+   else if(x?.live&&x.oid&&!C.rows.some(r=>r.offer===x.oid))C.rows.push(F.init(x))
+   C.approved=false
+ }
+ if(k==='cmpRemove'){C.approved=false;C.rows=C.rows.filter(r=>r.offer!==v)}
+ if(k==='cmpConfirm'){
+   if(difference())C.approved=false
+   else if(C.rows.some(r=>{const x=rowFor(r),p=x&&F.latest(x,asof);return p&&ageInDays(p)>365})){
+     C.approved=false;C.notice='Retirez les achats de plus d’un an du classement. Ils restent visibles dans les fiches.'
+   }
+   else if(C.rows.length<2||new Set(C.rows.map(r=>r.unit)).size!==1||!C.rows.every(r=>{
+     const x=rowFor(r),q=String(r.size).replace(',','.')
+     return x&&F.stamp(x)===r.stamp&&F.latest(x,asof)&&/^\d{1,8}(\.\d{1,6})?$/.test(q)&&+q>0&&(r.unit!=='piece'||Number.isInteger(+q))
+   }))C.notice='Vérifiez les prix et les contenus. Il faut au moins deux offres dans la même unité.'
+   else C.approved=root.confirm('Avez-vous vérifié la variété, la référence fabricant, les formats et les dates de ces prix ? Les fiches et les prix resteront indépendants.')
+ }
+ if(k==='cmpOpen'&&owner()){
+   const g=C.groups?.find(a=>a.id===v)
+   if(g){
+     clear();C.id=g.id;C.rev=g.rev;C.name=g.data.name
+     C.rows=g.data.items.map(r=>({...r,fixed:!!rowFor(r)&&F.init(rowFor(r)).fixed}))
+     C.notice='Relisez les conditions avant de comparer les derniers prix.'
+   }
+ }
+ if(['cmpFetch','cmpSave'].includes(k)&&owner()){
+  C.pending=true
+  try{
+   if(k==='cmpSave'&&C.approved&&C.name.trim()){
+    const data={name:C.name.trim(),items:C.rows.map(({offer,size,unit,stamp})=>({offer,size:+String(size).replace(',','.'),unit,stamp}))}
+    const result=await supabaseClient.rpc('pilot_atelier',{p_action:'group',p_id:C.id||crypto.randomUUID(),p_revision:C.rev,p_data:data})
+    if(!safe())return
+    if(result.error||!result.data?.id)throw Error()
+    C.id=result.data.id;C.rev=result.data.rev;C.notice='Groupe enregistré. Aucune fiche modifiée.'
+   }else if(k==='cmpSave'){C.notice='Donnez un nom au groupe après validation.';render();return}
+   const r=await supabaseClient.rpc('pilot_atelier',{p_action:'groups'})
+   if(!safe())return
+   if(r.error||!Array.isArray(r.data?.rows))throw Error()
+   C.groups=r.data.rows
+   if(!C.groups.length)C.notice='Aucun groupe enregistré.'
+  }catch{C.notice='Vérifiez le nom du groupe et actualisez la liste avant de réessayer.'}
+  finally{C.pending=false}
+ }
+ if(safe()&&S.page==='compare')render(['cmpConfirm','cmpOpen'].includes(k))
+}
+
+const pages={list:catalogue,item,analysis,review,vendors:directory,compare:comparisons}
+const navs=[['list','Articles','box'],['compare','Comparer','chart'],...(canVendor?[['vendors','Fournisseurs','building']]:[]),['analysis','Analyse','chart'],['review','À vérifier','check']]
 function render(top=false){
  if(!safe())return
  const active=S.page==='item'?'list':S.page
@@ -580,6 +694,7 @@ function apply(a){
  const lastScroll=$('.directory')?.scrollTop||0
  const dlg=$('dialog')
  if(dlg?.open)dlg.close()
+ if(k.startsWith('cmp')&&S.page==='compare')return void comparisonAction(k,v)
  if(k==='close')return
  if(k==='reload')return action('purchase-reload')
  if(k==='method'){
@@ -655,6 +770,20 @@ area.onclick=e=>{
  apply(b.dataset.a)
 }
 area.oninput=e=>{
+ if(safe()&&S.page==='compare'){
+   if(e.target.hasAttribute('data-group')){C.name=e.target.value;return}
+   if(e.target.dataset.size){
+     const r=C.rows.find(r=>r.offer===e.target.dataset.size)
+     if(r&&!r.fixed){
+       r.size=e.target.value;C.approved=false;C.notice=''
+       const pos=e.target.selectionStart,attr=e.target.dataset.size
+       render()
+       const n=$('[data-size="'+attr+'"]')
+       n?.focus({preventScroll:true});n?.setSelectionRange(pos,pos)
+     }
+     return
+   }
+ }
  const k=e.target.dataset.in
  if(!k||e.isComposing||!safe())return
  if(k==='sq'&&$('form.sf129-edit')&&!root.confirm('Quitter la modification des coordonnées sans enregistrer ?')){e.target.value=S.sq;return}
@@ -669,6 +798,11 @@ area.oninput=e=>{
  if(n&&pos!=null)n.setSelectionRange(pos,pos)
 }
 area.onchange=e=>{
+ if(e.target.dataset.u&&S.page==='compare'&&safe()){
+   const r=C.rows.find(r=>r.offer===e.target.dataset.u)
+   if(r&&!r.fixed){r.unit=e.target.value;C.approved=false;C.notice='';render()}
+   return
+ }
  const k=e.target.dataset.select
  if(!k||!safe())return
  const v=e.target.value

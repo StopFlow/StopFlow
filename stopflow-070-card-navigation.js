@@ -341,6 +341,7 @@
     if(zone==="general")renderGeneral();else renderDepartmentZone(zone);
     setTitle(ZONES[zone]?.label||"StopFlow");
     if(typeof page==="function")page("sf70ZonePage");
+    window.stopflowFormats?.moves(document.getElementById("sf70ZonePage"),zone);
     scheduleMenuRefresh([0,60,180]);
   }
 

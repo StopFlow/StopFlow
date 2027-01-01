@@ -188,6 +188,7 @@ async function scenario(engine,profile){const browser=await pw[engine].launch({h
   }if(name==='pilot_inventory'&&a.p_action==='catalogue')return json(route,{origins:{}});if(name==='pilot_inventory'&&a.p_action==='context')return json(route,{...ops.ctx,lists:[],groups:[],targets:[],packs:[],inventories:[]});if(name==='pilot_kitchen_menus'||name==='pilot_weekly_lunch')return json(route,[]);
  if(name==='pilot_room_usage')return json(route,{'plan-a':3,'plan-b':0});
  if(name==='reservations_read'&&stage==='PLANS_ACTIFS_ARCHIVES')return json(route,{rooms:[{id:'plan-a',name:'Plan A',active:true},{id:'plan-b',name:'Plan B',active:true},{id:'plan-c',name:'Plan C',active:false}],tables:[],layouts:[],elements:[]});
+ if(name==='pilot_price_moves')return json(route,[]);
  if(name==='pilot_purchase_snapshot'){
   const stamp='f'.repeat(64);
   assert.deepEqual(a,{p_previous:ops.purchasesSeen?stamp:null});

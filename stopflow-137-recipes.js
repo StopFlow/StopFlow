@@ -26,8 +26,8 @@
  let S=null, seq=0,watch;
  const alive=s=>S===s&&actor()===s.actor&&!!s.actor&&visible();
  const hasDraft=()=>!!(S&&visible()&&(S.busy||S.dirty));
- const title=()=>S?.view==='brand'?'Cha-Croque':'Recettes';
- const parent=()=>S?.view==='brand'?'Accueil':S?.view==='edit'||S?.view==='detail'?'Recettes':S?.source==='chacroque'?'Cha-Croque':'Cuisine';
+ const title=()=>['brand','atelier'].includes(S?.view)?'Cha-Croque':'Recettes';
+ const parent=()=>S?.view==='detail'&&S.stack?.length?'Recette précédente':S?.view==='atelier'?'Cha-Croque':S?.view==='brand'?'Accueil':S?.view==='edit'||S?.view==='detail'?'Recettes':S?.source==='chacroque'?'Cha-Croque':'Cuisine';
  function wipe(){
    S=null;seq++;if(node())node().replaceChildren();
  }
@@ -63,16 +63,16 @@
  function top(){for(let el=node();el;el=el.parentElement)el.scrollTop=0;}
  function brand(){
    if(!has('chacroque.view'))return nav().openHome();
-   S.view='brand';S.r=null;S.book=null;S.offers=null;S.dirty=false;seq++;
+   S.stack=[];S.atelier=null;S.view='brand';S.r=null;S.book=null;S.offers=null;S.dirty=false;seq++;
    shell(`<header class="r-hero"><div><small>Cha-Croque</small><h2>Atelier de croquettes</h2></div><b class="r-badge">En travaux</b></header>
    ${has('recipes.view')?`<section class="r-panel r-row"><div><h3>Recettes</h3><p>Retrouvez les fiches de Cuisine et adaptez les quantités à la production.</p></div>${btn('list','Ouvrir les recettes','primary')}</section>`:''}
-   <section class="r-panel"><h3>À venir</h3><div class="r-plans">${[['Ventes','Clients, tarifs et bons de commande'],['Production','Quantités à fabriquer, lots et allergènes'],['Livraisons','Bons de livraison et suivi des quantités'],['Facturation','Préparation des factures pour Octopus'],['Réseaux sociaux','Publications, stories et commentaires'],['Tableau de bord','Commandes et rentabilité']].map(([a,b])=>`<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></section>`);top();
+   ${typeof isAdmin==='function'&&isAdmin()&&root.stopflowAtelier?root.stopflowAtelier.home():`<section class="r-panel"><h3>À venir</h3><div class="r-plans">${[['Ventes','Clients, tarifs et bons de commande'],['Production','Quantités à fabriquer, lots et allergènes'],['Livraisons','Bons de livraison et suivi des quantités'],['Facturation','Préparation des factures pour Octopus'],['Réseaux sociaux','Publications, stories et commentaires'],['Tableau de bord','Commandes et rentabilité']].map(([a,b])=>`<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></section>`}`);top();
  }
  function open(source){
    if(!has(source==='chacroque'?'chacroque.view':'recipes.view'))return;
    if(hasDraft())return;
    init();wipe();
-   S={actor:actor(),source,view:'loading',dirty:false,busy:false,filter:''};
+   S={actor:actor(),source,stack:[],view:'loading',dirty:false,busy:false,filter:''};
    nav().runtime.currentZone=source==='chacroque'?'home':'cuisine';
    page('sf137Recipes');
    if(source==='chacroque')brand();else void load();
@@ -87,7 +87,7 @@
     if(!res.data)throw Error('EMPTY_RESPONSE');
     return res.data;
  }
- async function load(id=null,notice='',quiet=false){
+ async function load(id=null,notice='',quiet=false,requested=null){
    const s=S;if(!s||s.busy||s.dirty)return;
    s.ai=null;s.undo=null;s.original=null;
    const token=++seq,oldTarget=s.target;
@@ -98,10 +98,11 @@
      if(quiet&&node().contains(document.activeElement)&&document.activeElement.matches('input,textarea,select'))return;
      if(!book.rights||!Array.isArray(book.recipes)||!Array.isArray(book.offers))throw Error('BOOK');
      if(s.source==='chacroque'&&!book.rights.brand)return denied();
-     s.book=book;s.offers=new Map(book.offers.map(o=>[o.id,o]));
+     s.book=book;s.offers=M.index(book);
      s.r=id?book.recipes.find(r=>r.id===id):null;
      s.view=s.r?'detail':'list';
-     s.target=s.r?(quiet?oldTarget:s.r.servings):null;
+     s.target=s.r?(quiet?oldTarget:requested??s.r.servings):null;
+     if(!s.r)s.stack=[];
      if(s.r)showRecipe();else list();
      if(!quiet)top();
      if(notice)message(notice);
@@ -139,10 +140,20 @@
  }
  function itemRow(i,k){
    const o=S.offers.get(i.offer),rights=S.book.rights,edit=S.view==='edit'&&rights.edit;
+   if(i.recipe){
+     const sub=S.offers.recipes.get(i.recipe);
+     return `<article class="r-item" data-line="${k}"><div class="r-row"><div class="r-name"><b>${esc(sub?.title||'Fiche indisponible')}</b>
+       <small>Sous-recette · ${sub?countLabel(sub):'À vérifier'}</small></div>
+       ${sub&&S.view==='detail'?btn('open-sub','Ouvrir la fiche') : ''}
+       ${edit?num('qty',i.qty,'Quantité en '+plural(i.unit,2)):'<b data-amount></b>'}
+       ${rights.cost?'<b class="r-right" data-value></b>':''}
+       ${edit?btn('remove','Retirer','r-remove'):''}</div><small data-issue class="r-alert"></small></article>`;
+   }
    const changed=M.formatChanged(i,o);
    const fields=edit&&o?.active&&!changed?
     `<div class="r-pair">${num('qty',i.qty,'Quantité')}${select('unit',i.unit,'Unité',dim(M.automatic(o)?o.unit:i.contentUnit))}</div>`:'<b data-amount></b>';
    const manual=edit&&o?.active&&!M.automatic(o)&&!changed;
+   const proposal=manual&&Number(o.pack)===1&&!i.content&&root.stopflowFormats?.hint(o.label);
    return `<article class="r-item" data-line="${k}">
     <div class="r-row"><div class="r-name"><b>${esc(o?.label||'Article introuvable')}</b>
       ${rights.edit||rights.cost?`<small>${esc(desc(o,i))}</small>`:''}
@@ -150,6 +161,7 @@
     ${fields}${rights.cost?'<b class="r-right" data-value></b>':''}
     ${edit?btn('remove','Retirer','r-remove',`aria-label="Retirer ${esc(o?.label)}"`):''}</div>
     ${manual?`<div class="r-format"><span>Contenu total du colis facturé<small>Par exemple, 2,5 kg par sachet ou 30 pièces par boîte.</small></span><div class="r-pair">${num('content',i.content,'Contenu')}${select('contentUnit',i.contentUnit,'Unité du colis',Object.keys(M.units))}</div></div>`:''}
+    ${proposal?btn('use-format','Confirmer le format du libellé · '+quantity(proposal.size)+' '+plural(proposal.unit,proposal.size)):''}
     ${edit&&changed&&o?.active?btn('reset-pack','Revoir le conditionnement'):''}
     <small data-issue class="r-alert"></small></article>`;
  }
@@ -263,15 +275,22 @@
    shell(`<header class="r-hero"><div><small>Fiche technique${r.revision?' · v'+r.revision:''}</small><h2>${heading}</h2></div><div class="r-tools">${controls}</div></header>
    <div class="r-layout ${!rights.cost&&!rights.sale?'no-money':''}">
    <div class="r-main"><section class="r-panel">${technical}<small class="r-alert" data-count-error></small></section>
-   <section class="r-panel"><div class="r-row"><h3>Ingrédients</h3>${write?btn('pick','+ Ajouter un article'):''}</div>
+   <section class="r-panel"><div class="r-row"><h3>Ingrédients</h3>${write?`<div class="r-tools">${btn('pick','+ Ajouter un article')}${btn('sub','+ Sous-recette')}</div>`:''}</div>
      <div data-picker></div><div data-lines>${r.items.map(itemRow).join('')||'<p class="r-empty">Choisissez les ingrédients dans Articles.</p>'}</div>
    </section>${write?workPanel(r,rights.cost):''}${editableNotes?`<section class="r-panel">${editableNotes}</section>`:''}</div>
    ${rights.cost||rights.sale?`<aside class="r-panel"><h3>Montants HTVA</h3>
    ${editing&&rights.sale?num('sale',r.sale,'Prix de vente unitaire (€)'):''}
-   <div data-totals aria-live="polite"></div></aside>`:''}</div>
+   <div data-totals aria-live="polite"></div>${!editing&&rights.cost?historyPanel(r):''}</aside>`:''}</div>
    ${editing?`<footer class="r-tools">${controls}</footer>`:''}`);
    if(write)assistant();
    totals();
+ }
+ function historyPanel(r){
+   const rows=M.history(r,S.book,S.offers);
+   if(!rows.length)return '';
+   return `<details class="r-history"><summary>Évolution du coût unitaire</summary>
+     <small>Recette et frais actuels recalculés aux dates d’achat. Jusqu’à 60 dates. Les prix non vérifiables restent vides.</small>
+     ${rows.reverse().map(x=>`<div class="r-stat"><span>${date(x.day)}</span><b>${money(x.per)}</b></div>`).join('')}</details>`;
  }
  function totals(){
    const r=S.r, rights=S.book.rights,edit=S.view==='edit';
@@ -295,6 +314,7 @@
    const kv=(k,v,cls='')=>`<div class="r-stat ${cls}"><span>${k}</span><b>${v}</b></div>`;
    box.innerHTML=(rights.cost?
     kv('Matières premières',money(x.material))+
+    (r.items.some(i=>i.recipe)?kv('Frais des sous-recettes',money(x.subfees)):'')+
     kv('Main-d’œuvre',money(x.labour))+
     (x.time>0&&x.hourly!==null?`<small>${duration(x.time)} à ${money(x.hourly)}/h</small>`:'')+
     kv('Autres frais',money(x.extra))+
@@ -335,6 +355,10 @@
      if(stale||node().querySelector('[data-assist] p,[data-rec=undo]'))assistant(stale?'Votre texte a changé. La proposition a été écartée.':'');
    }
    i[name]=el.value;
+   if(name==='content'){
+     const proposal=row?.querySelector('[data-rec="use-format"]');
+     if(proposal)proposal.hidden=!!i.content;
+   }
    if(name==='contentUnit'){
      if(M.kind(i.unit)!==M.kind(el.value))i.unit=({mass:'g',volume:'ml',count:'piece'})[M.kind(el.value)];
      const u=row.querySelector('[data-rfield=unit]');
@@ -367,7 +391,9 @@
      if(!alive(s))return;
      busy(false);
      if(e?.code==='42501')return denied();
-     if(e?.code==='40001')message('La fiche a déjà été enregistrée ou modifiée ailleurs. Copiez vos changements, puis annulez et relisez la fiche.',true);
+     if(e?.message==='RECIPE_CYCLE_OR_DEPTH')message('Une recette ne peut pas se contenir ni dépasser six niveaux de sous-recettes.',true);
+     else if(e?.message==='RECIPE_UNIT_IN_USE')message('Unité utilisée dans une autre recette. Retirez le lien avant de modifier cette unité.',true);
+     else if(e?.code==='40001')message('La fiche a déjà été enregistrée ou modifiée ailleurs. Copiez vos changements, puis annulez et relisez la fiche.',true);
      else if(['22023','23514'].includes(e?.code))message('Vérifiez les unités et les articles. Un conditionnement peut avoir changé depuis l’ouverture.',true);
      else message('Enregistrement non confirmé. Gardez cette fiche ouverte et réessayez avec une connexion active.',true);
      top();
@@ -377,14 +403,33 @@
    const s=S;if(!s||!alive(s)||s.busy)return;
    if(a==='back'||a==='cancel'){
       if(!await leave()||!alive(s))return;
+      if(s.view==='atelier'){s.dirty=false;return brand();}
       if(s.view==='edit')return load(s.r.revision?s.r.id:null);
-      if(s.view==='detail')return load();
+      if(s.view==='detail'){
+        const previous=s.stack.pop();
+        return previous?load(previous.id,'',false,previous.target):load();
+      }
       if(s.view==='brand'||s.view==='denied')return nav().openHome();
       return s.source==='chacroque'?brand():nav().openZone('cuisine');
    }
+   if(a==='work'&&s.view==='brand'&&has('chacroque.view')){
+      s.view='atelier';
+      s.atelier=root.stopflowAtelier.start({rpc,shell,top,esc,btn,money,date,message,leave,
+        dirty:flag=>{if(alive(s))s.dirty=flag;},busy:flag=>{if(alive(s))s.busy=flag;},
+        live:()=>alive(s)&&s.view==='atelier'&&has('chacroque.view')},b.dataset.work);
+      return;
+   }
+   if(s.view==='atelier')return s.atelier?.act(a,b);
    if(a==='list')return load();
    if(a==='refresh')return load(s.r?.id,'',s.view==='detail');
    if(a==='detail')return load(b.dataset.id);
+   if(a==='open-sub'&&s.view==='detail'){
+      const i=s.r.items[Number(b.closest('[data-line]').dataset.line)];
+      if(!i?.recipe||!s.offers.recipes.has(i.recipe))return;
+      s.stack.push({id:s.r.id,target:s.target});
+      const target=M.number(s.target)*i.qty/s.r.servings;
+      return load(i.recipe,M.portions(target)?'':'Quantité fractionnaire ou hors limite. La fiche affiche son rendement de référence.',false,M.portions(target)?target:null);
+   }
    if(a==='pdf'&&s.view==='detail')return download();
    if(a==='new'&&s.book.rights.edit)return edit(true);
    if(a==='edit'&&(s.book.rights.edit||s.book.rights.sale))return edit(false);
@@ -393,11 +438,34 @@
    if(!s.book.rights.edit)return;
    if(a==='correct')return correct();
    if(['apply','reject','undo'].includes(a))return replaceText(a);
+   if(a==='sub'){
+      const subs=s.book.recipes.filter(r=>!M.includesRecipe(r.id,s.r.id,s.offers));
+      node().querySelector('[data-picker]').innerHTML=`<div class="r-pick"><div class="r-row"><h3>Choisir une fiche</h3>${btn('close','Fermer')}</div>
+        <p>Indiquez le nombre de portions, pièces ou barquettes utilisées. Incluez ici seulement le travail supplémentaire.</p>
+        <div data-results>${subs.map(r=>btn('use-sub',esc(r.title)+' · '+countLabel(r),'r-record',`data-id="${r.id}"`)).join('')||'<p>Créez d’abord une autre fiche indépendante.</p>'}</div></div>`;
+      return;
+   }
    if(a==='pick')return pick();
    if(a==='close')return closeResults();
    const k=Number(b.closest('[data-line]')?.dataset.line);
    const items=s.r.items;
-   if(a==='add'){
+   if(a==='use-format'){
+      const i=items[k],o=s.offers.get(i?.offer);
+      if(!o?.active||M.automatic(o)||Number(o.pack)!==1||M.formatChanged(i,o))return;
+      const proposal=root.stopflowFormats?.hint(o.label);
+      if(!proposal)return;
+      if(i.content){message('Videz le contenu saisi avant de choisir le format proposé.',true);return;}
+      if(M.kind(i.unit)!==M.kind(proposal.unit)){
+        if(i.qty){message('Videz la quantité avant de changer son unité.',true);return;}
+        i.unit=proposal.unit;
+      }
+      i.content=proposal.size;i.contentUnit=proposal.unit;
+   }else if(a==='use-sub'){
+      if(items.length>=100){message('Maximum 100 ingrédients.',true);return;}
+      const sub=s.offers.recipes.get(b.dataset.id);
+      if(!sub||M.includesRecipe(sub.id,s.r.id,s.offers))return;
+      items.push({recipe:sub.id,qty:'',unit:sub.unit});
+   }else if(a==='add'){
       if(items.length>=100){message('Une fiche peut contenir 100 ingrédients.',true);top();return;}
       const o=s.offers.get(b.dataset.id);if(!o?.active)return;
       items.push(M.makeLine(o));
@@ -405,8 +473,8 @@
    else if(a==='reset-pack')items[k]=M.makeLine(s.offers.get(items[k].offer));
    else return;
    track();showRecipe();
-   if(a==='add'||a==='reset-pack'){
-     const row=node().querySelector(`[data-line="${a==='add'?items.length-1:k}"]`);
+   if(['add','use-sub','use-format','reset-pack'].includes(a)){
+     const row=node().querySelector(`[data-line="${['add','use-sub'].includes(a)?items.length-1:k}"]`);
      row?.scrollIntoView({block:'center'});row?.querySelector('[data-rfield=qty]')?.focus({preventScroll:true});
    }
  }

@@ -51,4 +51,35 @@ La case **Tout le module** porte sur le groupe concerné. Cumuler la consultatio
 - Tester avec Node 22 ou supérieur et @electric-sql/pglite 0.6.3 dans un dossier de dépendances isolé et accessible par NODE_PATH. Exécuter `node --test tests/recipes.cjs tests/recipe-sheets.cjs tests/pilot-team-ui.cjs`. Pour les parcours tactiles, définir STOPFLOW_AUTH_DIRECTORY vers l’application assemblée et utiliser playwright-core et Chromium. Exécuter `node tests/recipes-browser.cjs` et `node tests/pilot-team-permissions.cjs`. CHROMIUM_PATH peut indiquer le binaire pour le test Recettes. Les demandes de connexion, les données de l’équipe et les réponses IA sont simulées. Les opérations des recettes passent par PostgreSQL en mémoire et le rendu PDF utilise pdf-lib du projet.
 - En cas de retour au code antérieur, préserver les fiches et les droits en base. Vérifier la compatibilité des formulaires Équipe avant toute modification des accès via une version plus ancienne.
 
-Le suivi historique des coûts, les sous-recettes, la gestion commerciale, la production, les lots, les livraisons, Octopus et les publications de marque restent hors de cette première livraison. Aucune commande, facture ou publication externe n’est émise.
+## Sous-recettes et historique
+
+- Dans une fiche en modification, **+ Sous-recette** sélectionne une autre préparation. Indiquez combien de portions, pièces ou barquettes de celle-ci sont nécessaires. Par exemple, pour une base produisant 10 portions dont on utilise 4, la fiche principale reprend 40 % des matières et des frais de la base. N’y ajoutez que le travail et les frais supplémentaires.
+- La fiche principale sépare les matières des frais déjà compris dans la base. Modifier le rendement, les frais ou les ingrédients d’une base modifie les coûts de ses utilisatrices à la prochaine lecture. Changer une unité utilisée, créer une boucle ou dépasser six niveaux de liens est refusé. Ouvrir la fiche liée reprend le nombre requis quand il est entier et valide. Le bouton de retour restaure la quantité précédente.
+- Pour les lecteurs des coûts, les 60 dernières dates d’achat pertinentes servent à reconstituer le prix unitaire avec la **composition actuelle**, ses rendements et ses frais actuels. Une date sans montant fiable reste indéterminée. Il ne s’agit pas d’un journal des compositions passées. Les prix de vente restent manuels.
+- Un format explicite lu dans un libellé peut être confirmé pour un seul colis. Les masses et volumes déjà facturés s’utilisent directement. Les suggestions de lecture d’un bon laissent la quantité facturée et son unité intactes. Les demi-bouteilles et les cartons exigent de vérifier la désignation et le volume total.
+
+## Achats et alertes
+
+À l’ouverture de Cuisine ou Salle, le volet **Prix d’achat** affiche au plus dix hausses et dix baisses, selon le droit de gestion des articles du service. Déplier une ligne affiche les deux prix, les dates de facture et la référence. Le calcul compare les deux dernières dates de factures appliquées pour la même offre sur 365 jours, en euros HTVA à conditionnement égal. Les prix contradictoires pour une même date ne sont pas classés. Une pièce couvrant plusieurs services exige les accès associés. Le bilan annuel d’Analyse conserve sa méthode distincte.
+
+Dans **Articles → Comparer**, choisissez de 2 à 30 offres. Vérifiez la variété, le code fabricant et les formats. En cas de doute, contactez le fournisseur. Les libellés chocolatés permettent de repérer certains codes ou types discordants. Une ressemblance ne sélectionne aucun article. Pour un colis, confirmez son contenu total en kg, litres ou pièces avant le classement. Les derniers achats appliqués sont datés, avec priorité à la facture le même jour. Les prix de plus de 90 jours sont signalés et ceux de plus de 365 jours restent historiques. Les frais de livraison et les minimums de commande restent à prendre en compte.
+
+La direction peut enregistrer une sélection réutilisable. Chaque ouverture exige une nouvelle confirmation. Un changement de libellé, d’identité, de référence ou de format exige de resélectionner la ligne. Un groupe ne modifie ni les fiches, ni leurs prix, ni les offres utilisées dans les recettes.
+
+## Cha-Croque · atelier en travaux
+
+Le compte propriétaire peut ouvrir les six outils. Les autres accès et le droit de consultation de la carte restent inchangés.
+
+1. Dans **Ventes**, ouvrez **Clients et tarifs**. Créez un client et sa catégorie, puis une variété avec son nombre de pièces par barquette et les trois tarifs HTVA. Une recette en pièces ou en barquettes peut être associée à la variété.
+2. Enregistrez le bon de commande. Les coordonnées, la variété, le conditionnement et le prix sont copiés à l’enregistrement. Modifier le bon avant production réapplique les tarifs courants, à contrôler avant validation. Dès le premier lot, le bon est verrouillé.
+3. Dans **Production**, choisissez la date de livraison et dépliez les besoins par variété. Les ingrédients et les sous-recettes sont dimensionnés selon la fiche associée. L’enregistrement d’un lot se fait par commande et par variété, avec quantité, date, numéro et allergènes vérifiés. Aucune déduction de stock.
+4. Dans **Livraisons**, enregistrez tout ou partie du lot. Un bon correspond à cette livraison du lot. Le reliquat reste disponible. Vérifiez la saisie avant d’enregistrer, les lots et bons de livraison validés sont définitifs dans cette version.
+5. Dans **Facturation**, créez une seule préparation HTVA par bon livré. Cette pièce interne ne constitue pas une facture. Aucun calcul de TVA, transfert vers Octopus ni suivi bancaire. L’impression utilise le dialogue du navigateur.
+6. Dans **Réseaux sociaux**, organisez les brouillons de publications et de stories, les commentaires recopiés et les projets de réponse. Les dates et heures sont indicatives. Aucune lecture de compte social ni diffusion.
+7. Le **Tableau de bord** cumule les quantités et montants livrés. La marge utilise les coûts actuels, et reste à compléter si une recette ou un coût manque.
+
+## Installation de cette évolution
+
+Base Git 173585ef. La migration 20270101172321_stopflow_atelier.sql suit les quatre évolutions Recettes. Vérifier son absence avant installation et appliquer en une seule transaction avant le nouveau client. Elle complète les fonctions Recettes, crée la table privée pilot_atelier avec contrôle du propriétaire et ajoute les fonctions pilot_atelier et pilot_price_moves. Aucune modification des droits d’équipe. Les anciens clients ne savent pas éditer une fiche contenant une sous-recette. Faire actualiser les appareils avant la première utilisation. Pour un retour arrière, conserver la base, suspendre les modifications de fiches imbriquées et vérifier la compatibilité des lecteurs.
+
+En plus des commandes ci-dessus, utiliser `node --test tests/atelier.cjs tests/pilot-purchases.cjs` puis `STOPFLOW_ATELIER_ONLY=1 node tests/recipes-browser.cjs`. Les appels externes sont simulés. Pour les vérifications de navigation, utiliser également `tests/harmony-browser.cjs`. Le nouveau traitement des libellés ne change ni modèle, ni plafond, ni nombre d’appels.

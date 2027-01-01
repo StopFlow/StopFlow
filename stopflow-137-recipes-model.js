@@ -13,7 +13,7 @@
  const portions=x=>Number.isInteger(number(x))&&number(x)>=1&&number(x)<=100000;
  const fold=s=>String(s??'').toLowerCase().replaceAll('œ','oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  const search=(offers,term)=>{const words=fold(term).trim().split(/\s+/);
-   return offers.filter(o=>o.active&&words.every(w=>fold([o.label,o.vendor,o.ref].join(' ')).includes(w))).slice(0,40);
+   return offers.filter(o=>o.active&&words.every(w=>fold([o.label,o.vendor,o.ref,/\bcallebaut\b/i.test(o.label)?'chocolat':''].join(' ')).includes(w))).slice(0,40);
  };
  function makeLine(o){
    return {offer:o.id,qty:'',unit:automatic(o)?(kind(o.unit)==='mass'?'g':'ml'):'piece',
@@ -42,21 +42,65 @@
  }
  const work=x=>/^\d{1,6}$/.test(String(x??0).trim())?Number(x??0):null;
  const rate=x=>/^\d+(?:[.,]\d{1,2})?$/.test(String(x).trim())&&number(x)>=.01&&number(x)<=1e6?number(x):null;
- function summary(r,offers,target=r.servings){
+ // Les sous-recettes sont valorisées par unité produite. Les frais du
+ // sous-lot ne font pas partie du ratio matière et ne sont comptés qu'une fois.
+ function index(book,asof=null){
+   const out=new Map(book.offers.map(o=>{
+    if(!asof)return [o.id,o];
+    const hit=o.history?.findLast(([d])=>d<=asof);
+    const [pack,unit,cost]=hit?.[1]||[];
+    return [o.id,{...o,day:hit?.[0],cost,unit,pack,issue:cost?'':'missing'}];
+   }));
+   out.recipes=new Map(book.recipes.map(r=>[r.id,r]));
+   return out;
+ }
+ function includesRecipe(id,search,offers,seen=new Set()){
+   if(id===search)return true;
+   if(seen.has(id))return false;
+   seen.add(id);
+   return !!offers.recipes?.get(id)?.items.some(i=>i.recipe&&includesRecipe(i.recipe,search,offers,seen));
+ }
+ function history(r,book,offers){
+   const days=new Set(),seen=new Set();
+   function walk(sub){
+     if(!sub||seen.has(sub.id))return;
+     seen.add(sub.id);
+     for(const i of sub.items){
+       if(i.recipe)walk(offers.recipes.get(i.recipe));
+       else for(const [d] of offers.get(i.offer)?.history||[])days.add(d);
+     }
+   }
+   walk(r);
+   return Array.from(days).sort().slice(-60).map(day=>({day,per:summary(r,index(book,day)).per}));
+ }
+ function summary(r,offers,target=r.servings,seen=new Set(),cache=new Map()){
    const count=number(target), scale=portions(target)&&portions(r.servings)?count/number(r.servings):null;
-   const lines=r.items.map(i=>line(i,offers.get(i.offer),scale??1));
+   seen.add(r.id);
+   const lines=r.items.map(i=>{
+     if(!i.recipe)return line(i,offers.get(i.offer),scale??1);
+     const child=offers.recipes?.get(i.recipe),amount=number(i.qty)*(scale??1);
+     if(!child||seen.has(i.recipe)||!valid(i.qty)||i.unit!==child.unit)
+       return {amount,cost:null,key:'qty',error:'Vérifiez la sous-recette et sa quantité.'};
+     if(!cache.has(child.id))cache.set(child.id,summary(child,offers,child.servings,seen,cache));
+     const sub=cache.get(child.id),factor=amount/child.servings;
+     return {amount,cost:sub.total===null?null:sub.total*factor,raw:sub.material===null?null:sub.material*factor,
+       key:sub.total===null?'missing':null,error:sub.total===null?'Coût de la sous-recette à vérifier.':''};
+   });
+   seen.delete(r.id);
    const complete=scale!==null&&lines.length>0&&lines.every(it=>it.cost!==null);
-   const material=complete?lines.reduce((n,it)=>n+it.cost,0):null;
+   const material=scale!==null&&lines.length&&lines.every(it=>('raw' in it?it.raw:it.cost)!=null)?
+     lines.reduce((n,it)=>n+(it.raw??it.cost),0):null;
+   const subfees=complete?lines.reduce((n,it)=>n+(it.raw!=null?it.cost-it.raw:0),0):null;
    const extra=scale!==null&&number(r.extra)>=0?number(r.extra)*scale:null;
    const minutes=work(r.workMinutes),hourly=rate(r.hourlyRate);
    const time=scale===null||minutes===null?null:minutes*scale;
    const labour=time===0?0:time===null||hourly===null?null:time*hourly/60;
-   const total=complete&&extra!==null&&labour!==null?Number((material+labour+extra).toPrecision(14)):null;
+   const total=complete&&extra!==null&&labour!==null?Number((material+subfees+labour+extra).toPrecision(14)):null;
    const per=total===null?null:total/count;
    const sale=valid(r.sale)?number(r.sale):null;
-   const ratio=sale&&complete?100*material/(sale*count):null;
+   const ratio=sale&&material!==null?100*material/(sale*count):null;
    const margin=sale&&per!==null?sale-per:null;
-   return {lines,material,total,per,ratio,margin,extra,sale,scale,time,hourly,labour};
+   return {lines,material,subfees,total,per,ratio,margin,extra,sale,scale,time,hourly,labour};
  }
  function payload(r,offers,rights){
    const changes={};
@@ -65,6 +109,12 @@
     if(!portions(r.servings))throw Error('Indiquez un rendement entier de 1 à 100 000.');
     if(!r.items.length||r.items.length>100)throw Error('Choisissez de 1 à 100 ingrédients.');
     const items=r.items.map((i,k)=>{
+     if(i.recipe){
+       const child=offers.recipes?.get(i.recipe);
+       if(!child||includesRecipe(child.id,r.id,offers)||child.unit!==i.unit||!valid(i.qty))
+         throw Error('Vérifiez la sous-recette et la quantité à la ligne '+(k+1)+'.');
+       return {recipe:i.recipe,qty:number(i.qty),unit:child.unit};
+     }
      const o=offers.get(i.offer), c=line(i,o);
      if(['archived','pack','changed','qty','unit'].includes(c.key))throw Error('Ingrédient '+(k+1)+' · '+c.error);
      return {offer:i.offer,qty:number(i.qty),unit:i.unit,
@@ -96,6 +146,6 @@
  function money(x,zero){
    return number(x)>=(zero?0:0.0001)&&number(x)<=1e6&&/^\d+(?:[,.]\d{1,4})?$/.test(String(x).trim());
  }
- const api={units,kind,automatic,number,portions,fold,search,makeLine,formatChanged,line,summary,payload};
+ const api={index,history,includesRecipe,units,kind,automatic,number,portions,fold,search,makeLine,formatChanged,line,summary,payload};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.stopflowRecipeModel=Object.freeze(api);
 })(globalThis);

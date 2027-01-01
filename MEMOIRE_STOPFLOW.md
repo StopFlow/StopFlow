@@ -4,6 +4,10 @@
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
+## Atelier Cha-Croque et achats · 1er janvier 2027
+
+Évolution à partir de 173585ef. Lire [Recettes et Cha-Croque](docs/pilot/RECETTES-CHACROQUE.md) pour l’ordre des migrations et les limites. La carte reste en travaux. Les six outils de l’atelier et la mémorisation des comparaisons sont réservés au propriétaire. Les bons, préparations de facture et brouillons sociaux restent internes. Aucune synchronisation de stock, aucune transmission externe. Les recettes partagées acceptent les sous-recettes, avec une reconstitution des coûts par date à composition actuelle. Cuisine et Salle conservent leurs droits de gestion des articles pour les variations de prix. Aucune fusion automatique des offres. Les indications de format au scan ne modifient pas le budget.
+
 ## Travail dans les fiches recettes · 1er janvier 2027
 
 [Durée et coûts de fabrication](docs/pilot/RECETTES-CHACROQUE.md). Indiquer les minutes de travail cumulées du lot. Le forfait horaire reste vide jusqu’à la saisie. Avec une durée sans tarif, le coût et la marge restent incomplets. L’édition technique permet de renseigner la durée. L’accès aux coûts est nécessaire pour voir le tarif et l’ajuster avec le droit d’édition. Le PDF ne reprend que la durée. La simulation des quantités ajuste aussi le temps. Vérifier les migrations stopflow_recipe_labour puis stopflow_recipe_rate_optional après stopflow_recipe_sheets. Aucun changement de profil.
