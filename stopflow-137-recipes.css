@@ -35,7 +35,14 @@
 #sf137Recipes .r-layout.no-money{grid-template-columns:1fr}
 #sf137Recipes .r-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 #sf137Recipes .r-identity{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
-#sf137Recipes .r-notes{white-space:pre-wrap;line-height:1.65}
+#sf137Recipes h3 label{display:block;color:inherit;font:inherit;margin-bottom:10px}
+#sf137Recipes [data-assist]{scroll-margin-top:100px}
+#sf137Recipes [data-assist] .r-tools{margin-top:14px;justify-content:flex-start}
+#sf137Recipes .r-steps{padding:0 0 0 1.65em;margin:10px 0 0;list-style:decimal;line-height:1.55}
+#sf137Recipes .r-steps li{padding-left:6px;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
+#sf137Recipes .r-steps li::marker{font-weight:750;color:var(--brand)}
+#sf137Recipes .r-review{background:#f2f6ff;padding:16px;border-radius:12px;margin-top:16px}
+#sf137Recipes .r-review p{border-top:1px solid var(--line137);margin-top:14px;padding-top:12px;font-size:14px}
 #sf137Recipes .r-item{border-top:1px solid #e0e9f4;margin-top:16px;padding-top:16px}
 #sf137Recipes .r-item .r-row{gap:10px}
 #sf137Recipes .r-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:0 1 208px;align-items:end}

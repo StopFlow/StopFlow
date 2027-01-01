@@ -16,6 +16,7 @@ async function scenario(browser,db,width,role){
  const kitchen=role==='kitchen',manager=role==='owner',rights=kitchen?['recipes.view']:[];
  await db.use(manager?1:2,rights);
  const f=fixture();f.setManager(manager);
+ const mock=require('./fixtures/recipe-server.cjs').server(db.db);
  const ctx=await browser.newContext({viewport:{width,height:width===1024?768:875},hasTouch:true,isMobile:true,serviceWorkers:'block',locale:'fr-BE'});
  const errors=[];
  let nRead=0;
@@ -26,6 +27,11 @@ async function scenario(browser,db,width,role){
   const json=body=>r.fulfill({json:body,headers});
   try{
    if(url.origin===origin){
+    if(p==='/api/recipe-sheet'){
+      const v=await mock.run(req.postDataJSON(),req.headers().authorization);
+      if(v.file)return r.fulfill({body:v.file,contentType:'application/pdf'});
+      return r.fulfill({status:v.http,json:v.data});
+    }
     if(p==='/api/teo-journal')return require('./fixtures/teo-rights.cjs')(r);
     const file=path.resolve(root,p==='/'?'index.html':p.slice(1));assert(file.startsWith(root+path.sep));
     return r.fulfill({body:fs.readFileSync(file),contentType:type[path.extname(file)]||'application/octet-stream'});
@@ -85,6 +91,23 @@ async function scenario(browser,db,width,role){
    await tapCard('zone:cuisine');await tapCard('recipes.view');
   }
   await box.locator('[data-list]').waitFor();await check('library');
+  if(kitchen)assert.equal(await box.locator('[data-rec=new]').count(),0);
+  const review=async()=>{
+    const draft='faire fondre le chocolat incorporer delicatement la creme';
+    await field('notes').fill(draft);
+    await tap('correct');await p.locator('[data-dialog-cancel]').tap();
+    assert.equal(mock.calls.length,0);
+    for(const choice of ['reject','apply','apply']){
+      await tap('correct');await p.locator('[data-dialog-accept]').tap();
+      await box.locator('[data-rec=apply]').waitFor();assert.equal(await field('notes').inputValue(),draft);
+      assert.equal(await box.locator('.r-review li').count(),2);await check('review');
+      await tap(choice);
+      if(choice==='reject')assert.equal(await field('notes').inputValue(),draft);
+      else if(mock.calls.length===2){await tap('undo');assert.equal(await field('notes').inputValue(),draft);}
+    }
+    assert.equal(await field('notes').inputValue(),'Faire fondre le chocolat.\n\nIncorporer délicatement la crème.');
+    assert.equal(mock.calls.length,3);
+  };
   if(manager&&width===1366){
    await tap('new');await field('title').fill('Mousse au chocolat');await field('servings').fill('40');await field('unit').first().selectOption('portion');
    await field('sale').fill('5');await field('extra').fill('4,8');
@@ -94,22 +117,38 @@ async function scenario(browser,db,width,role){
     if(size){await field('content').last().fill(size);await field('contentUnit').last().selectOption(unit);if(unit==='kg')await field('unit').last().selectOption('g');}
     await field('qty').last().fill(qty);
    }
-   await check('edit');await tap('save');
+   await check('edit');await review();await tap('save');
   }else await tap('detail');
   await field('target').waitFor();await field('target').fill('80');
   await check('detail');
+  assert.equal(await box.locator('.r-steps li').count(),2);
+  if(width===1366)assert.equal(mock.snapshots.length,1);
+  // Chromium sans visionneuse PDF télécharge la fiche ouverte dans un onglet.
+  const download=p.waitForEvent('download');await tap('pdf');const file=await download;
+  assert.equal(fs.readFileSync(await file.path()).subarray(0,5).toString(),'%PDF-');
+  const copy=box.locator('a[download]');assert.match(await copy.getAttribute('download'),/v\d+\.pdf$/);
+  if(kitchen){
+    const fromLink=p.waitForEvent('download');await copy.tap();
+    assert.match((await fromLink).suggestedFilename(),/v\d+\.pdf$/);
+  }
   assert.match(await box.locator('[data-amount]').first().textContent(),/1\s?600 g/);
   if(kitchen){
-    assert.equal(await box.locator('[data-totals],[data-rec=edit],[data-value]').count(),0);
+    assert.equal(await box.locator('[data-totals],[data-rec=edit],[data-value],[data-rec=correct],textarea').count(),0);
     assert(!/€|marge|prix|HTVA/i.test(await box.innerText()));
   }else{
     assert.match(await box.locator('.r-total').innerText(),/40,00/);
-    await tap('edit');await check('edit');await tap('cancel');await field('target').waitFor();
+    await tap('edit');await check('edit');
+    if(width===390){await review();await field('notes').fill('Faire fondre le chocolat.\n\nAjouter la crème délicatement.');await tap('save');}
+    else await tap('cancel');
+    await field('target').waitFor();
     await home();await tapCard('zone:cuisine');await tapCard('recipes.view');await tap('detail');await field('target').waitFor();
     assert.match(await box.locator('.r-total').innerText(),/20,00/);
     await home();await p.evaluate(()=>window.stopflowPilotTeam.open());
     const all=p.locator('[aria-label="Tout le module Recettes"]'),perm=k=>p.locator('[data-pilot-permission="recipes.'+k+'"]');
     await all.check();assert(await perm('sales').isChecked());await all.uncheck();
+    await perm('view').check();assert(!await perm('manage').isChecked());
+    await perm('view').uncheck();await perm('manage').check();assert(await perm('view').isChecked());
+    await perm('view').uncheck();assert(!await perm('manage').isChecked());
     await perm('margin').check();assert(await perm('costs').isChecked()&&await perm('view').isChecked());
     assert(!await perm('manage').isChecked()&&!await perm('sales').isChecked());
     await perm('view').uncheck();assert(!await perm('margin').isChecked());

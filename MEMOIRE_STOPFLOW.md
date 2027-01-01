@@ -4,6 +4,10 @@
 
 > **Données réelles.** Le nom historique « Données fictives » peut encore apparaître dans le manifeste. Le pilote contient notamment de vraies réservations. Utiliser des données isolées pour les essais. Ne jamais réinitialiser le pilote, rejouer les jeux de données ou écraser un plan pour tester un correctif.
 
+## Préparation et PDF des recettes · 1er janvier 2027
+
+[Utiliser la correction et les fiches PDF](docs/pilot/RECETTES-CHACROQUE.md). La consultation autorise la lecture du PDF. La création, la modification technique et la correction facultative par IA nécessitent le droit supérieur. Les coûts, les marges et les tarifs restent séparés. Une proposition doit être relue et acceptée avant de figurer dans le brouillon. L’enregistrement génère le PDF de référence sans données de prix. Vérifier la migration stopflow_recipe_sheets après stopflow_recettes_chacroque. Aucun changement de compte. Les tests isolés simulent les réponses IA.
+
 ## Recettes et Cha-Croque · 1er janvier 2027
 
 [Guide des fiches, des droits et du calcul](docs/pilot/RECETTES-CHACROQUE.md). La direction a demandé une mise à disposition sur le pilote après vérification, sans réaffectation des droits des comptes existants. La carte Cha-Croque porte la mention « En travaux ». Cuisine et Cha-Croque ouvrent les mêmes fiches. Les prix proviennent des achats HTVA validés. Toute conversion de colis non explicite doit être fournie. Le tarif reste manuel.

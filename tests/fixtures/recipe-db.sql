@@ -120,3 +120,11 @@ insert into public.pilot_trade_documents values ('00000000-0000-4000-8000-000000
 insert into public.pilot_price_history select gen_random_uuid(),('00000000-0000-4000-8000-0000000000'||v.id)::uuid,
  '00000000-0000-4000-8000-000000000020','2026-12-01',v.pack,v.unit,v.price,'HT',v.discount
  from (values (11,1,'piece',25,20),(12,1,'piece',6,0),(13,5,'kg',5,0),(14,1,'l',6,0),(15,1,'l',1.25,0)) v(id,pack,unit,price,discount);
+
+-- Simulation locale de la preuve serveur du pilote, sans secret réel.
+create schema extensions;
+create function extensions.digest(text,text) returns bytea language sql immutable as $$
+ select sha256(convert_to($1,'UTF8')) where $2='sha256'
+$$;
+create table private.pilot_ai_budget(id boolean primary key, server_token_hash bytea);
+insert into private.pilot_ai_budget values(true,extensions.digest(repeat('x',64),'sha256'));

@@ -89,6 +89,7 @@
  }
  async function load(id=null,notice='',quiet=false){
    const s=S;if(!s||s.busy||s.dirty)return;
+   s.ai=null;s.undo=null;s.original=null;
    const token=++seq,oldTarget=s.target;
    if(!quiet){s.view='loading';shell('<p>Lecture des fiches et des derniers achats…</p>');}
    try{
@@ -152,17 +153,97 @@
     ${edit&&changed&&o?.active?btn('reset-pack','Revoir le conditionnement'):''}
     <small data-issue class="r-alert"></small></article>`;
  }
+ function stepList(lines){
+   const numbered=lines.length>1&&lines.every((x,k)=>new RegExp('^'+(k+1)+'[.)]\\s+').test(x));
+   return `<ol class="r-steps">${lines.map(x=>`<li>${esc(numbered?x.replace(/^\d+[.)]\s+/,''):x)}</li>`).join('')}</ol>`;
+ }
+ function preparation(r,write){
+   if(!write)return r.notes?`<h3>Préparation</h3>${stepList(r.notes.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))}`:'';
+   return `<h3><label for="sf137Preparation">Préparation</label></h3><textarea id="sf137Preparation" rows="6" data-rfield="notes" maxlength="8000" placeholder="Décrivez les gestes dans l’ordre, la cuisson et le dressage.">${esc(r.notes)}</textarea>
+   <small>Une étape par ligne. Tous les lecteurs voient ce texte sur la fiche et dans le PDF. Gardez les prix et les informations privées hors de ce champ.</small>
+   <div data-assist aria-live="polite"></div>`;
+ }
+ function assistant(notice=''){
+   const el=node().querySelector('[data-assist]');if(!el)return;
+   el.innerHTML=S.ai?`<div class="r-review"><h3>Proposition de l’IA</h3>
+     ${stepList(S.ai)}<p>Comparez avec votre texte. Vérifiez les ingrédients, les gestes, les durées et les températures.</p>
+     <div class="r-tools">${btn('reject','Garder mon texte')}${btn('apply','Utiliser ces étapes','primary')}</div></div>`:
+     `<div class="r-tools">${S.undo!=null?btn('undo','Rétablir mon texte'):''}${btn('correct','Corriger et mettre en page avec l’IA')}</div>
+     ${notice?`<p>${esc(notice)}</p>`:''}`;
+ }
+ async function request(s,body){
+   const auth=(await supabaseClient.auth.getSession()).data?.session;
+   if(!alive(s)||!auth?.access_token||auth.user?.id!==s.actor)throw Error('ACCESS');
+   const res=await fetch('/api/recipe-sheet',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+auth.access_token},
+      body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(body.action==='correct'?82000:30000)});
+   if(!res.ok)throw Error((await res.json()).safeCode);
+   if(body.action==='pdf'){
+     if(!res.headers.get('content-type')?.startsWith('application/pdf'))throw Error('PDF');
+     return res.blob();
+   }
+   return res.json();
+ }
+ async function correct(){
+   const s=S,text=s.r.notes;
+   if(!text.trim()){assistant('Commencez par écrire la préparation.');node().querySelector('[data-rfield=notes]').focus();return;}
+   if(!await root.stopflowDialogs.confirm('Seul le texte de la préparation sera transmis à OpenAI. Retirez les informations confidentielles. Cet appel utilise le budget IA du pilote. Vous pourrez comparer les deux versions avant de choisir.',
+     {title:'Corriger la préparation',accept:'Demander la correction'}))return;
+   if(!alive(s)||s.view!=='edit'||text!==s.r.notes||s.busy||!s.book.rights.edit)return;
+   assistant('Correction en cours…');busy(true);
+   try{
+     const response=await request(s,{action:'correct',id:crypto.randomUUID(),text,consent:true});
+     if(!alive(s)||s.r.notes!==text)return;
+     if(!response.steps?.length)throw Error('NO_STEPS');
+     s.ai=response.steps;assistant();
+     node().querySelector('[data-assist]').scrollIntoView({block:'start'});
+   }catch(e){
+     if(!alive(s))return;
+     const why={PROPOSAL_REFUSED:'La proposition est à revoir. Une quantité, une unité ou le format a pu changer.',
+       AI_LIMIT:'Le budget d’essai de l’IA est atteint.',ACCESS:'Vérifiez votre accès aux modifications.'};
+     assistant((why[e.message]||'Correction indisponible.')+' Votre texte est conservé. Vous pouvez l’enregistrer sans IA.');
+   }finally{if(alive(s))busy(false);}
+ }
+ function replaceText(action){
+   const s=S,el=node().querySelector('[data-rfield=notes]');
+   if(action==='undo'&&s.undo!=null){s.r.notes=s.undo;s.undo=null;}
+   else if(action==='apply'&&s.ai){s.undo=s.r.notes;s.r.notes=s.ai.join('\n\n');}
+   else if(action!=='reject')return;
+   s.ai=null;el.value=s.r.notes;track();
+   assistant(action==='apply'?'Relisez et ajustez les étapes, puis enregistrez la recette.':'Votre texte est conservé.');
+   el.scrollIntoView({block:'center'});el.focus({preventScroll:true});
+ }
+ async function download(){
+   const s=S,r=s.r;
+   seq++;busy(true);message('Ouverture du PDF…');
+   try{
+     const file=await request(s,{action:'pdf',id:r.id,revision:r.revision});
+     if(!alive(s)||s.r!==r)return;
+     const name=r.title.replace(/[^\p{L}\d -]+/gu,' ').trim().slice(0,80)+' - v'+r.revision+'.pdf';
+     const url=URL.createObjectURL(new File([file],name,{type:'application/pdf'}));
+     const link=document.createElement('a');
+     link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+     message('PDF de la recette enregistrée · '+countLabel(r)+' · version '+r.revision+'. ');
+     node().querySelector('[data-message]').append(link);
+     // Comme les autres PDF du pilote, ouvrir dans un onglet. Garder un
+     // lien manuel nommé si le navigateur bloque l’ouverture automatique.
+     link.click();link.download=name;link.textContent='Télécharger une copie';
+     setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},60000);
+   }catch(e){
+     if(!alive(s))return;
+     if(e.message==='ACCESS')return denied();
+     message(e.message==='RELOAD'?'La recette a changé. Actualisez la fiche avant de télécharger le PDF.':'PDF indisponible. Réessayez dans un instant.',true);
+   }finally{if(alive(s))busy(false);}
+ }
  function showRecipe(){
    const r=S.r, rights=S.book.rights,editing=S.view==='edit',write=editing&&rights.edit;
    const heading=editing?(r.revision?'Modifier la fiche':'Nouvelle recette'):esc(r.title);
    const technical=write?`<div class="r-identity"><label>Nom de la recette<input maxlength="120" data-rfield="title" value="${esc(r.title)}" placeholder="Ex. Mousse au chocolat"></label>
      ${num('servings',r.servings,'Rendement réel')}${select('unit',r.unit,'Unité produite',Object.keys(names))}</div>`:
      `<div class="r-row"><div><small>Rendement de la recette</small><b>${countLabel(r)}</b></div>${num('target',S.target,'Quantité à préparer')}</div>`;
-   const editableNotes=write?`<label>Préparation<textarea rows="5" data-rfield="notes" maxlength="8000" placeholder="Étapes, cuisson et dressage">${esc(r.notes)}</textarea></label>`:
-     r.notes?`<h3>Préparation</h3><p class="r-notes">${esc(r.notes)}</p>`:'';
-   const controls=editing?btn('cancel','Annuler')+btn('save','Enregistrer','primary'):btn('refresh','Actualiser')+
+   const editableNotes=preparation(r,write);
+   const controls=editing?btn('cancel','Annuler')+btn('save','Enregistrer','primary'):btn('refresh','Actualiser')+btn('pdf','Fiche PDF · '+countLabel(r))+
       (rights.edit||rights.sale?btn('edit',rights.edit?'Modifier':'Modifier le prix','primary'):'');
-   shell(`<header class="r-hero"><div><small>Fiche technique</small><h2>${heading}</h2></div><div class="r-tools">${controls}</div></header>
+   shell(`<header class="r-hero"><div><small>Fiche technique${r.revision?' · v'+r.revision:''}</small><h2>${heading}</h2></div><div class="r-tools">${controls}</div></header>
    <div class="r-layout ${!rights.cost&&!rights.sale?'no-money':''}">
    <div class="r-main"><section class="r-panel">${technical}<small class="r-alert" data-count-error></small></section>
    <section class="r-panel"><div class="r-row"><h3>Ingrédients</h3>${write?btn('pick','+ Ajouter un article'):''}</div>
@@ -172,6 +253,7 @@
    ${editing&&rights.sale?num('sale',r.sale,'Prix de vente unitaire (€)'):''}
    <div data-totals aria-live="polite"></div></aside>`:''}</div>
    ${editing?`<footer class="r-tools">${controls}</footer>`:''}`);
+   if(write)assistant();
    totals();
  }
  function totals(){
@@ -218,6 +300,11 @@
    if(S.view!=='edit')return;
    const row=el.closest('[data-line]'),i=row?S.r.items[+row.dataset.line]:S.r;
    if(!Object.hasOwn(i,name))return;
+   if(name==='notes'){
+     if(!S.book.rights.edit)return;
+     const stale=S.ai;S.ai=null;S.undo=null;
+     if(stale||node().querySelector('[data-assist] p,[data-rec=undo]'))assistant(stale?'Votre texte a changé. La proposition a été écartée.':'');
+   }
    i[name]=el.value;
    if(name==='contentUnit'){
      if(M.kind(i.unit)!==M.kind(el.value))i.unit=({mass:'g',volume:'ml',count:'piece'})[M.kind(el.value)];
@@ -233,6 +320,7 @@
  }
  async function save(){
    const s=S,r=s.r;
+   if(s.ai){message('Choisissez votre texte ou la proposition avant d’enregistrer.',true);node().querySelector('[data-assist]').scrollIntoView({block:'center'});return;}
    let changes;
    try{changes=M.payload(r,s.offers,s.book.rights);}
    catch(e){message(e.message,true);top();return;}
@@ -241,7 +329,11 @@
      const ack=await rpc('pilot_recipe_save',{p_id:r.id,p_revision:r.revision,p_changes:changes});
      if(!alive(s))return;
      if(ack.id!==r.id||ack.revision!==r.revision+1)throw Error('NOT_CONFIRMED');
-     busy(false);s.dirty=false;await load(r.id,'Fiche enregistrée.');
+     s.dirty=false;message('Fiche enregistrée. Création du PDF…');
+     const ready=await request(s,{action:'prepare',id:r.id,revision:ack.revision}).then(data=>data.ready).catch(()=>false);
+     if(!alive(s))return;
+     busy(false);
+     await load(r.id,ready?'Fiche et PDF enregistrés.':'Recette enregistrée. Utilisez « Fiche PDF » pour réessayer la création du document.');
    }catch(e){
      if(!alive(s))return;
      busy(false);
@@ -264,11 +356,14 @@
    if(a==='list')return load();
    if(a==='refresh')return load(s.r?.id,'',s.view==='detail');
    if(a==='detail')return load(b.dataset.id);
+   if(a==='pdf'&&s.view==='detail')return download();
    if(a==='new'&&s.book.rights.edit)return edit(true);
    if(a==='edit'&&(s.book.rights.edit||s.book.rights.sale))return edit(false);
    if(s.view!=='edit')return;
    if(a==='save')return save();
    if(!s.book.rights.edit)return;
+   if(a==='correct')return correct();
+   if(['apply','reject','undo'].includes(a))return replaceText(a);
    if(a==='pick')return pick();
    if(a==='close')return closeResults();
    const k=Number(b.closest('[data-line]')?.dataset.line);

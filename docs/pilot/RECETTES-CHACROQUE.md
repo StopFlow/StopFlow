@@ -15,14 +15,22 @@ La fiche utilise le prix du colis HTVA déjà remisé. Elle suit les factures ap
 
 Coût de fabrication = matières + autres frais saisis. Coût unitaire = coût de fabrication / rendement. Ratio matière = 100 × coût matière unitaire / vente HTVA. Marge unitaire = vente HTVA − coût unitaire. Les calculs gardent les décimales jusqu’à l’affichage. La marge ne couvre que les frais renseignés.
 
+## Préparation et fiche PDF
+
+1. Dans **Nouvelle recette** ou **Modifier**, écrivez la préparation. Un retour à la ligne crée une étape. N’indiquez aucune donnée privée ou financière dans les champs visibles en cuisine.
+2. Pour une relecture facultative, cliquez sur **Corriger et mettre en page avec l’IA**. Confirmez uniquement si le texte de préparation peut être envoyé à OpenAI. Le catalogue et les champs financiers restent dans StopFlow.
+3. Vérifiez le sens, les ingrédients, les gestes, les durées, les quantités et les températures. Le contrôle automatique de certaines mesures ne garantit pas la fidélité de la proposition. **Garder mon texte** écarte la proposition. **Utiliser ces étapes** la copie dans le brouillon. **Rétablir mon texte** permet de revenir immédiatement au texte initial avant une nouvelle saisie.
+4. Adaptez si nécessaire puis choisissez **Enregistrer**. Si l’IA est indisponible, la rédaction et la sauvegarde manuelles restent possibles. Pour modifier ensuite, rouvrez la recette, cliquez sur **Modifier**, corrigez et enregistrez une nouvelle version.
+5. Le bouton **Fiche PDF** ouvre la version enregistrée au rendement d’origine, y compris si une autre quantité est simulée à l’écran. Le PDF ne reprend aucun champ financier. Le serveur lit les données techniques et conserve le PDF en privé. En cas d’interruption après la sauvegarde, **Fiche PDF** permet de produire le document manquant. Seule la version courante est accessible. Une copie téléchargée peut être modifiée en dehors du logiciel sans changer le document dans StopFlow.
+
 ## Accès
 
 La direction ouvre Équipe, choisit la personne et règle **Recettes** ou **Cha-Croque**. Aucune affectation de compte n’est effectuée à l’installation. L’administration conserve son accès intégral habituel.
 
 | Droit global | Portée |
 | --- | --- |
-| recipes.view | Lecture des fiches, ingrédients et quantités. |
-| recipes.manage | Création et modification technique avec consultation. Recherche des offres Cuisine, et Salle si le catalogue Salle est accessible. |
+| recipes.view | Lecture des fiches et des PDF, adaptation temporaire des quantités. |
+| recipes.manage | Création, modification technique et correction IA avec consultation. Recherche des offres Cuisine, et Salle si le catalogue Salle est accessible. |
 | recipes.costs | Consultation des prix et coûts. Avec modification technique, saisie des frais du lot. |
 | recipes.margin | Lecture du tarif, du ratio et de la marge avec accès aux coûts. |
 | recipes.sales | Lecture et modification du prix de vente avec consultation. |
@@ -33,9 +41,11 @@ La case **Tout le module** porte sur le groupe concerné. Cumuler la consultatio
 ## Installation et contrôles
 
 - Base Git de cette évolution, 4544ca99. Seul le pilote est concerné. Vérifier la migration enregistrée sous le nom stopflow_recettes_chacroque avant toute intervention. Ne pas rejouer le fichier déjà installé.
+- Complément depuis 29d1fcc8, migration stopflow_recipe_sheets après stopflow_recettes_chacroque. PDF privés, contrôle de la révision et journal des consommations sans les brouillons. Le point d’entrée /api/recipe-sheet vérifie la session via la fonction pilot_recipe_sheet et la preuve du serveur déjà utilisée pour les menus. Le PDF fonctionne sans clé OpenAI. Aucune nouvelle variable pour le pilote.
+- Une confirmation par appel IA. La réservation et le suivi de consommation sont propres aux recettes. Plafond d’essai estimatif cumulé de 0,50 USD, sans renouvellement automatique. Les demandes incertaines conservent une réservation prudente si la consommation est inconnue. Aucune relance automatique. Avant de modifier le modèle ou le plafond, réévaluer les montants de la migration avec la direction.
 - Table privée pilot_recipes, règles de consultation et d’écriture côté serveur, version de fiche obligatoire. Le navigateur n’enregistre aucune recette dans son stockage persistant. Les modifications simultanées sont refusées. Les montants masqués ne sont ni renvoyés ni écrasés par l’éditeur technique.
 - Les fonctions publiques pilot_recipe_book et pilot_recipe_save s’exécutent sous le rôle de l’appelant. La lecture limitée et l’écriture contrôlée passent par les fonctions privées sf137_book et sf137_save. Les droits restent ceux de profile_permissions et du contrôle des comptes actifs.
-- Tester avec Node 22 ou supérieur et @electric-sql/pglite 0.6.3 dans un dossier de dépendances isolé et accessible par NODE_PATH. Exécuter `node --test tests/recipes.cjs tests/pilot-team-ui.cjs`. Pour les parcours tactiles, définir STOPFLOW_AUTH_DIRECTORY vers l’application assemblée et utiliser playwright-core et Chromium. Exécuter `node tests/recipes-browser.cjs` et `node tests/pilot-team-permissions.cjs`. CHROMIUM_PATH peut indiquer le binaire pour le test Recettes. Les demandes de connexion et les données de l’équipe sont simulées, les opérations des recettes vont dans PostgreSQL en mémoire.
+- Tester avec Node 22 ou supérieur et @electric-sql/pglite 0.6.3 dans un dossier de dépendances isolé et accessible par NODE_PATH. Exécuter `node --test tests/recipes.cjs tests/recipe-sheets.cjs tests/pilot-team-ui.cjs`. Pour les parcours tactiles, définir STOPFLOW_AUTH_DIRECTORY vers l’application assemblée et utiliser playwright-core et Chromium. Exécuter `node tests/recipes-browser.cjs` et `node tests/pilot-team-permissions.cjs`. CHROMIUM_PATH peut indiquer le binaire pour le test Recettes. Les demandes de connexion, les données de l’équipe et les réponses IA sont simulées. Les opérations des recettes passent par PostgreSQL en mémoire et le rendu PDF utilise pdf-lib du projet.
 - En cas de retour au code antérieur, préserver les fiches et les droits en base. Vérifier la compatibilité des formulaires Équipe avant toute modification des accès via une version plus ancienne.
 
 Le suivi historique des coûts, les sous-recettes, la gestion commerciale, la production, les lots, les livraisons, Octopus et les publications de marque restent hors de cette première livraison. Aucune commande, facture ou publication externe n’est émise.

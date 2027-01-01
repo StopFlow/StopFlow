@@ -6,7 +6,7 @@
   const TARGET = 'https://mmrdpyhoawwoplbzqwag.supabase.co';
   const GROUPS = [
     ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.readings.use','Relever les températures'],['temperatures.equipment.manage','Gérer les appareils de froid'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
-    ['Recettes', 'global', [['recipes.view','Consulter et adapter les quantités'],['recipes.manage','Créer et modifier les recettes'],['recipes.costs','Consulter les coûts de fabrication'],['recipes.margin','Voir les ratios et les marges'],['recipes.sales','Modifier les prix de vente HTVA']]],
+    ['Recettes', 'global', [['recipes.view','Consulter les fiches et les PDF, adapter les quantités à l’écran'],['recipes.manage','Créer et modifier les recettes, utiliser la correction IA'],['recipes.costs','Consulter les coûts de fabrication'],['recipes.margin','Voir les ratios et les marges'],['recipes.sales','Modifier les prix de vente HTVA']]],
     ['Cha-Croque', 'global', [['chacroque.view','Ouvrir Cha-Croque (en travaux)']]],
     ['Salle', 'salle', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Entretien & hygiène', 'nettoyage', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
