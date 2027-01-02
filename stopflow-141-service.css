@@ -1,0 +1,80 @@
+/* Carnet et pannes, vue compacte pour tablette et téléphone. */
+#sf141Journal{--j-ink:#172e51;--j-sub:#506480;--j-line:#d8e3f2;--j-blue:#184dc5;font:inherit;color:var(--j-ink);font-size:15px;line-height:1.45}
+#sf141Journal *,#sf141Journal{box-sizing:border-box;min-width:0}
+#sf141Journal .j-shell{max-width:1180px;margin:auto;padding:12px 0 96px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#sf141Journal :where(h2,h3,p,strong,span,b,small,label){margin:0;white-space:normal;overflow-wrap:anywhere;line-height:1.43}
+#sf141Journal h2{color:var(--j-ink);font-size:clamp(23px,3vw,31px);letter-spacing:-.03em;line-height:1.2}
+#sf141Journal h3{color:var(--j-ink);font-size:18px;line-height:1.28}
+#sf141Journal small{display:block;color:var(--j-sub);font-weight:450;font-size:13px}
+#sf141Journal :is(.j-head,.j-caption,.j-tabs,.j-filters,.j-tags,.j-shortcuts,footer){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#sf141Journal :is(.j-head,.j-caption){justify-content:space-between}
+#sf141Journal .j-head p{margin-top:5px;color:var(--j-sub)}
+#sf141Journal :is(.j-controls,.j-panel,.j-entry,.j-empty){padding:20px;display:grid;gap:14px;background:white;border-radius:17px;border:1px solid var(--j-line);box-shadow:0 2px 6px #152f5304;grid-template-columns:minmax(0,1fr)}
+#sf141Journal .j-entry{align-content:start;gap:9px}
+#sf141Journal .j-panel{width:100%;max-width:750px;margin:auto;padding:clamp(16px,3vw,30px);gap:19px}
+#sf141Journal .j-controls{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;padding:16px}
+#sf141Journal .j-filters{align-items:end}
+#sf141Journal button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:white;color:var(--j-ink);padding:9px 14px;border:1px solid var(--j-line);border-radius:11px;cursor:pointer;font:inherit;font-weight:650;font-size:14px;line-height:1.3;letter-spacing:normal;white-space:normal;text-align:center;max-width:100%;touch-action:manipulation}
+#sf141Journal button svg{flex:none}
+#sf141Journal button:disabled{opacity:.55;cursor:default}
+#sf141Journal .j-primary{color:#fff;background:var(--j-blue);border-color:var(--j-blue);font-size:15px}
+#sf141Journal .j-tabs,#sf141Journal .j-shortcuts{gap:4px}
+#sf141Journal :is(.j-tabs,.j-shortcuts) button{padding:9px 11px;background:#f4f7fc;border-color:transparent;color:#486080}
+#sf141Journal :is(.j-tabs,.j-shortcuts) button[aria-pressed=true],#sf141Journal .j-strong{background:#e8efff;border-color:#acc8fa;color:#1746ac}
+#sf141Journal .j-link{padding:6px 12px;color:#8a4807;background:#fff3dc;border-color:#f5d795}
+#sf141Journal button:focus-visible,#sf141Journal :is(input,textarea,select):focus-visible{outline:3px solid #7eacff;outline-offset:2px}
+@media (hover:hover){#sf141Journal button:not(:disabled):hover{filter:brightness(.96);border-color:#8eaddf}}
+#sf141Journal .j-caption{color:var(--j-sub);padding:0 4px;gap:6px}
+#sf141Journal .j-caption strong:first-letter{text-transform:uppercase}
+#sf141Journal .j-grid,#sf141Journal .j-pair{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#sf141Journal .j-empty{grid-column:1/-1;justify-items:center;text-align:center;gap:12px;padding:35px 12px;color:var(--j-sub)}
+#sf141Journal .j-empty svg{width:35px;height:35px;color:#6280ae}
+#sf141Journal .j-tags{gap:6px}
+#sf141Journal .j-tag{font-size:12px;padding:4px 10px;color:#394f6d;background:#edf2f8;border-radius:30px;font-weight:700}
+#sf141Journal .j-tag.green{color:#106240;background:#e1f8ed}
+#sf141Journal .j-tag.blue{color:#1745a4;background:#e9f0ff}
+#sf141Journal .j-tag.amber{color:#874604;background:#fff1d2}
+#sf141Journal .j-tag.red{color:#a12729;background:#ffe8e8}
+#sf141Journal .j-urgent{border-left:4px solid #cc4343}
+#sf141Journal .j-body,#sf141Journal .j-follow p{font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+#sf141Journal .j-follow{display:grid;gap:5px;border-radius:10px;background:#f2f6fc;padding:13px}
+#sf141Journal .j-follow b{font-size:13px}
+#sf141Journal footer{border-top:1px solid #e6edf7;padding-top:13px;margin-top:3px;justify-content:flex-end;gap:8px;position:static;background:none}
+#sf141Journal .j-pages{justify-content:center}
+#sf141Journal .j-panel label,#sf141Journal .j-filter{display:grid;gap:6px;color:var(--j-ink);font-size:14px;font-weight:650}
+#sf141Journal .j-filter{font-size:13px;color:var(--j-sub)}
+#sf141Journal :is(select,input:not([type=checkbox]),textarea){display:block;font:inherit;font-size:16px;font-weight:450;max-width:100%;width:100%;min-height:44px;background:white;color:var(--j-ink);border:1px solid #c8d6ea;border-radius:10px;padding:10px 12px;line-height:1.4}
+#sf141Journal .j-filter :is(input,select){font-size:15px;padding:8px 10px}
+#sf141Journal textarea{resize:vertical;min-height:120px}
+#sf141Journal .j-panel .j-checkbox{display:flex;align-items:center;gap:10px;min-height:36px}
+#sf141Journal .j-checkbox input{width:21px;height:21px;accent-color:var(--j-blue);margin:0}
+#sf141Journal .j-shortcuts{margin-top:-9px}
+#sf141Journal [data-date-label]{margin-top:-10px;color:var(--j-blue);font-weight:600}
+#sf141Journal .j-history{display:grid;gap:16px;margin:0;padding:0;list-style:none}
+#sf141Journal .j-history li{border-left:3px solid #9dbcf2;padding-left:14px;display:grid;gap:5px}
+#sf141Journal [data-status]{background:#e3f5ed;color:#145539;padding:12px 15px;border-radius:10px}
+#sf141Journal [data-status].j-error{background:#ffeadf;color:#91350f}
+#sf141Journal [hidden],#sf137Recipes .sf141-voice [hidden]{display:none!important}
+#sf137Recipes .sf141-voice{margin:auto;position:fixed;inset:0;max-height:88dvh;overflow:auto;width:min(560px,92vw);max-width:92vw;color:#172e51;border:0;border-radius:18px;box-shadow:0 14px 60px #13274e40;padding:clamp(16px,3vw,28px);background:white}
+#sf137Recipes .sf141-voice[open]{display:grid;gap:12px}
+#sf137Recipes .sf141-voice::backdrop{background:#10284975}
+#sf137Recipes .sf141-voice [role=status]{background:#edf3ff;color:#1547a7;border-radius:10px;padding:10px 12px;margin:0}
+#sf137Recipes .sf141-voice [data-mic=stop]{background:#aa2632;color:white}
+#sf137Recipes [data-rec=dictate]{display:inline-flex;align-items:center;gap:8px;color:#1647ac;background:#edf3ff}
+@media(max-width:780px){
+ #sf141Journal .j-grid{grid-template-columns:minmax(0,1fr)}
+ #sf141Journal .j-head .j-primary{width:100%}
+ #sf141Journal .j-controls{display:grid;grid-template-columns:minmax(0,1fr)}
+ #sf141Journal .j-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #sf141Journal .j-filters>*{flex:1 1 155px}
+ #sf141Journal .j-filters button{flex:1 1 auto}
+ #sf141Journal :is(.j-entry,.j-controls){padding:14px}
+ #sf141Journal .j-entry footer button,#sf141Journal .j-shortcuts button{flex:auto}
+ #sf141Journal .j-shortcuts button{padding:8px;font-size:13px}
+}
+@media(max-width:540px){
+ #sf141Journal .j-pair{grid-template-columns:minmax(0,1fr)}
+ #sf141Journal .j-filters :is(input,select),#sf141Journal .j-filter :is(input,select){font-size:16px}
+ #sf141Journal .j-tabs button{font-size:13px;padding:8px 4px}
+ #sf141Journal footer button,#sf141Journal .j-caption button{flex-grow:1}
+}

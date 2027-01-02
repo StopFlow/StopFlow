@@ -6,13 +6,15 @@
   const TARGET = 'https://mmrdpyhoawwoplbzqwag.supabase.co';
   const GROUPS = [
     ['Cuisine', 'cuisine', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['temperatures.readings.use','Relever les températures'],['temperatures.equipment.manage','Gérer les appareils de froid'],['history.view','Historique'],['lunchs.view','Voir les lunchs'],['lunchs.manage','Modifier les lunchs'],['monthly_suggestions.view','Voir les suggestions'],['monthly_suggestions.manage','Proposer/modifier les suggestions']]],
-    ['Recettes', 'global', [['recipes.view','Consulter les fiches et les PDF, adapter les quantités à l’écran'],['recipes.manage','Créer et modifier les recettes, utiliser la correction IA'],['recipes.costs','Consulter les coûts de fabrication'],['recipes.margin','Voir les ratios et les marges'],['recipes.sales','Modifier les prix de vente HTVA']]],
+    ['Recettes', 'global', [['recipes.view','Consulter les fiches et les PDF, adapter les quantités à l’écran'],['recipes.manage','Créer et modifier les recettes, dicter et corriger la préparation'],['recipes.costs','Consulter les coûts de fabrication'],['recipes.margin','Voir les ratios et les marges'],['recipes.sales','Modifier les prix de vente HTVA']]],
     ['Cha-Croque', 'global', [['chacroque.view','Ouvrir Cha-Croque (en travaux)']]],
     ['Salle', 'salle', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Entretien & hygiène', 'nettoyage', [['inventory.use','Inventaires'],['checklists.run','Checklists'],['history.view','Historique']]],
     ['Général', 'global', [['ideas.share','Proposer des idées'],['banners.manage','Messages d’équipe'],['settings.manage','Paramètres']]],
     ...['cuisine','salle','nettoyage'].map(scope => ['Gestion — ' + ({cuisine:'Cuisine',salle:'Salle',nettoyage:'Entretien & hygiène'})[scope], scope,
       [['orders.manage','Commandes et validation'],['checklists.review','Contrôler les checklists'],['checklists.templates.manage','Modèles de checklists'],['alerts.view','Anomalies et suivi'],['suppliers.manage','Fournisseurs'],['articles.manage','Articles']]]),
+    ...['cuisine','salle'].map(scope => ['Transmissions — ' + (scope==='cuisine'?'Cuisine':'Salle'), scope,
+      [['journal.use','Carnet commun · lire, écrire et clôturer les notes'],['repairs.use','Consulter et signaler les pannes'],['repairs.manage','Suivre, clôturer et rouvrir les pannes']]]),
   ];
   const RESERVATIONS = [['can_view','Plan de salle'],['can_view_bookings','Agenda et clients'],['can_manage_bookings','Créer, modifier et annuler les réservations'],
     ['can_manage_rooms','Gérer les salles'],['can_manage_tables','Gérer les tables'],['can_manage_layouts','Éditer le plan']];
@@ -24,8 +26,9 @@
   const approved = () => state.context?.status === 'approved';
   const who = () => typeof session !== 'undefined' ? session?.id || '' : '';
   const validEnvironment = () => window.stopflowEnvironment?.environment === 'development' && window.stopflowEnvironment?.supabaseUrl === TARGET;
-  const hasDraft = () => window.stopflowRecipes?.hasDraft() || state.dirty || !!document.getElementById('sfTeamReset') || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
+  const hasDraft = () => window.stopflowJournal?.hasDraft() || window.stopflowRecipes?.hasDraft() || state.dirty || !!document.getElementById('sfTeamReset') || window.stopflowService?.dirty?.() || window.stopflowBookingsV1?.dirty?.();
   async function leave() {
+    if (window.stopflowJournal && !await window.stopflowJournal.leave()) return false;
     if (window.stopflowRecipes && !await window.stopflowRecipes.leave()) return false;
     if (state.dirty && !await window.stopflowDialogs.confirm('Abandonner les modifications de droits non enregistrées ?')) return false;
     if (window.stopflowReservations?.confirmLeave && !await window.stopflowReservations.confirmLeave()) return false;
@@ -123,6 +126,7 @@
     return `<h3>${esc(label)}</h3><label class="sfPilotCheck sf132-all"><input type="checkbox" data-pilot-all aria-label="Tout le module ${esc(label)}">Tout le module <span data-pilot-count></span></label>`;
   }
   const prerequisites = {
+    'repairs.manage':'repairs.use',
     'recipes.manage':'recipes.view','recipes.costs':'recipes.view','recipes.margin':'recipes.costs','recipes.sales':'recipes.view',
     'lunchs.manage':'lunchs.view', 'monthly_suggestions.manage':'monthly_suggestions.view',
     can_manage_bookings:'can_view_bookings', can_view_bookings:'can_view',

@@ -13,8 +13,13 @@ const user={id:'99999999-1111-4111-8111-111111111111',role:'authenticated',aud:'
 const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const token=[enc({alg:'HS256',typ:'JWT'}),enc({sub:user.id,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600}),enc('synthetic')].join('.');
 async function scenario(browser,db,width,role){
+ const journal=process.env.STOPFLOW_JOURNAL_ONLY==='1';
  const kitchen=role==='kitchen',manager=role==='owner',rights=kitchen?['recipes.view']:[];
  await db.use(manager?1:2,rights);
+ const grants=rights.map(permission_key=>({permission_key,scope:'global'}));
+ if(journal){
+   await require('./journal-browser.cjs').prepare(db,role,grants);
+ }
  const f=fixture();f.setManager(manager);
  const mock=require('./fixtures/recipe-server.cjs').server(db.db);
  const ctx=await browser.newContext({viewport:{width,height:width===1024?768:875},hasTouch:true,isMobile:true,serviceWorkers:'block',locale:'fr-BE'});
@@ -43,6 +48,7 @@ async function scenario(browser,db,width,role){
    if(p.startsWith('/rest/v1/rpc/')){
     const a=req.postDataJSON()||{};
     if(name==='pilot_atelier'||name==='pilot_price_moves'||name==='pilot_purchase_snapshot')return json(await require('./atelier-browser.cjs').rpc(db.db,name,a));
+    if(name==='pilot_journal'&&journal)return json((await db.db.query('select public.pilot_journal($1,$2) data',[a.p_action,a.p_data])).rows[0].data);
     if(name==='pilot_recipe_book'){nRead++;return json(await db.book());}
     if(name==='pilot_recipe_save')return json(await db.save(a.p_id,a.p_revision,a.p_changes));
     if(name==='pilot_team_context'&&manager)return json({is_owner:true,status:'approved',profile:{first:'Fictif',role:'admin'},pending_count:0,requests:[
@@ -51,7 +57,7 @@ async function scenario(browser,db,width,role){
    }
    assert.equal(req.method(),'GET');
    if(name==='profiles')return json(req.headers().accept?.includes('vnd.pgrst.object')?{id:user.id,prenom:'Profil',nom:'Test',email:user.email,role:manager?'admin':'employe',actif:true}:[]);
-   if(name==='profile_permissions')return json(rights.map(permission_key=>({permission_key,scope:'global'})));
+   if(name==='profile_permissions')return json(grants);
    if(name==='app_settings')return json({id:1,establishment:'Restaurant · Démonstration',manager:'Profil Test',footer:''});
    if(name==='pilot_relation_home')return json([{summary:{access:false}}]);
    return json([]);
@@ -83,6 +89,7 @@ async function scenario(browser,db,width,role){
   await p.locator('#email').fill(user.email);await p.locator('#password').fill('EXAMPLE_ONLY');await p.locator('#loginButton').tap();
   await p.locator('#app[data-sf80-startup-ready="1"]').waitFor();await p.locator('#sf70Home').waitFor();
   await p.waitForTimeout(400);
+  if(journal){await require('./journal-browser.cjs').exercise({p,role,width,home,card,tapCard,tap,field,errors});return;}
   if(!manager){assert.equal(await card('zone:chacroque').count(),0);}
   if(role==='none'){assert.equal(await card('zone:cuisine').count(),0);assert.equal(nRead,0);return;}
   if(manager){

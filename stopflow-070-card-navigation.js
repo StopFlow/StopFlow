@@ -12,8 +12,13 @@
   const OPERATIONAL=["cuisine","salle","nettoyage"];
   const SCOPE_LABELS={cuisine:"Cuisine",salle:"Salle",nettoyage:"Entretien & hygiène"};
 
+  const TRANSMISSIONS=[
+    {key:"journal.use",title:"Carnet de transmission",description:"Notes du jour et consignes pour les prochains services",icon:"✎",tone:"blue",action:"journal"},
+    {key:"repairs.use",title:"Pannes",description:"Signaler un problème de matériel et suivre les réparations",icon:"⚙",tone:"amber",action:"repairs"}
+  ];
   const DEPARTMENT_CARDS={
     cuisine:[
+      ...TRANSMISSIONS,
       {key:"recipes.view",scope:"global",title:"Recettes",description:"Fiches techniques, ingrédients et quantités",icon:"♨",tone:"blue",action:"recipes"},
       {id:"receipts",key:"inventory.use",title:"Réception marchandises",description:"Contrôler les livraisons et retrouver les documents",icon:"▣",tone:"blue",action:"receipts"},
       {key:"inventory.use",title:"Inventaires",description:"Compter les produits puis préparer les commandes",icon:"▦",tone:"blue",action:"inventory"},
@@ -24,6 +29,7 @@
       {key:"monthly_suggestions.view",title:"Suggestions du mois",description:"Consulter les suggestions Cuisine",icon:"✧",tone:"violet",action:"suggestions-month"}
     ],
     salle:[
+      ...TRANSMISSIONS,
       {id:"receipts",key:"inventory.use",title:"Réception marchandises",description:"Contrôler les livraisons et retrouver les documents",icon:"▣",tone:"blue",action:"receipts"},
       {key:"inventory.use",title:"Inventaires",description:"Compter les produits puis préparer les commandes",icon:"▦",tone:"blue",action:"inventory"},
       {key:"checklists.run",title:"Checklists",description:"Ouverture, fermeture et procédures",icon:"✓",tone:"green",action:"checklists"},
@@ -241,6 +247,7 @@
   function runDepartmentCard(zone,card){
     runtime.currentZone=zone;
     clearInventoryFocus();
+    if(TRANSMISSIONS.includes(card))return window.stopflowJournal?.open(zone,card.action);
     if(card.action==="recipes")return window.stopflowRecipes?.open("cuisine");
     if(card.action==="receipts")return window.stopflowReceipts?.open(zone);
     if(card.action==="inventory")return openInventory(zone);

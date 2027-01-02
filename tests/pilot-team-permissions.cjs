@@ -68,8 +68,8 @@ async function run(browser) {
   // Les dix commandes sont locales au formulaire et ne changent jamais le rôle.
   await load([inventory,alias]);
   const groups=form.locator('.sfPilotPermissionGrid section');
-  assert.equal(await groups.count(),10);
-  const cuisine=groups.nth(0),booking=groups.nth(9);
+  assert.equal(await groups.count(),12);
+  const cuisine=groups.nth(0),booking=groups.nth(11);
   const master=section=>section.locator('[data-pilot-all]');
   const checkState=async(section,n,total)=>{
     const actual=await master(section).evaluate(el=>[el.checked,el.indeterminate]);
@@ -78,7 +78,7 @@ async function run(browser) {
   };
   await checkState(cuisine,1,9);
   await checkState(booking,2,6);
-  for(let i=1;i<9;i++){
+  for(let i=1;i<11;i++){
     const section=groups.nth(i),n=await section.locator('[data-pilot-permission]').count();
     await master(section).tap();
     await checkState(section,n,n);
@@ -86,6 +86,15 @@ async function run(browser) {
     assert.equal(await form.locator('[data-pilot-permission]:checked').count(),n+1);
     await master(section).tap();
     await checkState(section,0,n);
+  }
+  for (const group of [groups.nth(9),groups.nth(10)]) {
+    const report=group.locator('[data-pilot-permission="repairs.use"]');
+    const follow=group.locator('[data-pilot-permission="repairs.manage"]');
+    await follow.check();
+    assert(await report.isChecked());
+    assert(!await group.locator('[data-pilot-permission="journal.use"]').isChecked());
+    await report.uncheck();
+    assert(!await follow.isChecked());
   }
   await master(cuisine).tap();
   await checkState(cuisine,9,9);
@@ -162,7 +171,7 @@ async function run(browser) {
   const calls=await page.evaluate(()=>window.calls);
   assert.equal(calls,15);
   return {resultat:'PASS',donnees:'FICTIVES',navigateur:'Chromium',decisions_simulees:calls,
-    controles:['dix modules indépendants','sélection partielle','dépendances','relecture des exceptions','historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
+    controles:['douze groupes indépendants','sélection partielle','dépendances','relecture des exceptions','historique','responsable','employe','ancien raccourci','aucun droit','appareils seuls','deux droits','retrait','relecture divergente']};
 }
 (async()=>{
   const browser=await chromium.launch({channel:'chromium',headless:true});

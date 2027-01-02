@@ -25,10 +25,11 @@
  const visible=()=>node()&&!node().classList.contains('hidden')&&!by('app')?.classList.contains('hidden');
  let S=null, seq=0,watch;
  const alive=s=>S===s&&actor()===s.actor&&!!s.actor&&visible();
- const hasDraft=()=>!!(S&&visible()&&(S.busy||S.dirty));
+ const hasDraft=()=>!!(S&&visible()&&(S.busy||S.dirty||root.stopflowDictation?.pending()));
  const title=()=>['brand','atelier'].includes(S?.view)?'Cha-Croque':'Recettes';
  const parent=()=>S?.view==='detail'&&S.stack?.length?'Recette précédente':S?.view==='atelier'?'Cha-Croque':S?.view==='brand'?'Accueil':S?.view==='edit'||S?.view==='detail'?'Recettes':S?.source==='chacroque'?'Cha-Croque':'Cuisine';
  function wipe(){
+   root.stopflowDictation?.teardown();
    S=null;seq++;if(node())node().replaceChildren();
  }
  async function leave(){
@@ -55,6 +56,7 @@
    el.textContent=text;el.classList.toggle('warn',error);el.hidden=!text;
  }
  function shell(html,info='',error=false){
+   root.stopflowDictation?.teardown();
    node().innerHTML=`<button type="button" data-stopflow-back data-rec="back" class="sf137-back">Retour</button>
      <div class="r-shell"><div data-message role="status" aria-live="polite" hidden></div>${html}</div>`;
    if(by('pageTitle'))by('pageTitle').textContent=title();
@@ -171,7 +173,7 @@
  }
  function preparation(r,write){
    if(!write)return r.notes?`<h3>Préparation</h3>${stepList(r.notes.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))}`:'';
-   return `<h3><label for="sf137Preparation">Préparation</label></h3><textarea id="sf137Preparation" rows="6" data-rfield="notes" maxlength="8000" placeholder="Décrivez les gestes dans l’ordre, la cuisson et le dressage.">${esc(r.notes)}</textarea>
+   return `<h3><label for="sf137Preparation">Préparation</label></h3>${root.stopflowDictation?.control()||''}<textarea id="sf137Preparation" rows="6" data-rfield="notes" maxlength="8000" placeholder="Décrivez les gestes dans l’ordre, la cuisson et le dressage.">${esc(r.notes)}</textarea>
    <small>Une étape par ligne. Tous les lecteurs voient ce texte sur la fiche et dans le PDF. Gardez les prix et les informations privées hors de ce champ.</small>
    <div data-assist aria-live="polite"></div>`;
  }
@@ -436,6 +438,7 @@
    if(s.view!=='edit')return;
    if(a==='save')return save();
    if(!s.book.rights.edit)return;
+   if(a==='dictate')return root.stopflowDictation?.open(by('sf137Preparation'),()=>alive(s)&&s.view==='edit'&&s.book.rights.edit&&has('recipes.manage')&&!s.busy);
    if(a==='correct')return correct();
    if(['apply','reject','undo'].includes(a))return replaceText(a);
    if(a==='sub'){

@@ -49,7 +49,7 @@
 (function(){
   if(document.querySelector('script[data-stopflow-070-card-navigation="0.7.0"]'))return;
   const script=document.createElement("script");
-  script.src="stopflow-070-card-navigation.js?v=20270101-atelier1";
+  script.src="stopflow-070-card-navigation.js?v=20270102-journal1";
   script.async=false;
   script.dataset.stopflow070CardNavigation="0.7.0";
   document.head.appendChild(script);
