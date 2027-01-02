@@ -168,8 +168,9 @@
   }
 
   function activeBanner(){
-    if(S.cloud()&&S.state?.bannerOwner!==session?.id)return;
     const rows=S.state?.banners||[];
+    if(!rows.length)return;
+    if(session?.authMode==='supabase'&&S.state?.bannerOwner!==session.id)return;
     const now=Date.now();
     return rows.find(item=>item?.active!==false&&new Date(item.start_at||0).getTime()<=now&&(!item.end_at||new Date(item.end_at).getTime()>=now)&&(isAdminUser()||item.audience==="all"||hasAnyScopeAudience(item.audience)));
   }
