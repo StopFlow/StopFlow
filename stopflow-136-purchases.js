@@ -178,7 +178,7 @@ const next=ico('next',18),empty=t=>`<div class="empty"><h3>${t}</h3><p>Essaie un
 const stat=(k,v,s,extra='',c='')=>`<section class="card stat ${c}"><span class="small">${k}</span><div class="money">${v}</div><small>${s}</small>${extra}</section>`
 // Keep only the last authorised result in memory. Never render it before a
 // new server read has confirmed the exact data, including the caller's scopes.
-const sheetURL='stopflow-136-purchases.css?v=20270101-atelier1'
+const sheetURL='stopflow-136-purchases.css?v=20270102-bureau1'
 function preloadSheet(){
  if(!root.document?.head||document.querySelector('link[data-purchase-preload]'))return
  const link=document.createElement('link')
@@ -308,7 +308,7 @@ function view(host,book,env,prior,fallback){
  const units=[...new Set(articles.map(x=>x.du))].sort()
  const suppliers=V.filter(v=>v.active&&v.list.length).sort(byName)
  const alphabetical=book.sorted||(book.sorted=articles.slice().sort(byName))
- function catalogue(){
+ function selection(){
   const match=matcher(S.q)
   const base=alphabetical.filter(x=>(!S.sector||x.dep===S.sector)&&(S.vend===''||x.v===+S.vend)&&(!S.cat||x.du===S.cat)&&match(x.key))
   const found=base.filter(filters.find(f=>f[0]===S.view)[2])
@@ -322,18 +322,22 @@ function view(host,book,env,prior,fallback){
    }
    return byName(a,b)
   })
+  return {base,found,compared}
+ }
+ function catalogue(){
+  const {base,found,compared}=selection()
   const scope=live.filter(x=>!S.sector||x.dep===S.sector)
   const intro=count(new Set(scope.map(x=>x.pid)).size)+' articles actifs · '+count(scope.filter(x=>x.sid).length)+' offres · '+count(new Set(scope.map(x=>x.sid).filter(Boolean)).size)+' fournisseurs'
   const rows=found.slice(0,S.limit).map(x=>`<button class="row catalog" data-a="item:${x.i}">
    ${rowName(x,'Réf. '+esc(x.r||'—')+' · '+esc(sectors[x.dep]),esc(x.supplier)+' · '+dt(x.d))}
    <span>${esc(x.supplier)}</span><span class="num"><b class="value">${tagPrice(x)}</b><small>${basis(x)}</small><span class="onlyMobile">${badge(x)}</span></span>
-   <span class="num">${dt(x.d)}<small>${x.ref?label(x.ref):x.ok?'Fiche':'Aucune pièce'}</small></span><span class="num extra">${badge(x)}</span>${next}</button>`).join('')
+   <span class="num">${dt(x.d)}<small>${x.ref?label(x.ref):x.ok?'Fiche':'Aucune pièce'}</small></span><span class="num extra">${badge(x)}</span><span class="sf143-pack num">${x.sid&&x.q>0?count(x.q)+' '+esc(unit(x.u)):'—'}<small>${x.ok&&x.q>0&&+x.q!==1?euro(x.p)+' '+(x.b==='HT'?'HTVA':x.b==='TTC'?'TVAC':''):''}</small></span>${next}</button>`).join('')
   return head('Catalogue des articles',intro,btn('nav:analysis','Analyser les prix','chart','primary')+actionBtn('new-product','+ Article · '+sectors[dep]))+
   `<div class="filters">${search('q',S.q,'Article, référence ou fournisseur')+selectService('sector',S.sector)+opt('vend',[['','Tous les fournisseurs'],...suppliers.map(v=>[v.i,v.name])],S.vend,'Fournisseur')+
    opt('cat',[['','Toutes unités'],...units.map(u=>[u,u])],S.cat,'Unité')+opt('sort',[['az','Nom A–Z'],['date','Prix récents'],['oldest','Prix anciens'],...(S.cat?[['price','Prix HTVA ↑'],['high','Prix HTVA ↓']]:[])],S.sort,'Trier','mini')}</div>
   <div class="line pagehead"><div class="tags">${filters.map(([k,t,f])=>tag('filter:'+k,t+'<b>'+count(base.filter(f).length)+'</b>',k===S.view)).join('')}</div>
   ${S.q||S.vend!==''||S.cat||S.view!=='all'||S.sector!==dep?'<button class="link" data-a="reset">Effacer les filtres</button>':''}</div>
-  <section class="card"><div class="row head catalog"><span>Article et référence</span><span>Fournisseur</span><span class="num">Prix de la fiche</span><span class="num">Date de la pièce</span><span class="num extra">Sur un an</span><span></span></div>
+  <section class="card"><div class="row head catalog"><span>Article et référence</span><span>Fournisseur</span><span class="num">Prix de la fiche</span><span class="num">Date de la pièce</span><span class="num extra">Sur un an</span><span class="sf143-pack num">Colis</span><span></span></div>
   ${rows||empty('Aucun article trouvé')}<div class="line bottom"><small>${count(found.length)} lignes · ${compared?'Prix HTVA de la même unité, brouillons en fin de liste.':'Une ligne par offre ou article sans offre. Choisir une unité pour trier les prix.'}</small>${found.length>S.limit?btn('more','Afficher la suite','next'):''}</div></section>
   <div class="space">${actionBtn('legacy-articles','Catalogue historique')}</div>`
  }
@@ -655,6 +659,38 @@ async function comparisonAction(k,v){
 }
 
 const pages={list:catalogue,item,analysis,review,vendors:directory,compare:comparisons}
+// Desktop inspection uses exactly the catalogue filters and authorized rows already in memory.
+// Its secondary search never changes the catalogue or a supplier reference.
+const wide=()=>!!root.stopflowDesktop?.enabled()
+const sideBySide=()=>wide()&&S.page==='item'&&S.from==='list'
+let quickQuery='',quickLimit=40,quickTop=0
+function directoryRows(){
+ const matches=matcher(quickQuery),found=selection().found.filter(x=>matches(x.key))
+ const pos=found.findIndex(x=>x.i===S.id)
+ if(pos>=quickLimit)quickLimit=pos+1
+ const rows=found.slice(0,quickLimit).map(x=>`<button type="button" class="sf143-offer" data-a="inspect:${x.i}" ${x.i===S.id?'aria-current="true"':''}>
+   <b>${esc(x.name)}</b><small>${esc(x.supplier||'Sans fournisseur')} · ${esc(x.r||'Sans référence')}</small>
+   <span>${tagPrice(x)} ${basis(x)}</span><small>${x.draft?'Provisoire · ':''}${dt(x.d)}</small>
+ </button>`).join('')
+ return `<div class="sf143-status" role="status">${count(found.length)} résultat${found.length>1?'s':''}${pos<0?' · Fiche hors sélection':''}</div>
+  <div class="sf143-offers">${rows||'<p class="pad">Aucune offre correspondante.</p>'}${found.length>quickLimit?btn('inspectMore','Afficher la suite','next','full'):''}</div>`
+}
+function workbench(){
+ return `<div class="sf143-pair"><section class="sf143-results card" aria-label="Résultats du catalogue">
+  <div class="sf143-pick"><h2>Dans la sélection</h2>${search('within',quickQuery,'Filtrer ces résultats')}</div>
+  <div class="sf143-stack">${directoryRows()}</div>
+ </section><div class="sf143-sheet">${item()}</div></div>`
+}
+function keepOfferVisible(focus=false){
+ const list=$('.sf143-offers'),b=$('.sf143-offer[aria-current]')
+ if(!list)return
+ list.scrollTop=quickTop
+ if(!b)return
+ if(focus)b.focus({preventScroll:true})
+ const r=b.getBoundingClientRect(),box=list.getBoundingClientRect()
+ if(r.top<box.top)list.scrollTop-=box.top-r.top
+ else if(r.bottom>box.bottom)list.scrollTop+=r.bottom-box.bottom
+}
 const navs=[['list','Articles','box'],['compare','Comparer','chart'],...(canVendor?[['vendors','Fournisseurs','building']]:[]),['analysis','Analyse','chart'],['review','À vérifier','check']]
 function render(top=false){
  if(!safe())return
@@ -662,7 +698,10 @@ function render(top=false){
  op.tab=active==='vendors'?'suppliers':'articles'
  const header=`<header><div><nav aria-label="Achats">${navs.map(([k,t,i])=>tag('nav:'+k,ico(i)+t,k===active,'navBtn')).join('')}</nav>
   <div class="trial">${esc(sectors[dep])} <button class="reload" data-a="reload" aria-label="Actualiser les achats">↻ Actualiser</button></div></div></header>`
- const html=pages[S.page]()
+ const priorList=$('.sf143-offers')
+ if(priorList&&sideBySide())quickTop=priorList.scrollTop
+ area.classList.toggle('sf143-purchases',wide())
+ const html=sideBySide()?workbench():pages[S.page]()
  area.innerHTML=header+'<main>'+html+'</main><footer><div class="line"><span>Prix de la fiche et factures accessibles · '+dt(asof)+'</span>'+btn('legacy','Vue classique')+'</div></footer><dialog aria-label="Détail"></dialog>'
  op.vendorDetail=S.page==='vendors'&&S.svOpen?V[S.v]?.id:null
  if($('[data-contact-card]')&&canVendor){
@@ -670,6 +709,7 @@ function render(top=false){
   env.bindCard(rootNode,op,actor,V[S.v])
  }
  draw()
+ if(sideBySide())keepOfferVisible()
  if(top)scrollTopOfBook()
 }
 const scrollTopOfBook=()=>{host.scrollIntoView({block:'start',behavior:'instant'})}
@@ -678,6 +718,7 @@ let returnPoint=null
 function selectItem(i,peer=false){
  if(!articles[i])return
  if(!peer){
+  quickQuery='';quickLimit=40;quickTop=0
   S.from=S.page;S.scroll=window.scrollY;S.directoryScroll=$('.directory')?.scrollTop||0
   const offsets=[]
   for(let n=host.parentElement;n;n=n.parentElement)offsets.push([n,n.scrollTop,n.scrollLeft])
@@ -703,6 +744,21 @@ function apply(a){
  if(k.startsWith('cmp')&&S.page==='compare')return void comparisonAction(k,v)
  if(k==='close')return
  if(k==='reload')return action('purchase-reload')
+ if(k==='inspectMore'&&sideBySide()){
+  quickLimit+=40;const first=$('.sf143-offers').querySelectorAll('.sf143-offer').length
+  quickTop=$('.sf143-offers').scrollTop
+  $('.sf143-stack').innerHTML=directoryRows()
+  $('.sf143-offers').scrollTop=quickTop
+  $('.sf143-offers').querySelectorAll('.sf143-offer')[first]?.focus()
+  return
+ }
+ if(k==='inspect'&&sideBySide()){
+  if(!articles[m])return
+  selectItem(m,true);render();keepOfferVisible(true)
+  const sheet=$('.sf143-sheet')
+  if(sheet?.getBoundingClientRect().top<60)scrollTopOfBook()
+  return
+ }
  if(k==='method'){
   const w=analysisData.win
   return popup('Méthode de calcul',`<p>Prix HTVA en euros, pour une même offre et un même conditionnement. Comparaison entre le premier achat du ${dt(w.start)} au ${dt(w.early)} et le dernier du ${dt(w.late)} au ${dt(w.day)}. Pas d’extrapolation.</p>
@@ -796,6 +852,11 @@ area.oninput=e=>{
  }
  const k=e.target.dataset.in
  if(!k||e.isComposing||!safe())return
+ if(k==='within'&&sideBySide()){
+   quickQuery=e.target.value;quickLimit=40;quickTop=0
+   $('.sf143-stack').innerHTML=directoryRows()
+   return
+ }
  if(k==='sq'&&$('form.sf129-edit')&&!root.confirm('Quitter la modification des coordonnées sans enregistrer ?')){e.target.value=S.sq;return}
  const pos=e.target.selectionStart
  S[k]=e.target.value;S.limit=40;S.slimit=8
@@ -823,8 +884,31 @@ area.onchange=e=>{
  render()
  $('[data-select='+k+']')?.focus({preventScroll:true})
 }
-area.onkeydown=e=>{if(e.key==='Escape'&&!$('dialog')?.open&&S.page==='item')apply('return')}
-const resize=new ResizeObserver(()=>{if(safe())draw()})
+area.onkeydown=e=>{
+ if(!safe()||e.isComposing||$('dialog')?.open)return
+ if(e.key==='Escape'&&sideBySide()){
+   if(e.target.dataset.in==='within'&&quickQuery)return
+   apply('return');return
+ }
+ if(!sideBySide()||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
+ const b=e.target.closest('.sf143-offer'),field=e.target.dataset.in==='within'
+ if(!(b||field))return
+ if(field&&e.key==='Enter'){e.preventDefault();$('.sf143-offer')?.click();return}
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
+ e.preventDefault()
+ const next=field?$('.sf143-offer'):e.key==='ArrowDown'?b.nextElementSibling:b.previousElementSibling
+ if(next?.matches('.sf143-offer'))next.click()
+ else if(e.key==='ArrowUp')$('[data-in=within]')?.focus()
+ else next?.focus()
+}
+const resize=new ResizeObserver(()=>{
+ if(!safe())return
+ if(area.classList.contains('sf143-purchases')!==wide()){
+  area.classList.toggle('sf143-purchases',wide())
+  if(S.page==='item'&&!$('dialog')?.open)render()
+ }
+ draw()
+})
 resize.observe(host)
 style.onload=()=>{area.style.visibility='';if(safe())draw()}
 render()

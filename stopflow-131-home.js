@@ -71,12 +71,23 @@
   }
   let state=null, selected=null, timer;
   const controls = (id,content,options='') => `<button type="button" class="sf131-btn" data-home-go="${id}" ${options}>${content}</button>`;
+  // Both periods come from the same authorized projection for this user and day.
+  function overview(s){
+    const periods=['midi','soir'],{midi,soir}=s.data;
+    const total=`<div class="sf143-total">${icon('calendar',22)}<div><strong>Journée</strong><span>${num(midi.covers+soir.covers,'couvert')} · ${num(midi.bookings+soir.bookings,'réservation')}</span></div></div>`;
+    const switches=periods.map(id=>{
+      const v=s.data[id],closed=v.closed?' · Fermé':'';
+      return controls(id,icon(id,21)+`<span><strong>${id==='midi'?'Midi':'Soir'}${closed}</strong><span>${num(v.covers,'couvert')} · ${num(v.bookings,'réservation')}</span></span>`,
+        'aria-pressed="'+(s.period===id)+'"');
+    });
+    return `<div class="sf143-day" role="group" aria-label="Services du jour">${total}${switches.join('')}</div>`;
+  }
   function dashboard(s) {
-    const v=s.data?.[s.period], canBook=s.manage && v && !v.closed, evening=s.period==='soir';
+    const v=s.data?.[s.period], wide=s.desktop&&!!v, canBook=s.manage && v && !v.closed, evening=s.period==='soir';
     const periodSwitch = `<div class="sf131-shifts" role="group" aria-label="Service">${['midi','soir'].map(id =>
       controls(id,icon(id,17)+(id==='midi'?'Midi':'Soir'),`aria-pressed="${s.period===id}"`)).join('')}</div>`;
     const date = `<h1>${currentDate(s.day)}<span> ${s.day.slice(0,4)}</span></h1>`;
-    const top=`<div class="sf131-top">${date}${s.view?periodSwitch:''}<div class="sf131-options">
+    const top=`<div class="sf131-top">${date}${s.view&&!wide?periodSwitch:''}<div class="sf131-options">
       ${s.view?controls('plan',icon('plan',18)+'Plan de salle'):''}
       ${canBook?controls('new',icon('new')+'Nouvelle réservation'):''}</div></div>`;
     let center='';
@@ -95,7 +106,10 @@
         ${gauge||`<strong class="sf131-state">${subtitle}</strong>`}</div>${chart}</div>`;
       const tip=meter?'Les places libres correspondent aux tables entièrement disponibles sur les plans actifs. Vérifiez le placement avant de confirmer.':'';
       const notice = v.closed ? `<div class="sf131-closed">Service du ${s.period} fermé. ${v.bookings?'Les réservations déjà inscrites restent visibles.':''}</div>` : '';
-      center=notice+`<div class="sf131-balance" title="${tip}">${hero}${s.director?follow(s,v):arrivals(v)}</div>`;
+      const content=wide&&!s.director?
+        arrivals(v)+`<div class="sf143-summary">${hero}${follow(s,null)}</div>`:
+        hero+(s.director?follow(s,v):arrivals(v))+(wide?arrivals(v):'');
+      center=notice+`<div class="sf131-balance" title="${tip}">${content}</div>`;
     } else if(s.failed || s.offline){
       center=`<div class="sf131-problem" role="status">${s.offline?'Hors ligne. Actualisez dès le retour du réseau.':'Les données du service sont indisponibles.'} ${controls('retry',icon('refresh',17)+'Réessayer')}</div>`;
     } else if(s.loading){
@@ -108,7 +122,7 @@
       ${s.teo?controls('teo',icon('phone')+'Téo'):''}
       ${controls('modules',icon('modules')+'Modules')}
     </nav>`;
-    return top+center+((!v||!s.director)&&!s.offline?follow(s,null):'')+mobile;
+    return top+(wide?overview(s):'')+center+((!v||!s.director&&!wide)&&!s.offline?follow(s,null):'')+mobile;
   }
   function follow(s,v){
     const rows=[],p=s.priorities||{},positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -140,12 +154,12 @@
     if(v&&s.temp&&!s.temperatures&&rows.length<3)
       row('temperatures','temp','blue',s.temperatures===0?'Températures relevées':'Relevés du jour');
     if(!rows.length&&!s.partial)return '';
-    const extra=rows.length-3;
+    const limit=s.desktop?7:3,extra=rows.length-limit;
     const expand=extra>0?controls('expand',s.expanded?'Réduire':num(extra,'autre suivi','autres suivis')+' '+icon('next',15),
       'aria-expanded="'+!!s.expanded+'"'):'';
     return `<section class="sf131-follow sf131-panel${v?'':' sf142-follow'}"><header><h2>À suivre</h2>${controls('retry',icon('refresh',18),'aria-label="Actualiser le tableau de bord"')}</header>
       ${s.partial?'<p class="sf142-warning" role="status">Suivi incomplet. Actualisez pour réessayer.</p>':''}
-      ${(s.expanded?rows:rows.slice(0,3)).join('')}${expand}</section>`;
+      ${(s.expanded?rows:rows.slice(0,limit)).join('')}${expand}</section>`;
   }
   function arrivals(v){
     const body=v.arrivals.map((b,i)=>{
@@ -214,6 +228,7 @@
       box=document.createElement('div');box.className='sf131-board';home.prepend(box);
       box.addEventListener('click',choose);
     }
+    s.desktop=!!window.stopflowDesktop?.enabled();
     const html=dashboard(s);
     if(box.sfMarkup===html)return;
     const focus=box.contains(document.activeElement)?document.activeElement.dataset.homeGo:null;
@@ -345,7 +360,7 @@
       if(state===s&&journal()){s.calls=data;draw(s);}
     }).catch(()=>{});
   }
-  window.stopflowServiceHome=Object.freeze({sync});
+  window.stopflowServiceHome=Object.freeze({sync,icon,logo,iconFor:(id,quick)=>quick?quickIcons[id]||'modules':modules[id]?.[0]||'modules'});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renew()});
   window.addEventListener('pagehide',()=>{selected=null;dispose()});
   window.addEventListener('pageshow',e=>{if(e.persisted&&!state)renew();});

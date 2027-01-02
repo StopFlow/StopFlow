@@ -9,11 +9,11 @@ const origin='https://stopflow-app-git-pilot-stopflow-v1-20261117-stopflow.verce
 const target='https://mmrdpyhoawwoplbzqwag.supabase.co';
 const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function exercise(browser,profile){
+async function exercise(browser,profile,desktop){
   const manager=profile==='direction',canView=profile!=='cuisine',dep=canView?'salle':'cuisine';
   const day='2026-12-28', actions=[];
   const f=fixture();f.setManager(manager);
-  const ctx=await browser.newContext({hasTouch:true,serviceWorkers:'block',viewport:manager?{width:1280,height:840}:{width:393,height:852}});
+  const ctx=await browser.newContext({hasTouch:!desktop,serviceWorkers:'block',viewport:desktop?{width:1440,height:940}:manager?{width:1280,height:840}:{width:393,height:852}});
   const user={id:'99999999-1111-4111-8111-111111111111',email:'team@example.invalid',aud:'authenticated',role:'authenticated',app_metadata:{},user_metadata:{}};
   const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS'};
   const errors=[];let allowBooking=canView;
@@ -52,6 +52,10 @@ async function exercise(browser,profile){
         const name=u.pathname.split('/').pop();
         if(u.pathname.startsWith('/rest/v1/rpc/')){
           const args=req.postDataJSON()||{};
+          if(desktop){
+            const result=await desktop.rpc(name,args,actions,manager);
+            if(result!==undefined)return reply(result);
+          }
           if(name==='pilot_service_priorities'){
             actions.push('priorities');
             return reply({day,notes:1,urgent:0,temperatures:0,deliveries:{cuisine:1},checklists:{cuisine:1}});
@@ -83,10 +87,15 @@ async function exercise(browser,profile){
     await page.waitForFunction(()=>window.stopflowAuthStatus?.().ready);
     await page.fill('#email',user.email);
     await page.fill('#password','FICTITIOUS_TEST_INPUT');
-    await page.tap('#loginButton');
+    if(desktop)await page.click('#loginButton');else await page.tap('#loginButton');
     const ready=async()=>page.waitForSelector(canView?'#sf70Home .sf131-total b':'#sf70Home .sf131-top');
     await ready();
     await wait(650);
+    if(desktop){
+      await desktop.run(page,profile,actions);
+      assert.deepEqual(errors,[]);
+      console.log(profile,'DESKTOP PASS');return;
+    }
     const go=id=>page.locator('#sf70Home [data-home-go="'+id+'"]:visible').first().tap();
     const back=async()=>{
       await page.locator('[data-pilot-action=home]').tap();
@@ -192,7 +201,8 @@ async function exercise(browser,profile){
   }
   finally{await ctx.close()}
 }
-(async()=>{
+module.exports={exercise};
+if(require.main===module)(async()=>{
   const browser=await chromium.launch({channel:'chromium',headless:true});
   try{for(const p of ['direction','salle','cuisine'])await exercise(browser,p)}
   finally{await browser.close()}
