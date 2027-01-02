@@ -84,6 +84,7 @@
     runtime,
     hasPermission:has,
     refreshMenus,
+    refreshHomeBanner,
     refresh:refreshAll,
     openZone,
     openInventory,
@@ -167,6 +168,7 @@
   }
 
   function activeBanner(){
+    if(S.cloud()&&S.state?.bannerOwner!==session?.id)return;
     const rows=S.state?.banners||[];
     const now=Date.now();
     return rows.find(item=>item?.active!==false&&new Date(item.start_at||0).getTime()<=now&&(!item.end_at||new Date(item.end_at).getTime()>=now)&&(isAdminUser()||item.audience==="all"||hasAnyScopeAudience(item.audience)));
@@ -176,6 +178,23 @@
     if(!OPERATIONAL.includes(String(audience||"")))return false;
     const scope=String(audience);
     return isAdminUser()||runtime.rows.some(row=>row.scope===scope);
+  }
+
+  function bannerMarkup(){
+    const banner=activeBanner();
+    return banner?`<div class="sf70-home-banner ${esc(banner.level||"")}"><strong>${esc(banner.title||"Message d’équipe")}</strong>${banner.message?`<div style="margin-top:4px">${esc(banner.message)}</div>`:""}</div>`:"";
+  }
+
+  // Les consignes peuvent arriver après la première vue du service.
+  // Seul le message est mis à jour, sans reconstruire les cartes ni perdre le focus.
+  function refreshHomeBanner(){
+    const home=document.getElementById("sf70Home");
+    if(!runtime.loaded||runtime.currentZone!=="home"||!home||home.classList.contains("hidden"))return;
+    const intro=home.querySelector(".sf70-home-intro");
+    if(!intro)return;
+    home.querySelector(".sf70-home-banner")?.remove();
+    const html=bannerMarkup();
+    if(html)intro.insertAdjacentHTML("beforebegin",html);
   }
 
   function renderHome(){
@@ -188,9 +207,8 @@
     })),...(window.stopflowReservations?.canOpen()?[{id:'zone:reservations',title:'Réservations',description:'Salles, tables et plan de salle',icon:'▦',tone:'green'}]:[]),...(window.stopflowTeo?.canOpen() ? [{
       id:'assistant-telephone',title:'Assistant téléphonique',description:'Téo · Ouvrir mon espace',icon:'☎',tone:'blue'
     }] : []),{id:"zone:general",title:"Général",description:"Équipe, suivi et gestion",icon:ZONES.general.icon,tone:ZONES.general.tone},...(has('chacroque.view','global')?[{id:'zone:chacroque',title:'Cha-Croque',description:'En travaux',icon:'◒',tone:'amber'}]:[])];
-    const banner=activeBanner();
     pageNode.innerHTML=`
-      ${banner?`<div class="sf70-home-banner ${esc(banner.level||"")}"><strong>${esc(banner.title||"Message d’équipe")}</strong>${banner.message?`<div style="margin-top:4px">${esc(banner.message)}</div>`:""}</div>`:""}
+      ${bannerMarkup()}
       <div class="sf70-home-intro"><p class="sf101-establishment"></p></div>
       <div class="sf70-card-grid">${cards.map(card=>cardHtml(card)).join("")}</div>`;
     pageNode.querySelectorAll("[data-sf70-card]").forEach(button=>button.onclick=()=>{

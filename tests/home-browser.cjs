@@ -72,7 +72,11 @@ async function exercise(browser,profile,desktop){
         assert.equal(req.method(),'GET');
         if(name==='profiles')return reply(req.headers().accept?.includes('vnd.pgrst.object')?
           {id:user.id,role:manager?'admin':'employe',actif:true,departement:dep,prenom:'Test',nom:'Fictif'}:[]);
-        if(name==='team_banners'&&profile==='salle')return reply([{active:true,audience:'salle',start_at:'2026-12-27T10:00Z',title:'Consigne de l’équipe',message:'Prévoir une chaise haute avant midi.'}]);
+        if(name==='team_banners'&&!manager){
+          // Deliberately deliver the banner after the initial service view.
+          await wait(2400);
+          actions.push('banner');return reply([{active:true,audience:'salle',start_at:'2026-12-27T10:00Z',title:'Consigne de l’équipe',message:'Prévoir une chaise haute avant midi.'}]);
+        }
         if(name==='app_settings')return reply({id:1,establishment:'L’Union'});
         if(name==='profile_departments')return reply([{department:dep,is_primary:true}]);
         if(name==='profile_permissions')return reply([{permission_key:'checklists.run',scope:dep},{permission_key:'inventory.use',scope:dep},{permission_key:'lunchs.view',scope:dep}]);
@@ -91,6 +95,12 @@ async function exercise(browser,profile,desktop){
     const ready=async()=>page.waitForSelector(canView?'#sf70Home .sf131-total b':'#sf70Home .sf131-top');
     await ready();
     await wait(650);
+    if(!manager){
+      await page.waitForFunction(()=>window.SF54?.state?.banners?.length===1);
+      assert.equal(actions.includes('banner'),true);
+      if(profile==='salle')await page.locator('#sf70Home .sf70-home-banner').waitFor();
+      assert.equal(await page.locator('#sf70Home .sf70-home-banner').count(),profile==='salle'?1:0);
+    }
     if(desktop){
       await desktop.run(page,profile,actions);
       assert.deepEqual(errors,[]);

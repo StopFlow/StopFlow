@@ -48,6 +48,7 @@
     if(!S.cloud()){
       S.state.banners=local("banners");S.state.content=local("content");S.state.temperatures=local("temperatures");S.state.runs=[];return;
     }
+    const owner=session?.id;
     const [a,b,c,d]=await Promise.all([
       supabaseClient.from("team_banners").select("*").order("start_at",{ascending:false}),
       supabaseClient.from("department_content").select("*").order("created_at",{ascending:false}),
@@ -55,7 +56,10 @@
       supabaseClient.from("checklist_runs").select("id,template_name,department,status,performed_by_name,started_at").order("started_at",{ascending:false}).limit(250)
     ]);
     if(a.error||b.error||c.error||d.error)throw a.error||b.error||c.error||d.error;
+    if(!owner||owner!==session?.id)return;
+    S.state.bannerOwner=owner;
     S.state.banners=a.data||[];S.state.content=b.data||[];S.state.temperatures=c.data||[];S.state.runs=d.data||[];
+    window.stopflow070CardNavigation?.refreshHomeBanner?.();
   };
 
   S.saveBanner=async p=>{

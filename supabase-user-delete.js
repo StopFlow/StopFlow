@@ -71,7 +71,7 @@ if(usersDescription)usersDescription.textContent="Créer les comptes, attribuer 
                     const readability=document.createElement("script");readability.src="stopflow-053-readability-orders.js?v=0532";readability.async=false;readability.dataset.stopflowReadabilityOrders="0.5.3";
                     readability.onload=()=>{
                       if(document.querySelector('script[data-stopflow-department-data="0.5.4"]'))return;
-                      const data=document.createElement("script");data.src="stopflow-054-data.js?v=0542";data.async=false;data.dataset.stopflowDepartmentData="0.5.4";
+                      const data=document.createElement("script");data.src="stopflow-054-data.js?v=20270102-bureau2";data.async=false;data.dataset.stopflowDepartmentData="0.5.4";
                       data.onload=()=>{
                         if(document.querySelector('script[data-stopflow-department-ui="0.5.4"]'))return;
                         const ui=document.createElement("script");ui.src="stopflow-054-ui.js?v=20261220-cuisine1";ui.async=false;ui.dataset.stopflowDepartmentUi="0.5.4";
@@ -80,7 +80,7 @@ if(usersDescription)usersDescription.textContent="Créer les comptes, attribuer 
                           const menu=document.createElement("script");menu.src="stopflow-054-menu.js?v=0542";menu.async=false;menu.dataset.stopflowDepartmentMenu="0.5.4";
                           menu.onload=()=>{
                             if(document.querySelector('script[data-stopflow-department-final="0.5.4"]'))return;
-                            const finalChecks=document.createElement("script");finalChecks.src="stopflow-054-final.js?v=20270102-journal1";finalChecks.async=false;finalChecks.dataset.stopflowDepartmentFinal="0.5.4";document.head.appendChild(finalChecks);
+                            const finalChecks=document.createElement("script");finalChecks.src="stopflow-054-final.js?v=20270102-bureau2";finalChecks.async=false;finalChecks.dataset.stopflowDepartmentFinal="0.5.4";document.head.appendChild(finalChecks);
                           };
                           document.head.appendChild(menu);
                         };
