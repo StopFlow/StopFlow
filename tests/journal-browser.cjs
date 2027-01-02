@@ -22,7 +22,7 @@ async function prepare(db,role,grants){
  await call('create','journal',{id:actor(522),team:'cuisine',body:'Réserver deux mousses au chocolat pour le service du soir.',day:today,shift:'dinner'});
  if(role==='kitchen'){
    await call('create','journal',{id:actor(523),team:'salle',body:'Confidentiel salle',day:today});
-   await call('create','repairs',{id:actor(524),team:'both',equipment:'Téléphone',location:'Accueil',body:'Grésillements'});
+   await call('create','repairs',{id:actor(524),team:'both',equipment:'Téléphone',location:'Accueil',body:'Grésillements',urgent:true});
  }
  await db.use(role==='owner'?1:2,role==='kitchen'?['recipes.view']:[]);
 }
@@ -43,9 +43,23 @@ async function exercise({p,role,width,home,card,tapCard,tap,field,errors}){
  }
  if(role==='none'){
     assert.equal(await card('zone:cuisine').count(),0);
+    assert.equal(await p.locator('[data-home-go=journal],[data-home-go=repairs]').count(),0);
     await p.evaluate(()=>stopflowJournal.open('salle','journal'));assert.equal(await box.count(),0);return;
  }
- await tapCard('zone:cuisine');await tapCard('journal.use');
+ if(role==='kitchen'){
+   await p.locator('[data-home-go=journal]').waitFor();
+   assert.match(await p.locator('.sf131-profile').textContent(),/Cuisine/);
+   assert.match(await p.locator('[data-home-go=journal]').innerText(),/2 notes à lire/);
+   await p.locator('[data-quick-customize]').tap();await p.locator('[data-edit-slot="0"]').tap();
+   for(const name of ['recipes','journal','repairs'])assert.equal(await p.locator('[data-quick-destination="'+name+'"]').count(),1);
+   await p.keyboard.press('Escape');
+   await p.locator('[data-home-go=repairs]').tap();await expect('Téléphone');await home();
+   await p.locator('[data-home-go=journal]').tap();await expect('Le groupe de 12');
+   assert.equal(await box.locator('[data-j=filter][data-value=unread]').getAttribute('aria-pressed'),'true');
+   await filter('active');
+ }else{
+   await tapCard('zone:cuisine');await tapCard('journal.use');
+ }
  await expect('Le groupe de 12');await check('carnet');
  assert.equal(await box.locator('[data-item]').count(),2);
  assert.match(await box.innerText(),/Camille D\.|Alex D\./);

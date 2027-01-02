@@ -52,6 +52,11 @@ async function exercise(browser,profile){
         const name=u.pathname.split('/').pop();
         if(u.pathname.startsWith('/rest/v1/rpc/')){
           const args=req.postDataJSON()||{};
+          if(name==='pilot_service_priorities'){
+            actions.push('priorities');
+            return reply({day,notes:1,urgent:0,temperatures:0,deliveries:{cuisine:1},checklists:{cuisine:1}});
+          }
+          if(name==='load_temperature_dashboard_070')actions.push('temperature-detail');
           if(name==='load_temperature_dashboard_070')return reply({equipment:[{id:1},{id:2}],readings:[],can_read:manager});
           if(name==='reservations_service_day'){
             actions.push('day');assert(canView);return reply(args.p_day===day?rows:[]);
@@ -91,15 +96,28 @@ async function exercise(browser,profile){
     assert.equal(await page.locator('#sf70Home').getAttribute('data-sf131-view'),canView?profile:'equipe');
     assert.equal(actions.includes('summary'),manager);
     assert.equal(actions.filter(a=>a==='day').length,canView?1:0);
-    if(manager)assert.match(await page.locator('.sf131-follow').innerText(),/2 appels de Téo/);
+    if(manager){
+      assert.match(await page.locator('.sf131-follow').innerText(),/2 appels de Téo/);
+      await go('expand');await page.locator('[data-home-go=delivery]').waitFor();
+      assert.equal(await page.locator('[data-home-go=tasks]').count(),1);
+      await go('expand');
+    }else{
+      assert.equal(await page.locator('[data-home-go=journal]').count(),0);
+      if(canView)assert.equal(await page.locator('[data-home-go=pending]').count(),1);
+    }
     if(canView){
       assert.equal(await total(),'48');
-      if(!manager)assert.match(await page.locator('#sf70Home').innerText(),/chaise haute avant midi/);
+      if(!manager){
+        await page.locator('#sf70Home .sf70-home-banner').waitFor();
+        assert.match(await page.locator('#sf70Home').innerText(),/chaise haute avant midi/);
+      }
       if(!manager)assert.equal(await page.locator('[data-home-go=arrival]').count(),5);
       await go('soir');assert.equal(await total(),'7');
       assert.doesNotMatch(await page.locator('#sf70Home').innerText(),/Note confidentielle|Essai Équipe|32470/);
       await go('midi');assert.equal(await total(),'48');
     }else assert.equal(await page.locator('#sf70Home .sf131-hero,#sf70Home [data-home-go=teo],#sf70Home [data-home-go=new]').count(),0);
+    if(manager)assert.equal(actions.filter(a=>a==='priorities').length,1);
+    assert.equal(actions.includes('temperature-detail'),false);
     for(const width of [1366,1024,768,430,390,320]){
       await page.setViewportSize({width,height:width>900?960:844});
       await wait(350);await ready();
@@ -107,6 +125,11 @@ async function exercise(browser,profile){
         const r=n.getBoundingClientRect();return r.width>0&&(r.right>innerWidth+1||r.left< -1||n.scrollWidth>n.clientWidth+2);
       }).map(n=>[n.className||n.id,n.scrollWidth,n.clientWidth,n.innerText.slice(0,30)]));
       assert.deepEqual(clipped,[],profile+' '+width+' '+JSON.stringify(clipped));
+      if(profile==='salle'&&width<=430){
+        const label=page.locator('[data-quick="reservations"] strong');
+        assert.equal(await label.innerText(),'Réservations');
+        assert.notEqual(await label.evaluate(n=>getComputedStyle(n,'::after').content),'"Carnet"');
+      }
       if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,profile+'-'+width+'.png')});
     }
     await page.setViewportSize({width:390,height:844});await wait(450);await ready();

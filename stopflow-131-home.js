@@ -7,6 +7,7 @@
   const esc = text => String(text ?? '').replace(/[<>&"']/g, c =>
     ({'<':'&lt;', '>':'&gt;', '&':'&amp;', '"':'&quot;', "'":'&#39;'})[c]);
   const paths = {
+    wrench:'M14 6l4 4 3-3a6 6 0 0 1-7.5 7.5L6 22l-4-4 7.5-7.5A6 6 0 0 1 17 3Z',
     relation:'M21 12a2 2 0 0 1-2 2H10l-6 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2zM9 18h7l4 3v-4M8 8h9',
     plan:'M4 3H20Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 4 3ZM3 12H21M12 3V21',
     new:'M12 4V20M4 12H20', home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
@@ -37,7 +38,7 @@
     'relation':['relation','blue'],'zone:cuisine':['chef','blue'], 'zone:salle':['room','green'], 'zone:nettoyage':['star','grey'],
     'zone:chacroque':['store','orange'], 'zone:reservations':['calendar','orange'], 'assistant-telephone':['phone','purple'], 'zone:general':['gear','slate']
   };
-  const quickIcons = {relation:'relation',lunch:'book',reservations:'note',teo:'phone','salle-tasks':'tasks',temperatures:'temp',
+  const quickIcons = {journal:'note',repairs:'wrench',recipes:'chef','cuisine-tasks':'tasks',relation:'relation',lunch:'book',reservations:'note',teo:'phone','salle-tasks':'tasks',temperatures:'temp',
     'receipt:cuisine':'box','receipt:salle':'box','inventory:cuisine':'modules','inventory:salle':'modules',idea:'message',suggestions:'book'};
   const spanIcon = (id,color) => `<span class="sf131-icon sf131-${color}">${icon(id)}</span>`;
   const actor = () => typeof session !== 'undefined' && session?.authMode==='supabase' && session.id || '';
@@ -54,6 +55,20 @@
     return s[0].toUpperCase()+s.slice(1);
   }
 
+  const areas=['cuisine','salle'];
+  const label={cuisine:'Cuisine',salle:'Salle',nettoyage:'Entretien'};
+  const has=(key,area)=>nav()?.hasPermission(key,area)===true;
+  function profileName(s){
+    if(s.director)return 'Direction';
+    const departments=Object.keys(label).filter(d=>[...nav().runtime.signatures].some(sig=>sig.endsWith('|'+d)));
+    const home=session.department||session.departement;
+    const primary=departments.length===1?departments[0]:departments.includes(home)?home:'';
+    return primary==='salle'?'Équipe de salle':label[primary]||'Équipe';
+  }
+  function scope(){
+    return areas.flatMap(dep=>['journal.use','repairs.use','inventory.use','checklists.run','articles.manage','orders.manage']
+      .filter(k=>has(k,dep)).map(k=>dep+'|'+k));
+  }
   let state=null, selected=null, timer;
   const controls = (id,content,options='') => `<button type="button" class="sf131-btn" data-home-go="${id}" ${options}>${content}</button>`;
   function dashboard(s) {
@@ -93,21 +108,44 @@
       ${s.teo?controls('teo',icon('phone')+'Téo'):''}
       ${controls('modules',icon('modules')+'Modules')}
     </nav>`;
-    return top+center+mobile;
+    return top+center+((!v||!s.director)&&!s.offline?follow(s,null):'')+mobile;
   }
   function follow(s,v){
-    const row=(id,ic,color,text)=>controls(id,spanIcon(ic,color)+`<span>${text}</span>`+icon('next',16));
-    const urgent=window.stopflowRelation?.summary()?.urgent;
-    const todo=s.calls?.todo;
-    const calls=typeof todo!=='number'||s.calls.partial&&!todo?'Vérifier le journal de Téo':
-      todo?(s.calls.partial?'Au moins ':'')+num(todo,'appel','appels')+' de Téo à vérifier':'Aucun appel de Téo à traiter';
-    const temp=s.temperatures==null?'Relevés du jour':s.temperatures?
-      num(s.temperatures,'température','températures')+' à relever':'Températures relevées';
-    return `<section class="sf131-follow sf131-panel"><header><h2>À suivre</h2>${controls('retry',icon('refresh',18),'aria-label="Actualiser le tableau de bord"')}</header>
-      ${s.journal?row('teo','phone','purple',calls):''}
-      ${row(v.pending?'pending':'plan','calendar','orange',v.pending?num(v.pending,'réservation','réservations')+' à placer':'Toutes les réservations sont placées')}
-      ${urgent?row('relation','relation','orange',num(urgent,'dossier prioritaire','dossiers prioritaires')):''}
-      ${s.temp?row('temperatures','temp','blue',temp):''}</section>`;
+    const rows=[],p=s.priorities||{},positive=x=>Number.isSafeInteger(x)&&x>0;
+    const row=(id,ic,color,text,dep='')=>rows.push(controls(id,spanIcon(ic,color)+`<span>${text}</span>`+icon('next',16),dep?'data-dep="'+dep+'"':''));
+    if(positive(p.urgent)&&areas.some(d=>has('repairs.use',d)))
+      row('repairs','wrench','red',num(p.urgent,'panne urgente','pannes urgentes'));
+    if(positive(p.notes)&&areas.some(d=>has('journal.use',d)))
+      row('journal','note','blue',num(p.notes,'note à lire','notes à lire'));
+    const pending=v?.pending??(s.view&&s.manage?s.data?.[s.period]?.pending:0);
+    if(pending)row('pending','calendar','orange',num(pending,'réservation à placer','réservations à placer'));
+    if(s.temp&&positive(s.temperatures))row('temperatures','temp','orange',num(s.temperatures,'température à relever','températures à relever'));
+    if(v){
+      const urgent=window.stopflowRelation?.summary()?.urgent;
+      if(positive(urgent))row('relation','relation','orange',num(urgent,'dossier prioritaire','dossiers prioritaires'));
+      if(s.journal){
+        const n=s.calls?.todo;
+        const calls=typeof n!=='number'||s.calls.partial&&!n?'Vérifier le journal de Téo':
+          n?(s.calls.partial?'Au moins ':'')+num(n,'appel','appels')+' de Téo à vérifier':'Aucun appel de Téo à traiter';
+        if(n!==0||s.calls?.partial||!rows.length)row('teo','phone','purple',calls);
+      }
+    }
+    for(const dep of areas){
+      if(has('inventory.use',dep)&&positive(p.deliveries?.[dep]))row('delivery','box','orange',
+        num(p.deliveries[dep],'bon à contrôler','bons à contrôler')+' · '+label[dep],dep);
+      if(has('checklists.run',dep)&&positive(p.checklists?.[dep]))row('tasks','tasks','blue',
+        num(p.checklists[dep],'checklist à reprendre','checklists à reprendre')+' · '+label[dep],dep);
+    }
+    if(v&&!v.pending&&rows.length<3)row('plan','calendar','blue','Toutes les réservations sont placées');
+    if(v&&s.temp&&!s.temperatures&&rows.length<3)
+      row('temperatures','temp','blue',s.temperatures===0?'Températures relevées':'Relevés du jour');
+    if(!rows.length&&!s.partial)return '';
+    const extra=rows.length-3;
+    const expand=extra>0?controls('expand',s.expanded?'Réduire':num(extra,'autre suivi','autres suivis')+' '+icon('next',15),
+      'aria-expanded="'+!!s.expanded+'"'):'';
+    return `<section class="sf131-follow sf131-panel${v?'':' sf142-follow'}"><header><h2>À suivre</h2>${controls('retry',icon('refresh',18),'aria-label="Actualiser le tableau de bord"')}</header>
+      ${s.partial?'<p class="sf142-warning" role="status">Suivi incomplet. Actualisez pour réessayer.</p>':''}
+      ${(s.expanded?rows:rows.slice(0,3)).join('')}${expand}</section>`;
   }
   function arrivals(v){
     const body=v.arrivals.map((b,i)=>{
@@ -116,7 +154,7 @@
         <span class="sf131-label${b.labels.length?'':' missing'}">${esc(labels)}</span>
         <small>${esc(b.hint)||'—'}</small>`,`data-row="${i}"`);
     }).join('');
-    return `<section class="sf131-arrivals sf131-panel"><header><h2>Prochaines arrivées</h2>${controls('list','<span>Tout voir</span><b>Carnet</b>'+icon('next',16))}</header>
+    return `<section class="sf131-arrivals sf131-panel"><header><h2>Prochaines arrivées</h2>${controls('list','<span>Tout voir</span><b>Réservations</b>'+icon('next',16))}</header>
       ${body?'<div class="sf131-cols"><span>Heure</span><span>Couverts</span><span>Table</span><span>Demande</span></div>'+body:
       '<p>Aucune arrivée en attente pour ce service.</p>'}</section>`;
   }
@@ -134,7 +172,7 @@
       profile.setAttribute('aria-label','Mon profil');profile.onclick=()=>bar.querySelector('[data-pilot-action=profile]')?.click();
       bar.querySelector('[data-pilot-tools]').before(profile);
     }
-    const role=s.director?'Direction':s.view?'Équipe de salle':nav()?.hasPermission('inventory.use','cuisine')?'Cuisine':'Équipe';
+    const role=profileName(s);
     if(profile.dataset.role!==role){
       profile.dataset.role=role;
       profile.innerHTML=spanIcon(role==='Équipe de salle'?'room':'user','blue')+
@@ -193,7 +231,21 @@
       const dest=shown().querySelector('.sf70-home-intro');
       dest?.scrollIntoView({block:'start'});dest?.focus({preventScroll:true});return;
     }
-    if(go==='retry')return renew();
+    if(go==='retry'){if(!s.pending)return renew();return;}
+    if(go==='expand'){s.expanded=!s.expanded;draw(s);return;}
+    if(go==='journal'||go==='repairs'){
+      const d=areas.find(x=>has(go+'.use',x));
+      if(d)return window.stopflowJournal?.open(d,go,go==='journal'?'unread':'active');
+      return;
+    }
+    if(go==='delivery'||go==='tasks'){
+      const dep=btn.dataset.dep;
+      if(!areas.includes(dep)||!has(go==='delivery'?'inventory.use':'checklists.run',dep))return;
+      nav().runtime.currentZone=dep;
+      if(go==='delivery')return window.stopflowReceipts?.open(dep);
+      window.SF54.state.checklistRoute='checklist-resume';
+      return nav().runDepartmentCard(dep,{action:'checklists'});
+    }
     if(go==='relation')return window.stopflowRelation?.open();
     if(go==='teo')return window.stopflowTeo?.open();
     if(go==='temperatures'&&s.temp&&readings())return window.stopflow070TemperatureV3?.open();
@@ -229,10 +281,17 @@
       return data;
     };
     if(s.offline){s.loading=false;draw(s);return;}
+    if(s.follow){
+      s.pending=true;
+      void rpc('pilot_service_priorities').then(data=>{
+        if(!live())return;
+        if(!data||data.day!==s.day)throw Error('OUTDATED');
+        s.priorities=data;
+        if(s.temp&&Number.isInteger(data.temperatures)&&data.temperatures>=0)s.temperatures=data.temperatures;
+      }).catch(()=>{if(live())s.partial=true;})
+        .finally(()=>{if(live()){s.pending=false;draw(s);}});
+    }
     if(!s.est)return;
-    if(s.temp&&s.director)void rpc('load_temperature_dashboard_070').then(data=>{
-      if(live()){s.temperatures=model.temperatures(s.day,data);draw(s);}
-    }).catch(()=>{});
     if(s.journal&&s.director)loadCalls(s);
     try{
       const access=await rpc('reservations_booking_context',{p_establishment_id:s.est});
@@ -257,7 +316,9 @@
     const now=time(),day=now.slice(0,10),director=management(),temp=readings();
     const teo=Boolean(home.querySelector('[data-sf70-card="assistant-telephone"]'));
     const offline=navigator.onLine===false;
-    const key=JSON.stringify([user,est,day,director,temp,offline]);
+    const grants=scope();
+    const follow=temp||grants.some(g=>!g.endsWith('.manage'));
+    const key=JSON.stringify([user,est,day,director,temp,offline,grants]);
     const entering=!document.body.classList.contains('sf131-on');
     document.body.classList.add('sf131-on');
     if(entering)home.scrollTop=0;
@@ -271,7 +332,7 @@
     }
     state?.controller.abort();clearTimeout(timer);
     const period=selected?.day===day&&selected.user===user?selected.period:M.period(now);
-    state={user,est,day,director,period,key,offline,temp,teo,journal:journal(),loading:!!est,
+    state={user,est,day,director,period,key,offline,temp,teo,follow,journal:journal(),loading:!!est,
       controller:new AbortController()};
     draw(state);
     // Refresh on return to the home page and at most once per 2 min while visible.
@@ -287,6 +348,8 @@
   window.stopflowServiceHome=Object.freeze({sync});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)renew()});
   window.addEventListener('pagehide',()=>{selected=null;dispose()});
-  window.addEventListener('pageshow',renew);
+  window.addEventListener('pageshow',e=>{if(e.persisted&&!state)renew();});
+  window.addEventListener('offline',renew);
+  window.addEventListener('online',renew);
   window.stopflowHarmony?.refresh();
 })();

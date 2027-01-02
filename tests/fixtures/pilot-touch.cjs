@@ -11,6 +11,7 @@ function fixture(){const data={rooms:[],tables:[],layouts:[],elements:[]};
 }
 function backend(){const state=fixture();let mode='',calls=[];const clone=()=>structuredClone(state),find=(list,id)=>list.find(x=>x.id===id),fail=code=>{throw {code};};
  async function rpc(name,a){calls.push({name,args:structuredClone(a)});
+  if(name==='pilot_service_priorities')return {data:{day:'2026-11-23',checklists:{},deliveries:{}}};
   if(name==='pilot_price_moves')return {data:[]};
   if(name==='reservations_service_state')return {data:{closures:[],hidden_plans:[],can_close:false}};if(name==='reservations_read')return {data:structuredClone(state.data)};if(name==='reservations_service_groups')return {data:structuredClone(state.groups)};
   if(mode==='conflict'){mode='';return {error:{code:'40001'}};}

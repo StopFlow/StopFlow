@@ -7,6 +7,12 @@
  const has=(p,d)=>window.stopflow070CardNavigation?.hasPermission(p,d);
  const departments={cuisine:'Cuisine',salle:'Salle'};
  function choices(){const a=[];if(has('lunchs.view','cuisine')||has('lunchs.manage','cuisine'))a.push({id:'lunch',name:'Lunch',icon:'♧',run:()=>stopflow070CardNavigation.runDepartmentCard('cuisine',{action:'lunchs'})});if(has('monthly_suggestions.view','cuisine')||has('monthly_suggestions.manage','cuisine'))a.push({id:'suggestions',name:'Suggestions',icon:'✎',run:()=>stopflow070CardNavigation.runDepartmentCard('cuisine',{action:'suggestions-month'})});for(const [d,label] of Object.entries(departments)){if(has('inventory.use',d)){a.push({id:'receipt:'+d,name:'Réception'+(has('inventory.use',d==='cuisine'?'salle':'cuisine')?' · '+label:''),icon:'▣',run:()=>stopflowReceipts.open(d)});a.push({id:'inventory:'+d,name:'Inventaire'+(has('inventory.use',d==='cuisine'?'salle':'cuisine')?' · '+label:''),icon:'☷',run:()=>stopflow070CardNavigation.openInventory(d)});}}if(has('temperatures.use','cuisine'))a.push({id:'temperatures',name:'Températures',icon:'♨',run:()=>stopflow070CardNavigation.runDepartmentCard('cuisine',{action:'temperatures'})});if(has('ideas.share','global')||window.stopflowFeedback?.canRead())a.push({id:'idea',name:'Bugs & idées',icon:'✧',run:()=>page('suggestions')});if(window.stopflowReservations?.canOpen())a.push({id:'reservations',name:'Réservations',icon:'▦',run:()=>stopflowReservations.open()});
+  for(const [id,name,icon] of [['journal','Carnet','✎'],['repairs','Pannes','⚙']]){
+    const dep=Object.keys(departments).find(d=>has(id+'.use',d));
+    if(dep&&window.stopflowJournal)a.push({id,name,icon,run:()=>stopflowJournal.open(dep,id)});
+  }
+  if(has('recipes.view','global')&&window.stopflowRecipes)a.push({id:'recipes',name:'Recettes',icon:'♨',run:()=>stopflowRecipes.open('cuisine')});
+  if(has('checklists.run','cuisine'))a.push({id:'cuisine-tasks',name:'Tâches de cuisine',icon:'✓',run:()=>stopflow070CardNavigation.runDepartmentCard('cuisine',{action:'checklists'})});
   if(has('checklists.run','salle'))a.push({id:'salle-tasks',name:'Tâches de salle',icon:'✓',run:()=>stopflow070CardNavigation.runDepartmentCard('salle',{action:'checklists'})});
   if(window.stopflowTeo?.canReadJournal?.())a.push({id:'teo',name:'Appels de Téo',icon:'☎',run:()=>stopflowTeo.open()});
   if(window.stopflowRelation?.summary())a.push({id:'relation',name:'Relation client',icon:'✉',run:()=>stopflowRelation.open()});

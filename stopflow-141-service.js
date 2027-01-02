@@ -70,10 +70,10 @@
    el.hidden=!msg;el.textContent=msg;el.classList.toggle('j-error',error);
    if(error)el.scrollIntoView({block:'center'});
  }
- function open(zone,kind){
+ function open(zone,kind,filter='active'){
    if(!['salle','cuisine'].includes(zone)||!['journal','repairs'].includes(kind)||!can(zone,kind)||hasDraft())return;
    init();wipe();
-   S={zone,kind,actor:actor(),view:'list',dirty:false,saving:false,filter:'active',team:'',page:0,version:0};
+   S={zone,kind,actor:actor(),view:'list',dirty:false,saving:false,filter:kind==='journal'&&filter==='unread'?'unread':'active',team:'',page:0,version:0};
    nav().runtime.currentZone=zone;page('sf141Journal');
    shell('<p role="status">Ouverture…</p>');void refresh();
  }

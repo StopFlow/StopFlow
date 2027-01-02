@@ -271,8 +271,6 @@ body.sf131-on #sf70Home .sf101-establishment strong{margin:0}
   body.sf131-on #sfPilotToolbar .sf131-profile .sf131-icon,body.sf131-on #sfPilotToolbar .sf131-long-role{display:none}
   body.sf131-on #sfPilotToolbar .sf131-short-role{display:block}
   body.sf131-on #sfPilotToolbar .sf131-profile{font-size:12px}
-  body.sf131-on #sf70Home .sf120-shortcuts [data-quick="reservations"] strong{font-size:0}
-  body.sf131-on #sf70Home .sf120-shortcuts [data-quick="reservations"] strong:after{content:"Carnet";font-size:12px}
 }
 @media(max-width:358px){
   body.sf101-harmony.sf131-on #sfPilotToolbar{gap:2px;padding-inline:7px}
@@ -297,4 +295,16 @@ body.sf131-on #sf70Home .sf101-establishment strong{margin:0}
     overflow-y:auto;overflow-anchor:none;scroll-margin-top:0;
   }
   body.sf131-on #sf70Home :is(.sf131-top,.sf131-hero,.sf131-panel,.sf101-quick,.sf70-home-intro,.sf70-card-grid,.sf70-home-banner,.sf70-hidden-panel){flex-shrink:0}
+}
+
+.sf131-icon.sf131-red{background:#ffeded;color:#b11f26}
+#sf70Home .sf131-follow>[data-home-go=expand]{font-size:14px;min-height:44px;color:var(--blue131);font-weight:650}
+#sf70Home .sf142-warning{color:#8f4606;font-size:14px;line-height:1.45;margin:10px 0}
+#sf70Home .sf142-follow{margin-bottom:16px;grid-column:1/-1}
+#sf70Home .sf131-follow>.sf131-btn>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+@media(max-width:444px){
+ body.sf131-on #sf70Home .sf120-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.sf131-on #sf70Home .sf120-shortcuts>button.btn{min-height:58px;flex-direction:row;justify-content:flex-start;text-align:left;gap:6px;padding:6px;font-size:12px}
+ body.sf131-on #sf70Home .sf120-shortcuts>button.btn span{width:27px;height:27px}
 }

@@ -674,9 +674,15 @@ function render(top=false){
 }
 const scrollTopOfBook=()=>{host.scrollIntoView({block:'start',behavior:'instant'})}
 function recalculate(){analysisData=report(book,S.asof,S.analysisDep)}
+let returnPoint=null
 function selectItem(i,peer=false){
  if(!articles[i])return
- if(!peer){S.from=S.page;S.scroll=window.scrollY;S.directoryScroll=$('.directory')?.scrollTop||0}
+ if(!peer){
+  S.from=S.page;S.scroll=window.scrollY;S.directoryScroll=$('.directory')?.scrollTop||0
+  const offsets=[]
+  for(let n=host.parentElement;n;n=n.parentElement)offsets.push([n,n.scrollTop,n.scrollLeft])
+  returnPoint={i,offsets}
+ }
  S.page='item';S.id=i;S.year='all';S.focus=-1
 }
 function go(pid,oid){
@@ -722,7 +728,11 @@ function apply(a){
  if(k==='return'){
   S.page=S.from||'list';render()
   if($('.directory'))$('.directory').scrollTop=S.directoryScroll||0
-  window.scrollTo(0,S.scroll||0)
+  if(returnPoint&&safe()){
+   $(`[data-a="item:${returnPoint.i}"]`)?.focus({preventScroll:true})
+   for(const [n,y,x] of returnPoint.offsets)if(n.isConnected){n.scrollTop=y;n.scrollLeft=x}
+   returnPoint=null
+  }else window.scrollTo(0,S.scroll||0)
   return
  }
  if(k==='op'){

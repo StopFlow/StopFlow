@@ -84,7 +84,7 @@
   if(dep!==S.dep){S.lines=[];S.run=null;S.notes={};S.context=null;S.dirty=false;S.form=null;S.documentEdit=null;S.documents=[];S.search='';S.category='';S.message='';}S.dep=dep;try{syncActor();}catch{S.message='Le reçu local est illisible. Aucun nouvel envoi : conservez ce navigateur pour la récupération.';S.error=true;node();page('sf100Operations');render();return;}S.tab=tab;S.catalogDetail=null;S.vendorDetail=null;S.vendorFilter='';S.form=null;
   purchases?.reset();
   const shopping=tab==='articles'||tab==='suppliers';
-  if(S.message==='Chargement des fiches de gestion…')S.message='';
+  if(!S.error||!S.intent?.current){S.message='';S.error=false;}
   if(shopping)S.context=null;
   node();page('sf100Operations');
   try{
@@ -137,12 +137,25 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
  function field(label,name,value='',type='text',required=true){return `<label><span class="sf100-field-caption">${label}${required?'<span class="sf100-required" aria-hidden="true"> *</span>':''}</span><input name="${name}" value="${esc(value)}" type="${type}" ${required?'required':''} ${type==='number'?'min="0" step="0.001"':''}></label>`;}
  function form(){const f=S.form,p=f.data;return `<form id="sf100Edit"><h2 class="sf101-route-title">${{product:'Fiche article',offer:'Offre fournisseur',supplier:'Fournisseur'}[f.kind]}</h2>${f.kind==='product'?field('Nom','name',p.name)+field('Catégorie','category',p.category,'text',false)+field('Unité de stock','unit',p.unit)+field('Stock souhaité','target',p.target??0,'number'):f.kind==='supplier'?field('Nom','name',p.name)+field('E-mail de commande','order_email',p.order_email,'email',false)+`<fieldset><legend>Départements desservis</legend>${Object.entries(labels).map(([d,t])=>`<label class="sf102-check"><input type="checkbox" name="departments" value="${d}" ${(p.departments||[S.dep]).includes(d)?'checked':''} ${d===S.dep?'aria-description="Département de cette fiche"':''}> ${esc(t)}</label>`).join('')}</fieldset><p>Une seule identité. Les rattachements ne donnent aucun droit et ne déplacent aucun stock.</p>`:`<label><span>Fournisseur<span class="sf100-required"> *</span></span><select name="supplier_id" required><option value="">Choisir</option>${S.context.suppliers.filter(s=>s.active).map(s=>`<option value="${s.id}" ${s.id===p.supplier_id?'selected':''}>${esc(s.name)}</option>`).join('')}</select></label>${field('Référence fournisseur','supplier_reference',p.supplier_reference,'text',false)}${field('Quantité du conditionnement','pack_quantity',p.pack_quantity,'number')}${field('Unité du conditionnement','pack_unit',p.pack_unit)}${field('Prix du conditionnement (€)','pack_price',p.pack_price,'number')}<label><span>Base du prix<span class="sf100-required"> *</span></span><select name="price_basis" required><option value="">Choisir explicitement</option><option ${p.price_basis==='HT'?'selected':''}>HT</option><option ${p.price_basis==='TTC'?'selected':''}>TTC</option></select></label>`}<div class="sf100-actions"><button class="btn primary" type="submit">Enregistrer</button>${button('cancel-form','Annuler')}</div></form>`;}
  function formWorkspace(){const f=S.form;if(f.kind!=='product')return form();const p=product(f.data.id);if(!p)return form()+'<p>Enregistrez la fiche pour ajouter ses offres fournisseurs.</p>';const list=offers(p.id),best=M.cheapest(p,list),retained=list.find(o=>o.id===p.preferred_offer_id),v=retained&&supplier(retained.supplier_id);return `<div class="sf100-article-workspace"><div>${form()}<section class="sf100-offer"><h2>Offres fournisseurs</h2><p>Un produit, plusieurs offres. Le choix habituel reste explicite.</p><div class="sf100-scroll"><table data-sf73-keep-table="1"><thead><tr><th>Fournisseur</th><th>Conditionnement</th><th>Prix</th><th>Comparable</th><th>Choix</th></tr></thead><tbody>${list.map(o=>{const c=M.offer(p,o);return `<tr><th>${esc(supplier(o.supplier_id)?.name)}${best.has(o.id)?'<small>Meilleur prix comparable</small>':''}</th><td>${esc(o.pack_quantity??'?')} ${esc(o.pack_unit||'')}</td><td>${esc(o.pack_price??'?')} € ${esc(o.price_basis||'base inconnue')}</td><td>${c?c.price.toFixed(2)+' €/'+esc(p.unit):'Non comparable'}</td><td>${button('prefer',retained?.id===o.id?'Retenu ✓':'Retenir',false,`data-id="${o.id}" data-product-id="${p.id}"`)}${button('prices','Prix & équivalences',false,`data-id="${o.id}"`)}${button('edit-offer','Modifier',false,`data-id="${o.id}"`)}</td></tr>`;}).join('')}</tbody></table></div>${button('new-offer','+ Ajouter une offre',false,`data-id="${p.id}"`)}</section></div><aside class="sf100-offer"><h2>Fiche fournisseur</h2>${v?`<h3>${esc(v.name)}</h3><p>E-mail des commandes</p><p>${esc(v.order_email||'À compléter')}</p>${allowed('suppliers.manage')?button('edit-supplier','Modifier le fournisseur',false,`data-id="${v.id}"`):''}`:'<p>Retenez une offre pour consulter son fournisseur.</p>'}<p>L’adresse de commande appartient à la fiche fournisseur.</p></aside></div>`;}
+ let catalogueMark=null;
+ function markCatalogue(b){
+  const scroll=[];
+  for(let n=node();n;n=n.parentElement)scroll.push([n,n.scrollTop,n.scrollLeft]);
+  catalogueMark={scroll,id:b.dataset.id,offer:b.dataset.offer,token:navigation};
+ }
+ function restoreCatalogue(){
+  const m=catalogueMark;catalogueMark=null;
+  if(!m||m.token!==navigation||S.actor!==actor())return;
+  const target=[...node().querySelectorAll('[data-op="article-detail"]')].find(x=>x.dataset.id===m.id&&x.dataset.offer===m.offer);
+  target?.focus({preventScroll:true});
+  for(const [n,y,x] of m.scroll)if(n.isConnected){n.scrollTop=y;n.scrollLeft=x;}
+ }
  function render(){
   const n=node();
   purchases?.unmount();
   const useBook=purchases?.prepare();
   const controls=useBook?'<details class="sf136-operations" style="margin:8px 0 12px"><summary style="cursor:pointer;color:#27497b;padding:8px 0;font-weight:650">Inventaire, commandes et historique</summary>':'';
-  n.innerHTML=`<header class="sf100-heading"><button class="btn ghost" type="button" data-op="back">← ${S.returnInventory?'Inventaire':esc(labels[S.dep])}</button><h1>${esc(S.form?({product:'Fiche article',offer:'Offre fournisseur',supplier:'Fournisseur'})[S.form.kind]:{count:'Inventaire',offers:'Choisir les fournisseurs',articles:'Articles',suppliers:'Fournisseurs',documents:'Commandes & validations'}[S.tab])}</h1><span>${esc(labels[S.dep])}</span></header>${controls}<nav class="sf100-tabs" aria-label="Parcours inventaire">${allowed('inventory.use')?button('count','Compter les articles')+button('offers','Choisir les fournisseurs'):''}${button('documents','Commandes')}${allowed('articles.manage')?button('articles','Articles'):''}${allowed('suppliers.manage')?button('suppliers','Fournisseurs'):''}${button('legacy-history','Historique')}</nav>${useBook?'</details>':(purchases?.failed||purchases?.basic)&&['articles','suppliers'].includes(S.tab)&&!S.form?(purchases.failed?'<p role="status">Analyse indisponible. Le catalogue classique reste accessible.</p>':'')+button('purchase-reopen',purchases.failed?'Réessayer l’analyse':'Retour aux achats'):''}<p data-op-status role="status" class="${S.error?'error':''}">${esc(S.message)}</p>${S.error&&!S.intent?.current?button('reload-current','Relire la version serveur'):''}${S.intent?.current?`<div class="sf100-alert">Un envoi doit être réconcilié. Les nouvelles saisies sont conservées. ${button('reconcile','Vérifier l’envoi')} ${button('retry','Reprendre le même envoi')}</div>`:''}${S.run?.phase==='prepared'?'<p>Ce comptage a déjà préparé ses bons. Utilisez Nouveau comptage pour recommencer.</p>':''}${S.dirty?'<p class="sf100-draft">Modifications non enregistrées sur le serveur</p>':''}${useBook?'<div id="sf136-host" style="display:block;min-width:0"><p role="status">Lecture des prix et des factures…</p></div>':S.context?(S.form?formWorkspace():S.catalogDetail&&S.tab==='articles'?articleDetail():({count,offers:suppliersStep,articles:catalogue,suppliers:vendorList,documents})[S.tab]()):'<p>Chargement du catalogue…</p>'}`;if(useBook)purchases.mount(n.querySelector('#sf136-host'));
+  n.innerHTML=`<header class="sf100-heading"><button class="btn ghost" type="button" data-op="back">← ${S.returnInventory?'Inventaire':esc(labels[S.dep])}</button><h1>${esc(S.form?({product:'Fiche article',offer:'Offre fournisseur',supplier:'Fournisseur'})[S.form.kind]:{count:'Inventaire',offers:'Choisir les fournisseurs',articles:'Articles',suppliers:'Fournisseurs',documents:'Commandes & validations'}[S.tab])}</h1><span>${esc(labels[S.dep])}</span></header>${controls}${useBook?'':button('menu','Menu inventaire',false,'aria-controls="sf142Tabs" aria-expanded="false"')}<nav id="sf142Tabs" class="sf100-tabs" aria-label="Parcours inventaire">${allowed('inventory.use')?button('count','Compter les articles')+button('offers','Choisir les fournisseurs'):''}${button('documents','Commandes')}${allowed('articles.manage')?button('articles','Articles'):''}${allowed('suppliers.manage')?button('suppliers','Fournisseurs'):''}${button('legacy-history','Historique')}</nav>${useBook?'</details>':(purchases?.failed||purchases?.basic)&&['articles','suppliers'].includes(S.tab)&&!S.form?(purchases.failed?'<p role="status">Analyse indisponible. Le catalogue classique reste accessible.</p>':'')+button('purchase-reopen',purchases.failed?'Réessayer l’analyse':'Retour aux achats'):''}<p data-op-status role="status" class="${S.error?'error':''}">${esc(S.message)}</p>${S.error&&!S.intent?.current?button('reload-current','Relire la version serveur'):''}${S.intent?.current?`<div class="sf100-alert">Un envoi doit être réconcilié. Les nouvelles saisies sont conservées. ${button('reconcile','Vérifier l’envoi')} ${button('retry','Reprendre le même envoi')}</div>`:''}${S.run?.phase==='prepared'&&['count','offers'].includes(S.tab)&&!S.form?'<p>Bons préparés. Utilisez Nouveau comptage pour recommencer.</p>':''}${S.dirty?'<p class="sf100-draft">Inventaire en cours · Modifications non enregistrées sur le serveur</p>':''}${useBook?'<div id="sf136-host" style="display:block;min-width:0"><p role="status">Lecture des prix et des factures…</p></div>':S.context?(S.form?formWorkspace():S.catalogDetail&&S.tab==='articles'?articleDetail():({count,offers:suppliersStep,articles:catalogue,suppliers:vendorList,documents})[S.tab]()):'<p>Chargement du catalogue…</p>'}`;if(useBook)purchases.mount(n.querySelector('#sf136-host'));
   if(!useBook&&S.catalogDetail&&S.tab==='articles'&&!S.form){
   window.stopflowCentralCatalogue.bindPriceCharts(n);
   const year=n.querySelector('[data-sf119-year]');
@@ -152,20 +165,44 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
  function versions(){return Object.fromEntries([...S.context.products,...S.context.offers,...S.context.suppliers].map(x=>[x.id,x.version]));}
  function inventoryPayload(){return {id:S.run?.id||crypto.randomUUID(),version:S.run?.revision??null,lines:structuredClone(S.lines),notes:structuredClone(S.notes),versions:versions()};}
  async function write(kind,payload){if(S.busy)throw Error('BUSY');S.busy=true;const generation=S.editEpoch,who=S.actor,scope=S.dep,receipt=S.intent;let intent;
-  try{intent=receipt.begin(kind,{department:S.dep,...payload},crypto.randomUUID());const result=await rpc(kind,intent.payload,intent.id);if(who!==actor()||scope!==S.dep){receipt.clear();return null;}if(['inventory_save','prepare'].includes(kind)){S.run=result;if(generation===S.editEpoch){S.dirty=false;localStorage.removeItem(key());}else touched();}if(['inventory_save','prepare'].includes(kind)){const read=await rpc('inventory_read',{id:result.id});if(read.revision!==result.revision||JSON.stringify(read.payload)!==JSON.stringify(result.payload))throw Error('READ_NOT_CONFIRMED');}await load();receipt.clear();showMessage('Enregistrement confirmé et relu sur le serveur.');return result;
+  try{
+   showMessage('Enregistrement en cours…');
+   intent=receipt.begin(kind,{department:S.dep,...payload},crypto.randomUUID());
+   const same=()=>who===actor()&&scope===S.dep&&receipt===S.intent;
+   const result=await rpc(kind,intent.payload,intent.id);
+   if(!same())return null;
+   // Après l’accusé de réception, un échec de relecture ne justifie jamais un nouvel identifiant.
+   intent.uncertain=true;receipt.save();
+   const inventory=['inventory_save','prepare'].includes(kind);
+   if(inventory){
+    const read=await rpc('inventory_read',{id:result.id});
+    if(!same())return null;
+    if(read.revision!==result.revision||JSON.stringify(read.payload)!==JSON.stringify(result.payload))throw Error('READ_NOT_CONFIRMED');
+    S.run=read;
+    if(generation===S.editEpoch){localStorage.removeItem(key());S.dirty=false;}else touched();
+   }
+   await load();if(!same())return null;
+   receipt.clear();
+   showMessage(inventory&&generation!==S.editEpoch?'Version envoyée confirmée. Enregistrez aussi vos dernières modifications.':'Enregistrement confirmé et relu sur le serveur.');
+   return result;
   }catch(e){if(intent)receipt.fail(e);if(who===actor()&&scope===S.dep){showMessage(errorText(e),true);render();}throw e;}finally{S.busy=false;}}
  async function resumeRun(id){if(!id)return;if(S.dirty&&!await stopflowDialogs.confirm('Relire ce brouillon serveur ? Les saisies actuelles restent dans le secours local.'))return;try{const r=await rpc('inventory_read',{id});S.run=r;S.lines=r.payload.lines;S.notes=r.payload.notes||{};S.dirty=false;render();}catch(e){showMessage(errorText(e),true);}}
  async function saveForm(e){e.preventDefault();if(S.busy)return;const fd=new FormData(e.target),data=Object.fromEntries(fd),f=S.form;if(f.kind==='supplier')data.departments=fd.getAll('departments');try{await write(f.kind,{...f.data,...data});localStorage.removeItem('stopflow-catalog-draft:'+S.actor+':'+S.dep);S.form=null;render();}catch{}}
  async function action(kind,b={dataset:{}}){if(S.busy)return;try{
+  if(kind==='menu'){
+   const expanded=b.getAttribute('aria-expanded')!=='true';
+   b.setAttribute('aria-expanded',String(expanded));
+   b.textContent=expanded?'Masquer le menu':'Menu inventaire';return;
+  }
   if(kind==='purchase-reopen'||kind==='purchase-reload'){
    if(S.intent?.current||S.form||S.busy)return showMessage('Terminez la saisie ou la vérification en cours.',true);
    navigation++;contextRequest=null;S.context=null;
    S.catalogDetail=null;S.catalogHistory=null;purchases?.reset(true);render();return;
   }
   if(kind==='reload-current'){if(S.intent?.current)return showMessage('Vérifiez d’abord l’envoi en attente.',true);if(S.form){if(!await stopflowDialogs.confirm('Relire la fiche serveur et remplacer les champs affichés ? Aucun enregistrement ne sera effectué.'))return;await load();const f=S.form;const value=f.kind==='product'?product(f.data.id):f.kind==='supplier'?supplier(f.data.id):S.context.offers.find(o=>o.id===f.data.id);if(!value)return showMessage('Cette fiche n’est plus accessible. Le brouillon est conservé.',true);S.form.data=structuredClone(value);localStorage.removeItem('stopflow-catalog-draft:'+S.actor+':'+S.dep);showMessage('Version serveur relue. Vous pouvez corriger puis enregistrer.');render();}else if(S.run?.phase==='draft')await resumeRun(S.run.id);else{await load();render();}return;}
-  if(kind==='article-detail'){S.catalogDetail={product:b.dataset.id,offer:b.dataset.offer};await catalogHistory();return;}
+  if(kind==='article-detail'){markCatalogue(b);S.catalogDetail={product:b.dataset.id,offer:b.dataset.offer};await catalogHistory();return;}
   if(kind==='reload-price-history'){await catalogHistory();return;}
-  if(kind==='catalogue-list'){S.catalogDetail=null;S.catalogHistory=null;render();return;}
+  if(kind==='catalogue-list'){S.catalogDetail=null;S.catalogHistory=null;render();restoreCatalogue();return;}
   if(kind==='supplier-detail'){if(!allowed('suppliers.manage'))return;S.tab='suppliers';S.vendorDetail=b.dataset.id;render();return;}
   if(kind==='supplier-list'){S.vendorDetail=null;render();return;}
   if(kind==='supplier-articles'){if(!allowed('articles.manage'))return;S.catalogSupplier=b.dataset.id;S.catalogQuery='';S.catalogUnit='';S.showRetired=false;S.tab='articles';S.catalogDetail=null;render();return;}
@@ -183,7 +220,7 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
   if(['count','offers','articles','suppliers','documents'].includes(kind)){if(kind==='count'||kind==='offers'){if(!allowed('inventory.use'))return;}if(kind==='articles'&&!allowed('articles.manage'))return;if(kind==='suppliers'&&!allowed('suppliers.manage'))return;if(S.form&&!await stopflowDialogs.confirm('Quitter cette fiche ? Les champs restent dans le brouillon local.'))return;
    if(!S.context||kind==='articles'||kind==='suppliers')return open(S.dep,kind);
    const token=++navigation;contextRequest=null;purchases?.reset();
-   S.tab=kind;S.catalogDetail=null;S.vendorDetail=null;S.form=null;
+   if(kind!==S.tab&&!S.intent?.current){S.message='';S.error=false;}S.tab=kind;S.catalogDetail=null;S.vendorDetail=null;S.form=null;
    if(kind==='documents'){
     const docs=await rpc('documents');
     if(token!==navigation||S.actor!==actor())return;
@@ -196,7 +233,15 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
   if(kind==='zero'){if(await stopflowDialogs.confirm('Renseigner un stock nul pour tous les produits de ce comptage ?')){S.lines.forEach(l=>l.stock='0');touched();render();}return;}
   if(kind==='new-count'){if(S.dirty&&!await stopflowDialogs.confirm('Commencer un nouveau comptage ? Enregistrez d’abord le brouillon à conserver.'))return;S.run=null;S.notes={};initLines();S.countStarted=true;S.search='';touched();render();return;}
   if(kind==='save'){await write('inventory_save',inventoryPayload());render();return;}
-  if(kind==='prepare'){if(!S.run||S.dirty){await write('inventory_save',inventoryPayload());}await write('prepare',inventoryPayload());S.tab='documents';S.documents=await rpc('documents');render();return;}
+  if(kind==='prepare'){
+   if(!S.run||S.dirty){
+    if(!await write('inventory_save',inventoryPayload())||S.dirty)return;
+   }
+   if(!await write('prepare',inventoryPayload()))return;
+   const token=navigation,docs=await rpc('documents');
+   if(token!==navigation||S.actor!==actor())return;
+   S.documents=docs;S.tab='documents';render();return;
+  }
   if(kind==='refresh-documents'){S.documents=await rpc('documents');render();return;}
   if(kind==='legacy-suppliers'&&allowed('suppliers.manage')){SF54.state.department=S.dep;page('suppliers');return;}
   if(kind==='legacy-articles'&&allowed('articles.manage')){SF54.state.department=S.dep;page('articles');return;}
@@ -204,8 +249,28 @@ ${scans&&!review.sources.length?'':`${scans?'<details><summary>Tous les document
   if(kind==='cancel-form'){if(S.intent?.current)return showMessage('Vérifiez d’abord l’envoi incertain. Le reçu et les champs sont conservés.',true);localStorage.removeItem('stopflow-catalog-draft:'+S.actor+':'+S.dep);S.form=null;render();return;}
   if(['new-product','edit-product','new-offer','edit-offer','new-supplier','edit-supplier'].includes(kind)){if(S.form?.kind==='product'&&kind.split('-')[1]!=='product'){const original=product(S.form.data.id);if(original&&['name','category','unit','target'].some(k=>String(S.form.data[k]??'')!==String(original[k]??'')))return showMessage('Enregistrez ou annulez la fiche avant de modifier une offre. Vos champs sont conservés.',true);}const type=kind.split('-')[1],old=kind.startsWith('edit')?(type==='product'?product(b.dataset.id):type==='supplier'?supplier(b.dataset.id):S.context.offers.find(o=>o.id===b.dataset.id)):null;S.form={kind:type,data:old?structuredClone(old):{id:crypto.randomUUID(),version:null,...(type==='offer'?{product_id:b.dataset.id}:{})}};render();return;}
   if(kind==='prefer'){const p=product(b.dataset.productId);await write('preference',{id:b.dataset.id,product_id:p.id,version:p.version});if(S.form?.kind==='product'&&S.form.data.id===p.id)S.form.data.version=product(p.id).version;render();return;}
-  if(kind==='reconcile'){const i=S.intent.current;if(!i)return;const r=await rpc('receipt',{},i.id);if(r.found){S.intent.clear();await load();showMessage('L’envoi précédent a été enregistré. Vos saisies récentes restent disponibles.');if(['inventory_save','prepare'].includes(i.action))S.run=r.result;}else showMessage('Aucun reçu visible. Cela ne prouve pas un échec : Reprendre le même envoi utilise exactement son identifiant initial.');render();return;}
-  if(kind==='retry'){const i=S.intent.current;if(i){try{const r=await rpc(i.action,i.payload,i.id);S.intent.clear();if(['inventory_save','prepare'].includes(i.action))S.run=r;await load();showMessage('Envoi initial confirmé. Les saisies récentes sont conservées.');render();}catch(e){S.intent.fail(e);showMessage(errorText(e),true);}}return;}
+  if(kind==='reconcile'||kind==='retry'){
+   const receipt=S.intent,i=receipt.current,who=S.actor,dep=S.dep;
+   if(!i)return;
+   const same=()=>who===actor()&&dep===S.dep&&receipt===S.intent;
+   S.busy=true;showMessage('Vérification de l’envoi…');
+   try{
+    const r=kind==='reconcile'?await rpc('receipt',{},i.id):await rpc(i.action,i.payload,i.id);
+    if(!same())return;
+    if(kind==='reconcile'&&!r.found){showMessage('Aucun reçu visible. Reprenez le même envoi pour garder son identifiant et son contenu.');return;}
+    const out=kind==='reconcile'?r.result:r;
+    if(['inventory_save','prepare'].includes(i.action)){
+     const read=await rpc('inventory_read',{id:out.id});
+     if(!same())return;
+     if(read.revision!==out.revision||JSON.stringify(read.payload)!==JSON.stringify(out.payload))throw Error('READ_NOT_CONFIRMED');
+     if(!S.run||S.run.id===read.id)S.run=read;
+    }
+    await load();if(!same())return;
+    receipt.clear();showMessage('Envoi initial confirmé. Les saisies récentes sont conservées.');render();
+   }catch(e){if(same()){receipt.fail(e);showMessage(errorText(e),true);render();}}
+   finally{S.busy=false;}
+   return;
+  }
   const d=S.documents.find(d=>d.order.id===b.dataset.id);if(!d)return;
   if(kind==='pdf'){const blob=window.stopflowOperationsPdf.create(d),url=URL.createObjectURL(blob),win=window.open(url,'_blank');const a=document.createElement('a');a.href=url;a.download=(d.order.number||'Bon-brouillon')+'.pdf';a.textContent='Télécharger le PDF';a.className='btn primary';node().querySelector('[data-op-status]').replaceChildren(document.createTextNode(win?'PDF créé. ':'Aperçu bloqué ; le téléchargement reste disponible. '),a);setTimeout(()=>URL.revokeObjectURL(url),120000);return;}
   if(kind==='email'){const to=d.snapshot.lines[0]?.email;if(!to)return showMessage('Complétez l’adresse dans Fournisseurs avant de préparer un e-mail.',true);location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent('Bon '+(d.order.number||'brouillon'))+'&body='+encodeURIComponent(d.order.note+'\n\n'+d.snapshot.lines.map(l=>`${l.name} : ${l.packs} × ${l.pack_quantity} ${l.pack_unit}`).join('\n')+'\n\nJoignez le PDF téléchargé.');showMessage('Brouillon demandé au logiciel de messagerie. Aucun envoi ni pièce jointe automatique n’est confirmé.');return;}

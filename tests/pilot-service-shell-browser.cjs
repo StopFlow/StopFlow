@@ -15,6 +15,7 @@ function fixture(){const b=backend(),d=structuredClone(snapshot.data);for(const 
  const directoryClient={id:'a0000000-0000-4000-8000-000000000123',name:'Élodie Exemple',phone:'+12025550147',email:null,created_at:null};
  const perMeal=new Map();
  async function rpc(n,a){calls.push(n);
+ if(n==='pilot_service_priorities')return {day:DAY,checklists:{},deliveries:{}};
  if(n==='load_temperature_dashboard_070'){
   assert.deepEqual(a,{});
   return {can_read:manager,equipment:[],readings:[]};

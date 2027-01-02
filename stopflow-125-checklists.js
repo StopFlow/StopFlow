@@ -163,7 +163,7 @@ function mount(pageNode,legacy,route){
  }
  root.onclick=e=>{const b=e.target.closest('button[data-sc]');if(b&&!b.disabled)void dispatch(b.dataset.sc,b)};
  if(route==='checklist-review')advanced();
- else if(route==='checklist-templates')void dispatch('list',{dataset:{}});
+ else if(route==='checklist-templates'||route==='checklist-resume')void dispatch('list',{dataset:{}});
  else home();
 }
 window.stopflowChecklistService={mount};

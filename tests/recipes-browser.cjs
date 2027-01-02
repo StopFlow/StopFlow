@@ -48,6 +48,7 @@ async function scenario(browser,db,width,role){
    if(p.startsWith('/rest/v1/rpc/')){
     const a=req.postDataJSON()||{};
     if(name==='pilot_atelier'||name==='pilot_price_moves'||name==='pilot_purchase_snapshot')return json(await require('./atelier-browser.cjs').rpc(db.db,name,a));
+    if(name==='pilot_service_priorities'&&journal)return json((await db.db.query('select public.pilot_service_priorities() data')).rows[0].data);
     if(name==='pilot_journal'&&journal)return json((await db.db.query('select public.pilot_journal($1,$2) data',[a.p_action,a.p_data])).rows[0].data);
     if(name==='pilot_recipe_book'){nRead++;return json(await db.book());}
     if(name==='pilot_recipe_save')return json(await db.save(a.p_id,a.p_revision,a.p_changes));
@@ -187,6 +188,7 @@ async function scenario(browser,db,width,role){
 }
 (async()=>{
  const db=await setup();
+ if(process.env.STOPFLOW_JOURNAL_ONLY==='1')await require('./fixtures/priorities.cjs')(db.db);
  const atelier=process.env.STOPFLOW_ATELIER_ONLY==='1';
  if(atelier){
    await require('./atelier-browser.cjs').prepare(db.db);
